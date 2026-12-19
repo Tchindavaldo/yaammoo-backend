@@ -74,11 +74,27 @@ mais ne fait jamais echouer l'ecriture en base. Les fils sans boutique
 | Message de                | Destinataire                                                |
 | ------------------------- | ----------------------------------------------------------- |
 | `user`                    | proprietaire de la boutique concernee (`fastfoods.user_id`) |
-| `user`, fil sans boutique | alerte WhatsApp aux super-administrateurs (`ai_admin_phones`, [whatsapp-ai.md](./whatsapp-ai.md)), qui repondent par l'agent admin |
+| `user`, fil sans boutique | agent IA du support (section ci-dessous) ; s'il est coupe ou deja dessaisi : alerte WhatsApp aux super-administrateurs (`ai_admin_phones`, [whatsapp-ai.md](./whatsapp-ai.md)), qui repondent par l'agent admin |
 | `support`                 | le client proprietaire du fil                               |
 
 Type `Support`, route `support/<threadId>` pour le deep-linking. Une erreur
 d'envoi est logguee sans faire echouer l'ecriture.
+
+## Agent IA du support (19/12/2026)
+
+Fils **sans boutique** (clients et marchands qui ecrivent a yaammoo) : un agent IA repond
+dans l'app (`services/support/ai/`, modeles `ai_models`, actif si `ai_enabled`). Il lit le fil
+(30 derniers messages) et repond comme `support` (push + socket `support.message`, aucun
+changement de format : les apps existantes l'affichent telle quelle).
+
+- Outils : `my_orders` (5 dernieres commandes de la personne, statuts, sans montants) et
+  `escalate_to_admin` (alerte WhatsApp aux super-admins avec `threadId` ; le fil passe en
+  `pending`, la personne est prevenue que l'equipe repondra dans l'app).
+- Fil `pending` : l'agent ne repond plus, chaque nouveau message alerte les admins (humain en charge).
+  Aucune route ne le remet en `open` pour l'instant : un fil escalade reste suivi par l'equipe.
+- La reponse de l'admin (WhatsApp, agent admin, action `support_reply`) revient dans le chat de l'app.
+- IA coupee ou echec du modele : alerte aux admins comme avant.
+- Socket `support.typing` `{ threadId, typing }` (room `<userId>`) : « yaammoo ecrit… » pendant la redaction.
 
 ## Fichiers
 
@@ -87,6 +103,7 @@ src/
 ├── routes/supportRoutes.js
 ├── controllers/support/          # get/post threads, get/post messages, markRead
 ├── services/support/             # un service par operation + emitSupportMessage.js + notifySupportMessage.js
+├── services/support/ai/          # agent IA : supportAgent.service, supportAgentPrompt, supportAgentTools
 ├── repositories/supabase/supportThreads.repo.js
 ├── interface/supportFields.js    # champs autorises + enums
 └── utils/validator/validateSupport.js
