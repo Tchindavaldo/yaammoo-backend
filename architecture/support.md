@@ -39,6 +39,7 @@ boutique. Les deux viennent de jointures dans `THREAD_SELECT`.
 | POST  | `/support/threads`                             | Cree un fil **et son premier message** (`userId`, `topic`, `text`, `fastFoodId?`, `title?`) |
 | GET   | `/support/threads/:id/messages`                | Messages du fil, ordre chronologique                                                        |
 | POST  | `/support/threads/:id/messages`                | Message dans un fil existant (`userId`, `text`, `author?`)                                  |
+| PATCH | `/support/threads/:id/status` | **Admin** : `{ status: open\|pending\|closed }` ; `open` rend la main a l'agent IA (il repond au dernier message sans reponse) |
 | PATCH | `/support/threads/:id/read?side=user\|support` | Remet a 0 le compteur du cote indique (`user` par defaut)                                   |
 
 `title` est le resume du fil : deduit de la premiere ligne du premier message
@@ -94,10 +95,15 @@ changement de format : les apps existantes l'affichent telle quelle).
   WhatsApp (`support_threads`, accueil) ou, plus tard, ses interfaces admin. Seul un cas
   **critique** (`urgent: true` : argent debite sans commande, securite...) envoie l'alerte
   WhatsApp directe aux super-admins (`alertAdmins`, avec `threadId`).
-- Fil `pending` : l'agent ne repond plus, rien n'est envoye sur WhatsApp (humain en charge).
-  Aucune route ne le remet en `open` pour l'instant.
+- Fil `pending` : l'agent **continue de repondre** (etat `enSuspens` dans son prompt : il aide sur le
+  simple, ne re-escalade pas le meme sujet, rappelle qu'un humain repondra) : la personne ne parle
+  jamais dans le vide. Rien n'est envoye sur WhatsApp.
+- **Sortie du suspens** : `PATCH /support/threads/:id/status` `{ status: 'open' }` (admin), ou, par
+  WhatsApp, l'agent admin (« reprends la main ») avec l'outil `support_resume` (sans confirmation).
+  Le fil repasse `open` et, si le dernier message est celui de l'utilisateur, l'agent y repond tout de suite.
 - La reponse de l'admin (WhatsApp, agent admin, action `support_reply`) revient dans le chat de l'app.
-- IA coupee ou echec du modele : le fil passe en `pending`, sans alerte.
+- IA coupee ou echec du modele : le fil passe en `pending` et la personne recoit un accuse unique
+  (« Votre message est bien recu… ») ; sans alerte WhatsApp.
 - Socket `support.typing` `{ threadId, typing }` (room `<userId>`) : « yaammoo ecrit… » pendant la redaction.
 
 ## Fichiers

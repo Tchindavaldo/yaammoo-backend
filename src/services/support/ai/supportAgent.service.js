@@ -18,8 +18,22 @@ const ESCALATED_REPLY = "Votre demande a été transmise à l'équipe Yaammoo. E
 // Un fil a la fois : les reponses gardent l'ordre ; le dernier message l'emporte.
 const running = new Map();
 
-/** IA coupee ou en echec : le fil passe en suspens pour l'equipe (aucune alerte WhatsApp). */
-const suspend = thread => repos.supportThreads.updateThread(thread.id, { status: 'pending' }).catch(e => console.error(`❌ [SUPPORT-AI] suspens ${thread.id} : ${e.message}`));
+const ACK = "Votre message est bien reçu. L'équipe Yaammoo vous répondra ici, dans l'application.";
+
+/**
+ * IA coupee ou en echec : le fil passe en suspens pour l'equipe (aucune alerte WhatsApp) et
+ * la personne recoit un accusé, une seule fois (jamais de silence dans le chat).
+ */
+const suspend = async thread => {
+  try {
+    await repos.supportThreads.updateThread(thread.id, { status: 'pending' });
+    if (thread.status === 'pending') return;
+    const { postSupportMessageService } = require('../postSupportMessage.service');
+    await postSupportMessageService(thread.id, { userId: thread.userId, text: ACK, author: 'support' });
+  } catch (e) {
+    console.error(`❌ [SUPPORT-AI] suspens ${thread.id} : ${e.message}`);
+  }
+};
 
 /** Boucle modele -> outils ; renvoie { text, escalated } ou null si le modele echoue. */
 const think = async ({ thread, ai }) => {
@@ -61,23 +75,44 @@ const answer = async ({ thread, ai }) => {
   }
 };
 
-/**
- * Message d'un utilisateur dans un fil de la plateforme. L'agent repond en arriere-plan,
- * sauf IA coupee ou fil deja en suspens (`pending`, suivi par l'equipe : rien n'est envoye
- * sur WhatsApp, le fil reste visible par l'agent admin). Seul un cas urgent alerte l'admin.
- */
-exports.handleUserMessage = async ({ thread, message }) => {
-  const ai = await getAiSettings();
-  if (!ai.enabled) return void (await suspend(thread));
-  if (thread.status === 'pending') return;
+/** File par fil : un message a la fois, le dernier du fil l'emporte. */
+const enqueue = (thread, message, ai) => {
   const prev = running.get(thread.id) || Promise.resolve();
   const next = prev.then(async () => {
-    // Plusieurs messages d'affilee : seul le dernier du fil declenche une reponse.
     const msgs = await repos.supportThreads.getMessagesByThread(thread.id);
     if (msgs[msgs.length - 1]?.id !== message.id) return;
-    await answer({ thread, ai });
+    // Statut relu : l'equipe a pu reprendre ou rendre la main entre-temps.
+    const fresh = (await repos.supportThreads.getThreadById(thread.id)) || thread;
+    await answer({ thread: fresh, ai });
   });
   const safe = next.catch(e => console.error(`❌ [SUPPORT-AI] fil ${thread.id} : ${e.message}`));
   running.set(thread.id, safe);
   safe.finally(() => running.get(thread.id) === safe && running.delete(thread.id));
+};
+
+/**
+ * Message d'un utilisateur dans un fil de la plateforme : l'agent repond en arriere-plan,
+ * meme si le fil est en suspens (il aide sur le simple, l'equipe est deja saisie). IA coupee :
+ * fil en suspens + accusé. Seul un cas urgent alerte l'admin sur WhatsApp.
+ */
+exports.handleUserMessage = async ({ thread, message }) => {
+  const ai = await getAiSettings();
+  if (!ai.enabled) return void (await suspend(thread));
+  enqueue(thread, message, ai);
+};
+
+/**
+ * L'equipe rend la main a l'agent : fil `open`, et si le dernier message est celui de
+ * l'utilisateur (reste sans reponse), l'agent y repond tout de suite.
+ */
+exports.resumeThread = async threadId => {
+  const thread = await repos.supportThreads.getThreadById(threadId);
+  if (!thread) return { success: false, message: 'Discussion introuvable', notFound: true };
+  const updated = await repos.supportThreads.updateThread(threadId, { status: 'open' });
+  const msgs = await repos.supportThreads.getMessagesByThread(threadId);
+  const last = msgs[msgs.length - 1];
+  const ai = await getAiSettings();
+  const replying = !!last && last.author !== 'support' && ai.enabled && !updated.fastFood;
+  if (replying) enqueue(updated, last, ai);
+  return { success: true, data: updated, agentReplying: replying };
 };
