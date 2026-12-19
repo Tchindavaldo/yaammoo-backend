@@ -27,3 +27,16 @@ exports.emitSupportMessage = ({ userId, thread, message }) => {
     console.error('Erreur emitSupportMessage:', error.message);
   }
 };
+
+/**
+ * Emet `support.typing` { threadId, typing } au client du fil : l'agent IA du support
+ * est en train de rediger sa reponse (doc : architecture/support.md). Ne leve jamais.
+ */
+exports.emitSupportTyping = ({ userId, threadId, typing }) => {
+  try {
+    const io = getIO();
+    if (io && userId) io.to(userId).emit('support.typing', { threadId, typing: !!typing });
+  } catch (error) {
+    console.error('Erreur emitSupportTyping:', error.message);
+  }
+};
