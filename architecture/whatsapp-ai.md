@@ -441,7 +441,6 @@ Un texte qui n'est qu'un salut (« yo », « bonjour », « salut », « menu »
 ne passe plus par le modèle :
 - **Super admin** (`admin/adminHome.service.js`) : « Bonjour <prénom>, super administrateur » + compteurs
   (alertes ouvertes, commandes en cours, messages support en attente regroupés par compte, ex.
-  « 3 de review Tester ») et boutons Alertes / Commandes / Support (`home:adm_alerts|adm_orders|adm_support`),
-  qui répondent par une liste directe. Le salut efface aussi le récap de retour (`wa_admin_away`).
+  « 3 de review Tester »), en texte simple (sans boutons, retirés à la demande du 19/12). Le salut efface aussi le récap de retour (`wa_admin_away`).
 - **Boutique** (`ai/shopHome.service.js`) : « Bonjour <boutique> » + ses commandes du jour par statut.
 Le prompt de l'agent admin interdit le mot « prod » et résume le support par compte.
