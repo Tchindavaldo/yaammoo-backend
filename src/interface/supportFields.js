@@ -26,3 +26,8 @@ exports.supportMessageFields = {
   // 'user' par defaut ; 'support' pour une reponse de l'equipe.
   author: { type: 'string', required: false },
 };
+
+/** PATCH /support/threads/:id/status — statut d'un fil (admin). */
+exports.supportStatusFields = {
+  status: { type: 'string', required: true },
+};
