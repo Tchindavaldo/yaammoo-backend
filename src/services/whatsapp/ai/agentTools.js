@@ -10,6 +10,7 @@ const { fn, runTool, searchParams } = require('./agentLoop');
 const driverTools = require('./merchantDriverTools');
 const menuTools = require('./merchantMenuTools');
 const escalation = require('./escalationTool');
+const payoutTools = require('./merchantPayoutTools');
 const refs = { type: 'array', items: { type: 'string' }, description: 'Numéros de commande (6 caractères, ex. A1B2C3) ou ids complets' };
 const ref = { type: 'string', description: 'Numéro de commande (6 caractères, ex. A1B2C3) ou id complet' };
 
@@ -37,6 +38,7 @@ exports.definitions = [
   fn('cancel_action', 'Annule une proposition en attente que le marchand refuse.', { pendingId: { type: 'string' } }, ['pendingId']),
   ...driverTools.definitions,
   ...menuTools.definitions,
+  ...payoutTools.definitions,
   escalation.definition,
 ];
 
@@ -85,4 +87,8 @@ const handlers = {
 };
 
 /** Exécute un appel d'outil du modèle. Renvoie toujours un objet (erreur comprise). */
-exports.run = (ctx, name, rawArgs) => runTool({ ...handlers, ...driverTools.handlers, ...menuTools.handlers, alert_admin: escalation.handler('merchant') }, ctx, name, rawArgs);
+// Numéro OM / MoMo de la boutique non validé : seuls l'enregistrement du numéro et l'alerte passent.
+exports.run = async (ctx, name, rawArgs) => {
+  if (!ctx.payoutReady && !payoutTools.NAMES.includes(name) && name !== 'alert_admin') return { error: payoutTools.BLOCKED };
+  return runTool({ ...handlers, ...driverTools.handlers, ...menuTools.handlers, ...payoutTools.handlers, alert_admin: escalation.handler('merchant') }, ctx, name, rawArgs);
+};

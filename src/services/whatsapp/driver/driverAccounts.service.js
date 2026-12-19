@@ -12,7 +12,7 @@ const { onSendFailed } = require('../webhookEvents.service');
 const { getOtpSettings } = require('../../settings/settings.service');
 const { toBalanceKey } = require('../../../utils/mobileNetwork');
 const { normalizePhoneNumber, phoneToNumero } = require('../../../utils/validator/validatePhoneNumber');
-const { send } = require('../merchantChannel');
+const { send, sendText, shopPhone } = require('../merchantChannel');
 const dir = require('./driverDirectory');
 const text = require('./driverMessages');
 
@@ -111,6 +111,14 @@ exports.verifyPayoutCode = async ({ driverUser, fromPhone, phone, code, billUser
   }
   dir.forgetDriver(fromPhone);
   return { ok: true, message: `Numéro ${target} validé : la part de la boutique y arrivera au scan du QR code du client.` };
+};
+
+/** Prévient les boutiques du livreur que son numéro est validé : elles peuvent lui confier des commandes. */
+exports.notifyPayoutReady = async (driverUser, shops) => {
+  for (const shop of shops) {
+    const to = await shopPhone(shop).catch(() => null);
+    if (to) await sendText(to, `Le livreur ${dir.nameOf(driverUser)} a validé son numéro Orange Money / MTN MoMo : vous pouvez lui confier des commandes.`);
+  }
 };
 
 /** Bienvenue refusée hors fenêtre de 24 h : template yam_livreur_ajoute (boutique). */

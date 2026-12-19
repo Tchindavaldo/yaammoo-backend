@@ -84,7 +84,10 @@ const handlers = {
     const r = await accounts.registerPayoutNumber({ driverUser: ctx.user, fromPhone: ctx.phone, phone: telephone, billUserId: billUserOf(ctx) });
     if (!r.ok) return { error: r.message };
     await sendText(ctx.phone, r.message);
-    if (r.verified) ctx.payoutReady = true;
+    if (r.verified) {
+      ctx.payoutReady = true;
+      await accounts.notifyPayoutReady(ctx.user, ctx.shops);
+    }
     ctx.flags.replied = true;
     return { ok: true, valide: !!r.verified, codeEnvoye: !!r.codeSent, info: r.message };
   },
@@ -94,6 +97,7 @@ const handlers = {
     if (!r.ok) return { error: r.message };
     await sendText(ctx.phone, r.message);
     ctx.payoutReady = true;
+    await accounts.notifyPayoutReady(ctx.user, ctx.shops);
     ctx.flags.replied = true;
     return { ok: true, valide: true, info: r.message };
   },

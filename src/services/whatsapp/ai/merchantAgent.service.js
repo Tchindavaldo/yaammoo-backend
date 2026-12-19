@@ -22,12 +22,14 @@ const { isAdminPhone } = require('../admin/adminAlerts.service');
 const handoff = require('./handoffTool');
 const { isGreeting } = require('../greeting');
 const { sendShopHome } = require('./shopHome.service');
+const { shopPayoutReady } = require('../merchantPayout');
 
 const FALLBACK = "Je n'ai pas pu traiter votre message pour le moment. Utilisez les boutons des messages de commande, ou réessayez dans un instant.";
 
 /** Contexte d'un tour : boutiques, commandes en cours (vue marchand), rechargeable après une action. */
 const buildCtx = async (phone, shops, ai) => {
-  const ctx = { phone, shops, orders: [], views: [], counts: null, flags: {}, pageSize: ai.ordersPageSize };
+  const owner = shops[0]?.userId ? await repos.users.getUserByIdSafe(shops[0].userId) : null;
+  const ctx = { phone, shops, owner, payoutReady: await shopPayoutReady(shops[0]), orders: [], views: [], counts: null, flags: {}, pageSize: ai.ordersPageSize };
   ctx.reload = async () => {
     const { raw, views, counts } = await loadShopOrders(shops);
     ctx.orders = raw;
@@ -42,7 +44,7 @@ const buildCtx = async (phone, shops, ai) => {
 const buildMessages = async (ctx, ai) => {
   const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
   const [history, pending] = await Promise.all([repos.waConversations.listByPhone(ctx.phone, { sinceIso, limit: ai.historyMax }), repos.waAiPendingActions.openByPhone(ctx.phone)]);
-  const messages = [{ role: 'system', content: systemPrompt({ shops: ctx.shops, views: ctx.views, counts: ctx.counts, pending, pageSize: ctx.pageSize }) }, ...historyMessages(history)];
+  const messages = [{ role: 'system', content: systemPrompt({ shops: ctx.shops, views: ctx.views, counts: ctx.counts, pending, pageSize: ctx.pageSize, payoutReady: ctx.payoutReady }) }, ...historyMessages(history)];
   // Photos reçues depuis la dernière réponse (carte du menu, photo d'un plat) : vues par le modèle.
   return attachRecentImages(messages, history);
 };

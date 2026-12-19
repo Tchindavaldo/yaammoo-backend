@@ -264,6 +264,8 @@ Un livreur est un user rattaché à la boutique (`driver_applications` `accepted
    (livreur -> boutique), référence `relay_<numéro de l'expéditeur>` : refusé hors fenêtre
    de 24 h, l'expéditeur est prévenu d'appeler.
 
+**Premier message au livreur** : accueil et demande du numéro OM / MoMo sont dans le MÊME message, sans attendre sa réponse. Message libre (`driverMessages.welcome`) : demande détaillée ; hors fenêtre de 24 h, le template `yam_livreur_ajoute` dit « Répondez à ce message pour enregistrer votre numéro Orange Money ou MTN MoMo ». Numéro validé (agent du livreur) : chaque boutique qu'il sert en est prévenue (`driverAccounts.notifyPayoutReady`).
+
 ### Agent du livreur (`ai/driverAgent.service.js`)
 
 Texte libre d'un numéro de livreur d'une boutique WhatsApp (pas d'un numéro de boutique,
@@ -290,6 +292,17 @@ ni le prix payé : `send_order_details` envoie la fiche directement.
 | `yam_menu_du_jour` | 1 boutique | réponse rapide « Voir mon menu » (payload `<fastFoodId>:menu_list`) |
 | `yam_alerte_admin` | 1 qui, 2 problème | réponse rapide « Voir » (payload `<alertId>:adm_alert`) |
 
+## Numéro de paiement de la boutique (décision du 19/12/2026)
+
+Tant que le propriétaire de la boutique n'a pas de numéro OM / MoMo validé (`payout_numbers`,
+`merchantPayout.shopPayoutReady`) : tous les outils de l'agent marchand sont refusés sauf
+`register_payout_number`, `verify_payout_number` (`ai/merchantPayoutTools.js`) et `alert_admin`, et les
+boutons de commande (Accepter, Refuser, étapes) répondent par la demande du numéro. La commande
+reste notifiée au marchand. Même flux que le livreur : le numéro d'où il écrit est validé sans code,
+un autre reçoit un code SMS (frais à la boutique). Boutique créée par l'admin : le numéro est déjà
+validé (`setShopPayoutNumber`), le blocage ne joue pas. Plusieurs boutiques sur un numéro : seul le
+propriétaire de la première est contrôlé.
+
 ## Rétention (`utils/whatsappAiPurgeJob.js`, 1×/h)
 
 Conversation et alertes admin effacées au-delà de `ai_conversation_retention_days`.
@@ -308,6 +321,8 @@ services/whatsapp/ai/merchantAgent.service.js    texte libre du marchand -> agen
 services/whatsapp/ai/agentPrompt.js              consignes marchand, état, historique
 services/whatsapp/ai/agentTools.js               outils du marchand (commandes, propositions)
 services/whatsapp/ai/merchantDriverTools.js      outils du marchand (livreurs)
+services/whatsapp/ai/merchantPayoutTools.js      numéro OM / MoMo de la boutique (blocage tant que non validé)
+services/whatsapp/merchantPayout.js              shopPayoutReady, texte de la demande
 services/whatsapp/ai/agentOrders.js              commandes vue marchand / livreur, résolution des n°
 services/whatsapp/ai/pendingActions.service.js   propositions, boutons Confirmer / Annuler
 services/whatsapp/ai/driverAgent.service.js      texte libre du livreur -> agent

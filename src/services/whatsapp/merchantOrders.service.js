@@ -9,6 +9,7 @@ const msg = require('./merchantMessages');
 const { shopPhone, send, sendText, batchesOf, replyRecap } = require('./merchantChannel');
 const { registerMerchantTemplateFlows } = require('./merchantTemplates.service');
 const { nameOf, phoneOfUser } = require('./driver/driverDirectory');
+const { shopPayoutReady, ASK: PAYOUT_ASK } = require('./merchantPayout');
 
 // Statut attendu avant chaque action : un double clic ne fait pas avancer deux fois.
 const EXPECTED = { accept: 'pending', refuse: 'pending', finished: 'processing', delivering: 'finished' };
@@ -66,6 +67,9 @@ const handle =
     const to = await shopPhone(fastFood);
     // Seul le numéro WhatsApp de la boutique pilote ses commandes.
     if (!to || to !== event.from) return console.warn(`⚠️ [WHATSAPP] Bouton ${action} sur ${ref} depuis ${event.from} : pas le numéro de la boutique`);
+
+    // Numéro OM / MoMo de la boutique non validé : aucune action avant (décision du 19/12/2026).
+    if (!(await shopPayoutReady(fastFood))) return sendText(to, PAYOUT_ASK);
 
     const todo = orders.filter(o => o.status === EXPECTED[action]);
     if (!todo.length) return sendText(to, orders.map(o => `Commande n°${msg.ref(o)} : déjà ${msg.statusLabel(o.status)}.`).join('\n'));
