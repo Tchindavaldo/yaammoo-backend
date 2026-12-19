@@ -74,7 +74,7 @@ mais ne fait jamais echouer l'ecriture en base. Les fils sans boutique
 | Message de                | Destinataire                                                |
 | ------------------------- | ----------------------------------------------------------- |
 | `user`                    | proprietaire de la boutique concernee (`fastfoods.user_id`) |
-| `user`, fil sans boutique | agent IA du support (section ci-dessous) ; s'il est coupe ou deja dessaisi : alerte WhatsApp aux super-administrateurs (`ai_admin_phones`, [whatsapp-ai.md](./whatsapp-ai.md)), qui repondent par l'agent admin |
+| `user`, fil sans boutique | agent IA du support (section ci-dessous), **aucune alerte WhatsApp systematique** |
 | `support`                 | le client proprietaire du fil                               |
 
 Type `Support`, route `support/<threadId>` pour le deep-linking. Une erreur
@@ -88,12 +88,16 @@ dans l'app (`services/support/ai/`, modeles `ai_models`, actif si `ai_enabled`).
 changement de format : les apps existantes l'affichent telle quelle).
 
 - Outils : `my_orders` (5 dernieres commandes de la personne, statuts, sans montants) et
-  `escalate_to_admin` (alerte WhatsApp aux super-admins avec `threadId` ; le fil passe en
-  `pending`, la personne est prevenue que l'equipe repondra dans l'app).
-- Fil `pending` : l'agent ne repond plus, chaque nouveau message alerte les admins (humain en charge).
-  Aucune route ne le remet en `open` pour l'instant : un fil escalade reste suivi par l'equipe.
+  `escalate_to_admin` : le fil passe en `pending` (en suspens) et la personne est prevenue que
+  l'equipe repondra dans l'app. **Pas de WhatsApp par defaut** (decision du 19/12/2026 : pas
+  des centaines de messages) ; le super-admin consulte les fils en suspens par son agent
+  WhatsApp (`support_threads`, accueil) ou, plus tard, ses interfaces admin. Seul un cas
+  **critique** (`urgent: true` : argent debite sans commande, securite...) envoie l'alerte
+  WhatsApp directe aux super-admins (`alertAdmins`, avec `threadId`).
+- Fil `pending` : l'agent ne repond plus, rien n'est envoye sur WhatsApp (humain en charge).
+  Aucune route ne le remet en `open` pour l'instant.
 - La reponse de l'admin (WhatsApp, agent admin, action `support_reply`) revient dans le chat de l'app.
-- IA coupee ou echec du modele : alerte aux admins comme avant.
+- IA coupee ou echec du modele : le fil passe en `pending`, sans alerte.
 - Socket `support.typing` `{ threadId, typing }` (room `<userId>`) : « yaammoo ecrit… » pendant la redaction.
 
 ## Fichiers

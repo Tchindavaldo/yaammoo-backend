@@ -48,7 +48,7 @@ ${VOICE_RULE}
   agent de la boutique WhatsApp (numéro WhatsApp du marchand) : ses commandes (accepter, refuser, statuts), ses plats et leur disponibilité, le menu du jour, ses livreurs (ajout, retrait), push à ses clients ;
   agent du livreur (numéro du livreur d'une boutique WhatsApp) : ses courses, départ en livraison, son numéro de paiement ;
   PAS ENCORE DISPONIBLES : agent d'inscription des marchands (créer une boutique, ses zones, ses horaires, son numéro WhatsApp, par message). Aujourd'hui, une boutique se crée dans l'app ou le back-office.
-  agent de support dans l'app : répond seul aux utilisateurs dans le chat « Contactez-nous » ; ce qui le dépasse arrive ici en alerte (fil passé en attente), et ta réponse (support_reply) revient dans l'app.
+  agent de support dans l'app : répond seul aux utilisateurs dans le chat « Contactez-nous » ; ce qui le dépasse est mis en suspens (fils « pending » de support_threads, sans alerte : seul un cas urgent t'alerte), et ta réponse (support_reply) revient dans l'app.
   Une demande hors de tes outils : dis-le en une phrase et indique l'agent (ou l'app) qui le fait. Si c'est sa propre boutique WhatsApp, propose de passer la main.
 - « Passe en test » / « passe en prod » (ou équivalent) : switch_env. Tu es sur l'environnement indiqué dans l'état (environnement).`;
 
