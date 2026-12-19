@@ -19,7 +19,10 @@ est sur la plateforme avant que la commande parte.
 [x] Suivi : récapitulatif + UN bouton (étape suivante), confirmation à chaque clic
 [~] Livraison validée par QR code (décision du 15/11/2026) — backend fait (code, lien,
     `confirm-delivery`, « LIVRÉ » WhatsApp, versement automatique `orderPayout.service`) ;
-    reste le QR dans l'app (branche frontend `feature/qr-livraison-whatsapp`) :
+    FAIT côté app le 19/12/2026 (vérifié, fusionné dans `main`) : le QR client avec lien
+    WhatsApp (`DeliveryStateCard`, `deliveryCodeService`). RESTE : le scan DANS l'app
+    par le marchand ou le livreur (aucun appel à `POST /order/:orderId/confirm-delivery`
+    dans l'app) :
     - le QR ne paie rien, il prouve que la commande est arrivée chez le client
     - code secret par commande ; le QR de l'app client devient un lien wa.me vers
       le numéro Yaammoo, message prérempli « LIVRÉ <code> »
@@ -42,11 +45,16 @@ est sur la plateforme avant que la commande parte.
     hors fenêtre (`merchantCancelRequests.service.js` ; variables du template à vérifier)
 [x] Livreurs de la boutique WhatsApp (agent IA livreur, versement sur son OM / MoMo,
     architecture/whatsapp-ai.md « Livreurs »)
-[ ] Créer chez Meta `yam_livraison_livreur` (boutique, n°, plats, livraison ; bouton
+[ ] (code prêt et appelé, création chez Meta NON vérifiable le 19/12/2026 : le Bird
+    « Rauval » n'a aucun compte WhatsApp, à contrôler via le module rauval-backend)
+    Créer chez Meta `yam_livraison_livreur` (boutique, n°, plats, livraison ; bouton
     « Je pars en livraison ») et `yam_livreur_ajoute` (boutique)
 [x] App 1.1.6 : réponse `verified: true` de `/wallet/payout-number/request`, WhatsApp
     validé avant OM / MoMo (`payout_number_whatsapp_min_app_version` = 1.1.6)
-[ ] App : mode livreur (nav, commandes, portefeuille)
+[x] App : mode livreur (vérifié le 19/12/2026 dans le code : `MerchantModeContext`
+    `isDriverMode`, `WorkOrdersScreen`, `WorkHeader`, `features/driver/`, modes par rôle
+    boutique / personnel / livreur / client ; la course livreur est créditée côté backend,
+    `creditDriver.service.js`). Reste à confirmer à l'écran : l'accès au portefeuille en mode livreur.
 [ ] Message d'un client au marchand → template `yam_nouveau_message` (nom du
     client, sujet), sans le contenu ; bouton « Lire le message » (payload
     `<messageId>:read`) : le clic ouvre la fenêtre, le contenu part en message libre
