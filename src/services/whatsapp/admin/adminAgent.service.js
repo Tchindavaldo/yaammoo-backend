@@ -15,7 +15,7 @@ const tools = require('./adminTools');
 const { shopsOfPhone } = require('../merchantChannel');
 const handoff = require('../ai/handoffTool');
 const { isGreeting } = require('../greeting');
-const { sendHome, registerAdminHome } = require('./adminHome.service');
+const { sendHome } = require('./adminHome.service');
 
 const FALLBACK = "Je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.";
 
@@ -107,6 +107,5 @@ const onAdminText = async event => {
 exports.registerAdminAgent = () => {
   registerAdminAlertFlows();
   registerAdminActionButtons();
-  registerAdminHome();
   onText(onAdminText);
 };
