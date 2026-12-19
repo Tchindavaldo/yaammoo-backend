@@ -434,3 +434,14 @@ Coût estimé (prix OpenRouter du 18/11/2026, à revérifier) : pour 1 000 notes
 ≈ 1,1 $ avec Gemini 3.5 Flash-Lite, ≈ 0,66 $ avec Gemini 2.5 Flash-Lite. Comparés et
 écartés : ElevenLabs Scribe v3 (≈ 3,3 $, clé à part), Groq Whisper (clé à part), GPT Audio
 (≈ 20 fois plus cher), Claude (n'écoute pas l'audio), Wispr Flow (API réservée aux entreprises).
+
+## Accueil sur un salut (19/12/2026)
+
+Un texte qui n'est qu'un salut (« yo », « bonjour », « salut », « menu »…, `services/whatsapp/greeting.js`)
+ne passe plus par le modèle :
+- **Super admin** (`admin/adminHome.service.js`) : « Bonjour <prénom>, super administrateur » + compteurs
+  (alertes ouvertes, commandes en cours, messages support en attente regroupés par compte, ex.
+  « 3 de review Tester ») et boutons Alertes / Commandes / Support (`home:adm_alerts|adm_orders|adm_support`),
+  qui répondent par une liste directe. Le salut efface aussi le récap de retour (`wa_admin_away`).
+- **Boutique** (`ai/shopHome.service.js`) : « Bonjour <boutique> » + ses commandes du jour par statut.
+Le prompt de l'agent admin interdit le mot « prod » et résume le support par compte.

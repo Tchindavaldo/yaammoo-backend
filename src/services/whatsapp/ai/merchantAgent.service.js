@@ -20,6 +20,8 @@ const { registerVoiceNotes } = require('./voiceNotes');
 const { storeImage, waitImages, attachRecentImages } = require('./merchantImages');
 const { isAdminPhone } = require('../admin/adminAlerts.service');
 const handoff = require('./handoffTool');
+const { isGreeting } = require('../greeting');
+const { sendShopHome } = require('./shopHome.service');
 
 const FALLBACK = "Je n'ai pas pu traiter votre message pour le moment. Utilisez les boutons des messages de commande, ou réessayez dans un instant.";
 
@@ -72,7 +74,8 @@ const onMerchantText = async event => {
   if (!ai.enabled) return false;
   const shops = await shopsOfPhone(event.from);
   if (!shops.length) return false;
-  enqueue(event.from, event.messageId, () => runAgent(event, shops, ai));
+  if (isGreeting(event.text)) enqueue(event.from, event.messageId, () => sendShopHome(event.from, shops));
+  else enqueue(event.from, event.messageId, () => runAgent(event, shops, ai));
   return true;
 };
 
