@@ -2,8 +2,10 @@
 
 Yaammoo n'appelle pas Meta directement : il passe par le **module WhatsApp de
 rauval-backend** (`rauval-backend/architecture/whatsapp.md`), où il est l'appli
-« Yaammoo ». Le numéro rattaché est +237 698 087 460 en attendant un numéro dédié :
-changer de numéro se fait dans le module, sans toucher au code de Yaammoo.
+« Yaammoo ». **Production** = +1 555-762-4938 (appli « Yaammoo » du module). **Test**
+(yaammoo-backend-dev) = +237 698 087 460, via la clé « Yaammoo test » de l'appli « Rauval »
+(depuis le 19/12/2026, prod et test ne partagent plus de numéro). Changer de numéro se fait dans
+le module, sans toucher au code de Yaammoo.
 
 Le client final n'est pas concerné : il passe toujours par l'app. WhatsApp sert
 de passerelle avec les marchands qui ne veulent pas de l'app.
@@ -18,12 +20,15 @@ de passerelle avec les marchands qui ne veulent pas de l'app.
 
 Réglages en base : `settings_app.whatsapp_timeout_ms` (15000 par défaut, migration 085),
 `settings_app.whatsapp_reminder_minutes` (10 par défaut, 0 = pas de rappel, migration 087).
-Test et prod sont indépendants : dans le module, chaque clé API de l'appli Yaammoo a sa
-propre URL de relais (`wa_api_keys.webhook_url`) : « clé initiale » (prod, secret
-`WHATSAPP_API_KEY` de yaammoo-backend) → `https://yaammoo-backend.fly.dev/whatsapp/webhook`,
-« backend de test » (yaammoo-backend-dev) → `https://yaammoo-backend-dev.fly.dev/whatsapp/webhook`.
-Un clic ou un statut revient au backend dont la clé a envoyé le message ; un message libre, à
-celui qui a écrit en dernier à ce contact. Même secret de signature pour les deux.
+Test et prod sont indépendants, chacun sur son numéro : prod = appli « Yaammoo » du module
+(clé « clé initiale » → `https://yaammoo-backend.fly.dev/whatsapp/webhook`, +1 555) ; test =
+clé « Yaammoo test » de l'appli « Rauval » (→ `https://yaammoo-backend-dev.fly.dev/whatsapp/webhook`,
++237 698), dont `WHATSAPP_API_KEY` et `WHATSAPP_WEBHOOK_SECRET` sont dans les secrets Fly de
+yaammoo-backend-dev (le secret de relais est celui de l'appli Rauval, différent de la prod).
+Le numéro 698 est partagé avec Rauval : un texte libre va au dernier backend écrit à ce contact
+(`ai_admin_phones` y est fixé sur la clé de test) ; en test, n'utiliser que des numéros perso.
+Un numéro à la fois super admin et boutique : l'agent admin répond par défaut, `handoff` passe la
+main à l'agent de la boutique (`wa_agent_modes`).
 
 ## Envoi — `services/whatsapp/whatsappModule.client.js`
 
