@@ -7,7 +7,6 @@
 const repos = require('../../../repositories');
 const { chat } = require('../../ai/openrouter.client');
 const { getAiSettings } = require('../../settings/settings.service');
-const { alertAdmins } = require('../../whatsapp/admin/adminAlerts.service');
 const { emitSupportTyping } = require('../emitSupportMessage');
 const { systemPrompt, threadMessages } = require('./supportAgentPrompt');
 const tools = require('./supportAgentTools');
@@ -19,17 +18,8 @@ const ESCALATED_REPLY = "Votre demande a été transmise à l'équipe Yaammoo. E
 // Un fil a la fois : les reponses gardent l'ordre ; le dernier message l'emporte.
 const running = new Map();
 
-const preview = text => String(text || '').trim().replace(/\s+/g, ' ').slice(0, 80);
-
-/** Alerte classique aux administrateurs (IA coupee, en echec, ou fil deja confie a l'equipe). */
-const alertTeam = (thread, message) =>
-  alertAdmins({
-    source: 'support',
-    threadId: thread.id,
-    who: `${thread.client?.nom || 'Un utilisateur'} (support, ${thread.topic || 'message'})`,
-    summary: preview(message.text),
-    details: message.text,
-  });
+/** IA coupee ou en echec : le fil passe en suspens pour l'equipe (aucune alerte WhatsApp). */
+const suspend = thread => repos.supportThreads.updateThread(thread.id, { status: 'pending' }).catch(e => console.error(`❌ [SUPPORT-AI] suspens ${thread.id} : ${e.message}`));
 
 /** Boucle modele -> outils ; renvoie { text, escalated } ou null si le modele echoue. */
 const think = async ({ thread, ai }) => {
@@ -54,40 +44,40 @@ const think = async ({ thread, ai }) => {
   return ctx.flags.escalated ? { text: ESCALATED_REPLY, escalated: true } : null;
 };
 
-const answer = async ({ thread, message, ai }) => {
+const answer = async ({ thread, ai }) => {
   emitSupportTyping({ userId: thread.userId, threadId: thread.id, typing: true });
   try {
     const result = await think({ thread, ai });
-    // Le message de l'utilisateur est reste sans reponse : l'equipe est prevenue.
-    if (!result || !result.text) return void (await alertTeam(thread, message));
+    // Le message de l'utilisateur est reste sans reponse : fil en suspens pour l'equipe.
+    if (!result || !result.text) return void (await suspend(thread));
     // Import ici : postSupportMessage -> notifySupportMessage -> ce fichier (cycle).
     const { postSupportMessageService } = require('../postSupportMessage.service');
     await postSupportMessageService(thread.id, { userId: thread.userId, text: result.text, author: 'support' });
   } catch (e) {
     console.error(`❌ [SUPPORT-AI] fil ${thread.id} : ${e.message}`);
-    await alertTeam(thread, message);
+    await suspend(thread);
   } finally {
     emitSupportTyping({ userId: thread.userId, threadId: thread.id, typing: false });
   }
 };
 
 /**
- * Message d'un utilisateur dans un fil de la plateforme. Renvoie true si l'agent IA le
- * prend (reponse en arriere-plan), false si l'appelant doit prevenir l'equipe lui-meme :
- * IA coupee, ou fil deja confie a l'equipe (`pending`).
+ * Message d'un utilisateur dans un fil de la plateforme. L'agent repond en arriere-plan,
+ * sauf IA coupee ou fil deja en suspens (`pending`, suivi par l'equipe : rien n'est envoye
+ * sur WhatsApp, le fil reste visible par l'agent admin). Seul un cas urgent alerte l'admin.
  */
 exports.handleUserMessage = async ({ thread, message }) => {
   const ai = await getAiSettings();
-  if (!ai.enabled || thread.status === 'pending') return false;
+  if (!ai.enabled) return void (await suspend(thread));
+  if (thread.status === 'pending') return;
   const prev = running.get(thread.id) || Promise.resolve();
   const next = prev.then(async () => {
     // Plusieurs messages d'affilee : seul le dernier du fil declenche une reponse.
     const msgs = await repos.supportThreads.getMessagesByThread(thread.id);
     if (msgs[msgs.length - 1]?.id !== message.id) return;
-    await answer({ thread, message, ai });
+    await answer({ thread, ai });
   });
   const safe = next.catch(e => console.error(`❌ [SUPPORT-AI] fil ${thread.id} : ${e.message}`));
   running.set(thread.id, safe);
   safe.finally(() => running.get(thread.id) === safe && running.delete(thread.id));
-  return true;
 };
