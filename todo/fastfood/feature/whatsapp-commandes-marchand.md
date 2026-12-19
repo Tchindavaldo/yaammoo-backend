@@ -20,9 +20,9 @@ est sur la plateforme avant que la commande parte.
 [~] Livraison validée par QR code (décision du 15/11/2026) — backend fait (code, lien,
     `confirm-delivery`, « LIVRÉ » WhatsApp, versement automatique `orderPayout.service`) ;
     FAIT côté app le 19/12/2026 (vérifié, fusionné dans `main`) : le QR client avec lien
-    WhatsApp (`DeliveryStateCard`, `deliveryCodeService`). RESTE : le scan DANS l'app
-    par le marchand ou le livreur (aucun appel à `POST /order/:orderId/confirm-delivery`
-    dans l'app) :
+    WhatsApp (`DeliveryStateCard`, `deliveryCodeService`). Scan DANS l'app par le marchand ou
+    le livreur (`POST /order/:orderId/confirm-delivery`) : NON RETENU le 19/12/2026, le scan
+    normal qui ouvre WhatsApp avec « LIVRÉ <n°> <code> » suffit. Description d'origine :
     - le QR ne paie rien, il prouve que la commande est arrivée chez le client
     - code secret par commande ; le QR de l'app client devient un lien wa.me vers
       le numéro Yaammoo, message prérempli « LIVRÉ <code> »
