@@ -17,6 +17,7 @@ exports.definitions = [
     nonLus: { type: 'boolean', description: 'true = seulement ceux qui attendent une réponse' },
   }),
   fn('support_messages', "Messages d'un fil support, dans l'ordre.", { threadId: { type: 'string' } }, ['threadId']),
+  fn('support_resume', "Rend la main à l'agent de support de l'app sur un fil en suspens (« reprends la main », « l'agent reprend ») : le fil repasse en `open` et l'agent répond tout de suite au dernier message resté sans réponse. Rien à confirmer.", { threadId: { type: 'string' } }, ['threadId']),
   fn('support_stats', 'Bilan du support de la plateforme sur N jours : nombre de fils par catégorie (question, probleme, assistance, suggestion, discussion) et en attente de réponse.', {
     jours: { type: 'integer', description: '7 par défaut' },
   }),
@@ -61,6 +62,11 @@ const handlers = {
     if (!thread) return { error: 'Fil introuvable.' };
     const messages = await repos.supportThreads.getMessagesByThread(threadId);
     return { fil: { titre: thread.title, categorie: thread.topic, utilisateur: thread.client?.nom || null }, messages: messages.slice(-30).map(m => ({ de: m.author === 'support' ? 'Yaammoo' : 'utilisateur', texte: cut(m.text, 800), le: when(m.createdAt) })) };
+  },
+
+  support_resume: async (ctx, { threadId }) => {
+    const r = await require('../../support/ai/supportAgent.service').resumeThread(threadId);
+    return r.success ? { ok: true, agentReplying: r.agentReplying, info: r.agentReplying ? "L'agent répond au dernier message de l'utilisateur." : "Fil rouvert : l'agent répondra aux prochains messages." } : { error: r.message };
   },
 
   support_stats: async (ctx, { jours }) => {

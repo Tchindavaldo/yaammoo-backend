@@ -5,8 +5,9 @@ const { getSupportMessagesController } = require('../controllers/support/getSupp
 const { postSupportThreadController } = require('../controllers/support/postSupportThread.controller');
 const { postSupportMessageController } = require('../controllers/support/postSupportMessage.controller');
 const { markSupportThreadReadController } = require('../controllers/support/markSupportThreadRead.controller');
+const { setSupportThreadStatusController } = require('../controllers/support/setSupportThreadStatus.controller');
 const firebaseAuth = require('../middlewares/authMiddleware');
-const { authorize, supportThreadFromParam, supportThreadsQuery, supportThreadCreate } = require('../middlewares/staffPermissionMiddleware');
+const { authorize, adminOnly, supportThreadFromParam, supportThreadsQuery, supportThreadCreate } = require('../middlewares/staffPermissionMiddleware');
 
 // Toutes les routes /support exigent le Bearer (elles étaient publiques) — cf. staff.md.
 
@@ -237,5 +238,29 @@ route.post('/threads/:id/messages', firebaseAuth, authorize(supportThreadFromPar
  *         description: Discussion introuvable
  */
 route.patch('/threads/:id/read', firebaseAuth, authorize(supportThreadFromParam), markSupportThreadReadController);
+
+/**
+ * @swagger
+ * /support/threads/{id}/status:
+ *   patch:
+ *     summary: Statut d'un fil (admin) — `open` rend la main a l'agent IA du support
+ *     tags: [Support]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [status]
+ *             properties:
+ *               status: { type: string, enum: [open, pending, closed] }
+ *     responses:
+ *       200: { description: Statut modifie }
+ *       400: { description: Statut invalide }
+ *       404: { description: Discussion introuvable }
+ */
+route.patch('/threads/:id/status', firebaseAuth, authorize(adminOnly), setSupportThreadStatusController);
 
 module.exports = route;
