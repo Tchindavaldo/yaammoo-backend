@@ -151,8 +151,8 @@ Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp
 1. **Alertes** (`adminAlerts.service.alertAdmins`, table `wa_admin_alerts`) :
    - `alert_admin` des agents boutique et livreur (`ai/escalationTool.js`) : problème grave
      ou décision Yaammoo ;
-   - message d'un utilisateur au support de la **plateforme** (fil sans boutique,
-     `support/notifySupportMessage.js`).
+   - message d'un utilisateur au support de la **plateforme** (fil sans boutique) que l'agent IA du
+     support de l'app ([support.md](./support.md)) juge **urgent** (sinon le fil est seulement en suspens, lisible par `support_threads`).
    Fenêtre ouverte avec l'administrateur : détail en message libre ; sinon template
    `yam_alerte_admin` (qui, problème ; bouton « Voir », payload `<alertId>:adm_alert`).
 2. **Agent admin** (`admin/adminAgent.service.js`, texte libre d'un numéro admin, AVANT
@@ -441,7 +441,6 @@ Un texte qui n'est qu'un salut (« yo », « bonjour », « salut », « menu »
 ne passe plus par le modèle :
 - **Super admin** (`admin/adminHome.service.js`) : « Bonjour <prénom>, super administrateur » + compteurs
   (alertes ouvertes, commandes en cours, messages support en attente regroupés par compte, ex.
-  « 3 de review Tester ») et boutons Alertes / Commandes / Support (`home:adm_alerts|adm_orders|adm_support`),
-  qui répondent par une liste directe. Le salut efface aussi le récap de retour (`wa_admin_away`).
+  « 3 de review Tester »), en texte simple (sans boutons, retirés à la demande du 19/12). Le salut efface aussi le récap de retour (`wa_admin_away`).
 - **Boutique** (`ai/shopHome.service.js`) : « Bonjour <boutique> » + ses commandes du jour par statut.
 Le prompt de l'agent admin interdit le mot « prod » et résume le support par compte.
