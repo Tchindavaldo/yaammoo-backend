@@ -85,7 +85,7 @@ d'envoi est logguee sans faire echouer l'ecriture.
 
 Fils **sans boutique** (clients et marchands qui ecrivent a yaammoo) : un agent IA repond
 dans l'app (`services/support/ai/`, modeles `ai_models`, actif si `ai_enabled`). Il lit le fil
-(30 derniers messages) et repond comme `support` (push + socket `support.message`, aucun
+(30 derniers messages) et repond comme `support` (socket `support.message` **sans push**, decision du 20/12/2026 ; aucun
 changement de format : les apps existantes l'affichent telle quelle).
 
 - Outils : `my_orders` (5 dernieres commandes de la personne, statuts, sans montants) et
