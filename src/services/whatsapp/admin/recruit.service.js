@@ -45,10 +45,12 @@ const onFailed = async event => {
   const phone = event.reference.slice('recruit_'.length);
   const recruit = await repos.waRecruits.get(phone);
   if (!recruit) return false;
-  await send({ to: phone, type: 'template', reference: `recruittpl_${phone}`, template: { name: 'yam_marchand_invitation', language: 'fr', bodyParams: [recruit.name || 'Bonjour'] } }, 'Invitation marchand (modèle)', 'ai');
+  await send({ to: phone, type: 'template', reference: `recruittpl_${phone}`, template: { name: 'yam_marchand_invitation', language: 'fr', bodyParams: [recruit.name || 'cher marchand'] } }, 'Invitation marchand (modèle)', 'ai');
   return true;
 };
 exports.registerFailedFlow = () => onSendFailed(onFailed);
+
+exports.toE164 = toE164;
 
 /** Vidéos d'installation disponibles (clé, titre, quand l'envoyer). */
 exports.listVideos = async () => (await repos.waInstallVideos.listActive()).map(v => ({ key: v.key, titre: v.title, quandEnvoyer: v.description }));

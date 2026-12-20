@@ -149,14 +149,14 @@ au plus 100 messages relus.
 L'admin ne parle qu'à l'administrateur : il donne la mission à l'agent des boutiques, qui seul écrit au marchand. L'admin donne le numéro WhatsApp d'un marchand sans boutique : outil `recruit_invite` (sans
 confirmation) -> `recruit.service.invite` note le marchand dans `wa_recruits` et lui écrit
 (message libre ; hors fenêtre de 24 h, Meta refuse -> template `yam_marchand_invitation`, 1 param : prénom,
-**à créer et faire approuver chez Meta**). Refusé : numéro invalide, réservé, admin, ou déjà une boutique WhatsApp.
+soumis par `scripts/submit-recruit-template.js`, catégorie MARKETING, approbation Meta à attendre). Refusé : numéro invalide, réservé, admin, ou déjà une boutique WhatsApp.
 Ses réponses sont prises par l'**agent de recrutement** (`admin/recruitAgent.service.js`, après l'agent admin,
 ignore admins et boutiques) : il le guide (essai de l'app, création de la boutique), note son avancement
 (`set_recruit_status` : invited, replied, trying, shop_created, declined) et appelle `alert_admin` s'il bute.
 **Vidéos d'installation** : table `wa_install_videos` (`key`, `title`, `description` = quand l'envoyer, `url` publique https
 d'un mp4, `active`, `sort`), saisie en base. `send_install_video` les envoie comme **vraie vidéo WhatsApp**
 (`type: 'video'`, légende = titre), jamais en lien : le backend **télécharge lui-même** le fichier (`url`, 100 Mo max ; limite WhatsApp : vidéo 16 Mo, donc au-delà envoi en **document** `.mp4`, qui se lit dans WhatsApp), le dépose dans le module (`POST /media`, id gardé 1 jour) puis envoie la vidéo par cet id ; le marchand doit avoir écrit depuis moins de 24 h.
-Outils admin : `recruit_invite`, `recruit_list`, `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques). Journal : auteur `recruit`.
+Outils admin : `recruit_invite`, `recruit_list`, `recruit_conversation` (ce que le marchand a dit), `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques). Journal : auteur `recruit`.
 
 ## Agent admin et alertes (décisions du 18/11/2026, migration 098)
 

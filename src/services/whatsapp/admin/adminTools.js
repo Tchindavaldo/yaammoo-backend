@@ -38,6 +38,7 @@ exports.definitions = [
   fn('confirm_admin_action', "Exécute une action en attente que l'administrateur vient de confirmer PAR ÉCRIT (« oui », « vas-y »).", { actionId: { type: 'string' } }, ['actionId']),
   fn('recruit_invite', "Confie à l'agent des boutiques la mission d'approcher un marchand sans boutique (son numéro) : c'est CET agent, pas toi, qui lui écrit, le guide (essai de l'app, création de la boutique) et lui envoie les vidéos d'installation. Pas de confirmation requise : l'administrateur l'a demandé.", { phone: { type: 'string', description: 'Numéro WhatsApp du marchand' }, name: { type: 'string', description: 'Son prénom ou nom, si connu' } }, ['phone']),
   fn('recruit_list', 'Marchands approchés et leur avancement (invited, replied, trying, shop_created, declined).'),
+  fn('recruit_conversation', "Conversation de l'agent des boutiques avec un marchand approché : ce qui s'est dit, s'il est d'accord, s'il a essayé l'app (30 derniers messages).", { phone: { type: 'string' } }, ['phone']),
   fn('list_install_videos', "Vidéos d'installation en base (clé, titre, quand l'envoyer)."),
   fn('switch_env', "Bascule le super-administrateur sur l'AUTRE environnement Yaammoo (prod ou test) quand il le demande (« passe en test », « passe en prod ») : ses messages suivants y vont. Rien à confirmer.", { vers: { type: 'string', enum: ['prod', 'test'] } }, ['vers']),
   fn('cancel_admin_action', "Annule une action en attente que l'administrateur refuse.", { actionId: { type: 'string' } }, ['actionId']),
@@ -138,6 +139,14 @@ const handlers = {
   recruit_invite: async (ctx, { phone, name }) => recruit.invite({ phone, name, adminPhone: ctx.phone }),
 
   recruit_list: async () => ({ marchands: (await repos.waRecruits.list(30)).map(r => ({ phone: r.phone, nom: r.name, statut: r.status, note: r.note, maj: when(r.updatedAt) })) }),
+
+  recruit_conversation: async (ctx, { phone }) => {
+    const e164 = await recruit.toE164(phone);
+    const recruitRow = e164 && (await repos.waRecruits.get(e164));
+    if (!recruitRow) return { error: "Ce numéro n'est pas un marchand approché." };
+    const rows = await repos.waConversations.listByPhone(e164, { sinceIso: new Date(Date.now() - 90 * 864e5).toISOString(), limit: 30 });
+    return { marchand: { nom: recruitRow.name, statut: recruitRow.status, note: recruitRow.note }, messages: rows.map(m => ({ de: m.direction === 'in' ? 'marchand' : 'agent', texte: cut(m.body, 600), le: when(m.createdAt) })) };
+  },
 
   list_install_videos: async () => ({ videos: await recruit.listVideos() }),
 

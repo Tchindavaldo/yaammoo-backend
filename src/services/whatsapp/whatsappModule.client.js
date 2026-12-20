@@ -47,6 +47,9 @@ exports.listContactRoutes = () => call('GET', '/contact-routes');
 /** Fixe ce numéro sur une AUTRE clé de l'appli, par son nom (bascule prod <-> test, migration 104). */
 exports.handoverContact = (contact, to) => call('POST', '/contact-routes/handover', { contact, to });
 
+/** Crée un template chez Meta (POST /templates du module, format Meta) : { name, language, category, components }. */
+exports.createTemplate = body => call('POST', '/templates', body);
+
 /** Coches bleues sur un message reçu (id Rauval ou wamid), `typing` = indicateur de saisie. */
 exports.markRead = (messageId, typing = false) => call('POST', `/messages/${encodeURIComponent(messageId)}/read`, { typing });
 
