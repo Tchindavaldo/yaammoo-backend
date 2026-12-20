@@ -38,7 +38,10 @@ const suspend = async thread => {
 /** Boucle modele -> outils ; renvoie { text, escalated } ou null si le modele echoue. */
 const think = async ({ thread, ai }) => {
   const [user, list] = await Promise.all([repos.users.getUserById(thread.userId).catch(() => null), repos.supportThreads.getMessagesByThread(thread.id)]);
-  const messages = [{ role: 'system', content: systemPrompt({ thread, user }) }, ...threadMessages(list.slice(-HISTORY))];
+  const receiptQuestions = await require('../../order/receiptCheck.service')
+    .pendingForUser(thread.userId)
+    .catch(() => []);
+  const messages = [{ role: 'system', content: systemPrompt({ thread, user, receiptQuestions }) }, ...threadMessages(list.slice(-HISTORY))];
   const ctx = { thread, user, flags: {} };
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const r = await chat({ models: ai.models, messages, tools: tools.definitions, timeoutMs: ai.timeoutMs });

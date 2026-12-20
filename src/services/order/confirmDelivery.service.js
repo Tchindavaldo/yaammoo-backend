@@ -102,3 +102,7 @@ exports.confirmDelivery = async ({ orderId, code, actorUid, senderPhone, channel
   }
   return { success: true, message: 'Livraison validée', order: delivered, payout: await payoutOf(delivered || order, fastFood) };
 };
+
+// Versement d'une commande livrée (boutique WhatsApp), aussi après une réception confirmée
+// sans scan (receiptCheck.service).
+exports.payoutOf = payoutOf;

@@ -59,6 +59,8 @@ exports.postNotificationService = async dataGet => {
       body: data.body,
       type: data.type,
       audience: data.audience === 'merchant' ? 'merchant' : 'client',
+      // Commande visée (ex. order_receipt_check : Oui / Non dans la page Notifications).
+      ...(data.orderId ? { orderId: String(data.orderId) } : {}),
       isRead: [],
       createdAt: new Date().toISOString(),
     };

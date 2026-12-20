@@ -14,4 +14,6 @@ exports.notificationFields = {
   // Destinataire fonctionnel : 'merchant' (boutique) ou 'client'. L'app filtre
   // l'onglet Notifications par mode et bascule de mode au tap.
   audience: { type: 'string', required: false },
+  // Commande visée, gardée dans la notification (order_receipt_check, livraison sans scan).
+  orderId: { type: 'string', required: false },
 };

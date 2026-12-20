@@ -1,4 +1,5 @@
-// Outils de l'agent IA du support : my_orders (lecture seule, statuts sans montants) et
+// Outils de l'agent IA du support : my_orders (lecture seule, statuts sans montants),
+// confirm_receipt (réponse à « Avez-vous bien reçu la commande ? », livraison sans scan) et
 // escalate_to_admin (fil mis EN SUSPENS `pending`, visible par le super-admin ; alerte WhatsApp
 // seulement si `urgent`).
 // `ctx` = { thread, user, flags }. Doc : architecture/support.md.
@@ -21,6 +22,12 @@ exports.definitions = [
     },
     ['resume']
   ),
+  fn(
+    'confirm_receipt',
+    "Note la réponse de la personne à la question « Avez-vous bien reçu la commande ? » (livraison sans scan du QR, voir questionsReception). recu = true si elle dit l'avoir reçue, false si elle dit ne pas l'avoir reçue. Seulement sur sa réponse claire, une commande à la fois.",
+    { numero: { type: 'string', description: 'N° de la commande (questionsReception)' }, recu: { type: 'boolean' } },
+    ['numero', 'recu']
+  ),
 ];
 
 const handlers = {
@@ -33,6 +40,14 @@ const handlers = {
       out.push({ numero: msg.ref(o), boutique: shop?.name || null, plats: msg.plats(o), statut: msg.statusLabel(o.status), creeeLe: when(o.createdAt), demandeAnnulation: o.cancelRequest?.status || null });
     }
     return { commandes: out, total: orders.length };
+  },
+
+  confirm_receipt: async (ctx, { numero, recu }) => {
+    const receiptCheck = require('../../order/receiptCheck.service');
+    const order = await receiptCheck.findClientOrder(ctx.thread.userId, numero);
+    if (!order) return { error: `Commande ${numero} introuvable parmi les siennes.` };
+    const r = await receiptCheck.answer({ orderId: order.id, received: recu === true, via: 'chat', userId: ctx.thread.userId });
+    return r.ok ? { ok: true, info: recu ? "Réponse notée : remercie-la, rien d'autre à faire." : "Réponse notée : l'équipe Yaammoo s'en occupe et lui répondra ici. Dis-le-lui, sans promettre de délai." } : { error: r.error };
   },
 
   escalate_to_admin: async (ctx, { resume, details, urgent }) => {

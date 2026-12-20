@@ -196,6 +196,8 @@ Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp
 | `shop_whatsapp` | `setWhatsappOrders` |
 | `order_status` | avance pas à pas (`pendingActions.advance`), jamais « livrée » |
 | `order_cancel` | `cancelByFastFood` : client remboursé en entier, frais réels débités de la boutique (décision du 18/11/2026) |
+| `receipt_ask` | livraison sans scan : question au client (notification, chat support, WhatsApp), [orders.md](./orders.md) « Livraison sans scan » |
+| `receipt_release` | commandes dont le client a confirmé la réception : `delivered` + versement comme après un scan |
 | `setting` | `patchSetting(key, value)` (même contrôle de type que `PATCH /settings`) |
 
 Le journal de conversation garde aussi les messages des administrateurs (`author: 'admin'`).
@@ -210,7 +212,7 @@ Le journal de conversation garde aussi les messages des administrateurs (`author
    l'autre : `wa_reserved_phones` (migration 101, `whatsapp/reservedPhones.js`) les refuse comme
    numéro WhatsApp de boutique (création, `PUT /fastfood`) et comme livreur (demande, acceptation,
    recrutement, invitation acceptée), erreur 400 « Ce numéro est réservé à l'administration
-   Yaammoo… » (toast de l'app). Les clients ne reçoivent jamais de WhatsApp : rien à bloquer.
+   Yaammoo… » (toast de l'app). Les clients ne reçoivent jamais de WhatsApp (seule exception : la question de réception d'une livraison sans scan, template `yam_confirmation_reception`) : rien à bloquer.
 4. **Admin qui a aussi une boutique WhatsApp** (migration 100, `ai/handoffTool.js`) : deux
    agents, **admin par défaut**. Outil `handoff` : à sa demande (« passe la main à la boutique »,
    « à l'admin »), ou après avoir proposé de passer la main pour une demande qui n'est pas de
@@ -235,7 +237,7 @@ Contrainte `action` de `wa_ai_pending_actions` élargie à ces deux actions par 
 puis à `menu_availability`, `menu_create` (097, détail dans `payload`, `ai/menuActions.js`) et
 `push_customers` (098, `ai/shopPushActions.js`).
 
-« Livrée » est exclu : seul le QR du client la valide. Une proposition porte sur UNE
+« Livrée » est exclu : seul le QR du client la valide (ou, sans scan, la réception confirmée par le client puis libérée par le super-admin, outils `unscanned_orders` / `claim_unscanned` de l'agent, `merchantReceiptTools.js`). Une proposition porte sur UNE
 boutique. Boutons `<id>:ai_yes` / `<id>:ai_no` ; une réponse écrite (« oui ») conduit
 l'agent à appeler `confirm_action`. La proposition est **close avant d'agir**
 (`resolveIfOpen`) : un double clic, ou un clic suivi d'un « oui », n'exécute qu'une fois.
@@ -315,6 +317,7 @@ ni le prix payé : `send_order_details` envoie la fiche directement.
 | `yam_livreur_ajoute` | 1 boutique | aucun |
 | `yam_menu_du_jour` | 1 boutique | réponse rapide « Voir mon menu » (payload `<fastFoodId>:menu_list`) |
 | `yam_alerte_admin` | 1 qui, 2 problème | réponse rapide « Voir » (payload `<alertId>:adm_alert`) |
+| `yam_confirmation_reception` (CLIENT, livraison sans scan, pas encore soumis) | 1 boutique, 2 n° commande, 3 plats, 4 jour (JJ/MM) | réponses rapides « Oui, reçue » / « Non » (payloads `<orderId>:rcpt_yes` / `rcpt_no`) |
 
 ## Numéro de paiement de la boutique (décision du 19/12/2026)
 

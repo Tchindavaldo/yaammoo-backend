@@ -127,3 +127,9 @@ exports.OrderFields = {
     },
   },
 };
+
+// POST /order/:orderId/receipt-check (livraison sans scan) : réponse du client à
+// « Avez-vous bien reçu la commande ? ». Voir architecture/orders.md (« Livraison sans scan »).
+exports.receiptCheckFields = {
+  received: { type: 'boolean', required: true },
+};
