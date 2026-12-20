@@ -10,6 +10,7 @@ exports.definitions = [
   fn('list_install_videos', "Vidéos d'installation disponibles (clé, titre, quand l'envoyer)."),
   fn('send_install_video', "Envoie au marchand une vidéo d'installation, directement comme vidéo WhatsApp.", { key: { type: 'string', description: 'Clé donnée par list_install_videos' } }, ['key']),
   fn('set_recruit_status', 'Note où en est le marchand.', { status: { type: 'string', enum: recruit.STATUSES }, note: { type: 'string', description: 'Une phrase utile à Yaammoo (objection, ville, type de cuisine…)' } }, ['status']),
+  fn('request_whatsapp_mode', "Le marchand veut gérer sa boutique par WhatsApp (au lieu de, ou en plus de, l'app) : prévient le super agent admin, qui passera sa boutique en mode WhatsApp. À appeler seulement quand sa boutique est créée dans l'app (ou qu'il en donne le nom) ; son numéro WhatsApp doit être celui de cette conversation.", { shopName: { type: 'string', description: 'Nom de sa boutique dans l\'app' } }, ['shopName']),
   fn('alert_admin', "Prévient l'équipe Yaammoo d'une question ou d'une demande que tu ne peux pas traiter.", { resume: { type: 'string' } }, ['resume']),
 ];
 
@@ -21,6 +22,15 @@ const handlers = {
     await repos.waRecruits.upsert({ phone: ctx.phone, status, note: typeof note === 'string' ? note.slice(0, 300) : undefined });
     return { ok: true };
   },
+  request_whatsapp_mode: async (ctx, { shopName }) => {
+    const name = String(shopName || '').trim().slice(0, 80);
+    if (!name) return { error: 'Nom de la boutique manquant.' };
+    await repos.waRecruits.upsert({ phone: ctx.phone, status: 'wants_whatsapp', note: `Veut le mode WhatsApp pour « ${name} »` });
+    const who = `Marchand ${ctx.recruit?.name || ctx.phone}`;
+    const alert = await alertAdmins({ source: 'merchant', sourcePhone: ctx.phone, who, summary: `${who} veut le mode WhatsApp pour sa boutique « ${name} »`, details: `Numéro WhatsApp ${ctx.phone}. À faire : find_shop « ${name} », vérifier que son numéro WhatsApp est ${ctx.phone}, puis proposer shop_whatsapp { fastFoodId, enabled: true }.` });
+    return alert ? { ok: true, info: "Le super agent est prévenu et passera la boutique en mode WhatsApp après vérification. Dis-le au marchand sans promettre de délai ; il recevra un message sur ce numéro." } : { error: "L'alerte n'a pas pu partir." };
+  },
+
   alert_admin: async (ctx, { resume }) => {
     const who = `Marchand approché ${ctx.recruit?.name || ctx.phone}`;
     const alert = await alertAdmins({ source: 'merchant', sourcePhone: ctx.phone, who, summary: resume });

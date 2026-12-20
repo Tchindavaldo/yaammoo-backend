@@ -152,7 +152,7 @@ confirmation) -> `recruit.service.invite` note le marchand dans `wa_recruits` et
 soumis par `scripts/submit-recruit-template.js`, catégorie MARKETING, approbation Meta à attendre). Refusé : numéro invalide, réservé, admin, ou déjà une boutique WhatsApp.
 Ses réponses sont prises par l'**agent de recrutement** (`admin/recruitAgent.service.js`, après l'agent admin,
 ignore admins et boutiques) : il le guide (essai de l'app, création de la boutique), note son avancement
-(`set_recruit_status` : invited, replied, trying, shop_created, declined) et appelle `alert_admin` s'il bute.
+(`set_recruit_status` : invited, replied, trying, shop_created, declined) et appelle `alert_admin` s'il bute. Deux parcours présentés : app seule, ou mode WhatsApp (la boutique se crée d'abord dans l'app) ; s'il veut le mode WhatsApp, l'outil `request_whatsapp_mode { shopName }` passe le statut à `wants_whatsapp` et alerte le super agent admin, qui vérifie (`find_shop`) puis propose `shop_whatsapp` (confirmé par l'administrateur).
 **Vidéos d'installation** : table `wa_install_videos` (`key`, `title`, `description` = quand l'envoyer, `url` publique https
 d'un mp4, `active`, `sort`), saisie en base. `send_install_video` les envoie comme **vraie vidéo WhatsApp**
 (`type: 'video'`, légende = titre), jamais en lien : le backend **télécharge lui-même** le fichier (`url`, 100 Mo max ; limite WhatsApp : vidéo 16 Mo, donc au-delà envoi en **document** `.mp4`, qui se lit dans WhatsApp), le dépose dans le module (`POST /media`, id gardé 1 jour) puis envoie la vidéo par cet id ; le marchand doit avoir écrit depuis moins de 24 h.

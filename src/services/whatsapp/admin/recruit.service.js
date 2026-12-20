@@ -15,7 +15,7 @@ const { isAdminPhone } = require('./adminAlerts.service');
 
 // Erreur Meta « message hors fenêtre de 24 h » : seul un template passe.
 const OUT_OF_WINDOW = 131047;
-const STATUSES = ['invited', 'replied', 'trying', 'shop_created', 'declined'];
+const STATUSES = ['invited', 'replied', 'trying', 'shop_created', 'wants_whatsapp', 'declined'];
 exports.STATUSES = STATUSES;
 
 const intro = name => `Bonjour${name ? ` ${name}` : ''}, c'est Yaammoo, l'application de commande de repas au Cameroun. Nous aimerions vous aider à vendre vos plats sur l'app : c'est simple et je peux vous guider pas à pas. Êtes-vous disponible pour que je vous explique ?`;
