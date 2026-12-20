@@ -20,27 +20,36 @@ exports.remindPendingOrders = async orders => {
   const byShop = new Map();
   for (const o of orders) byShop.set(o.fastFoodId, [...(byShop.get(o.fastFoodId) || []), o]);
   for (const [fastFoodId, list] of byShop) {
-    const to = await shopPhone(await repos.fastfoods.getById(fastFoodId));
+    const fastFood = await repos.fastfoods.getById(fastFoodId);
+    const to = await shopPhone(fastFood);
     if (!to) continue;
     const claimed = new Set(await repos.waOrderReminders.claim(list.map(o => o.id)));
-    const todo = list.filter(o => claimed.has(o.id));
+    // Vue marchand : `total` = ce que la boutique encaisse, comme dans yam_nouvelle_commande.
+    const todo = await require('../order/toMerchantView').toMerchantView(list.filter(o => claimed.has(o.id)));
     for (const [key, batch] of batchesOf(todo)) {
       const since = Math.min(...batch.map(o => new Date(o.updatedAt || o.createdAt).getTime()));
       const minutes = Math.max(1, Math.round((Date.now() - since) / 60000));
-      await send(
-        {
-          to,
-          type: 'template',
-          reference: `order_${batch[0].id}`,
-          template: {
-            name: 'yam_rappel_commande',
-            language: 'fr',
-            bodyParams: [batch.map(msg.ref).join(', '), batch.map(msg.plats).join(' ; '), String(minutes)],
-            buttons: [{ payload: `${key}:accept` }, { payload: `${key}:refuse` }],
-          },
+      // Mêmes infos que yam_nouvelle_commande (photo, plats, livraison, montant vue marchand).
+      const first = batch[0];
+      const image = first.menu?.images?.[0] || fastFood?.image;
+      const amount = batch.reduce((s, o) => s + (Number(o.total) || 0), 0);
+      const body = {
+        to,
+        type: 'template',
+        reference: `order_${first.id}`,
+        template: {
+          name: 'yam_rappel_commande_v2',
+          language: 'fr',
+          ...(image ? { headerMedia: { type: 'image', link: image } } : {}),
+          bodyParams: [batch.map(msg.ref).join(', '), batch.map(msg.plats).join(' ; '), msg.livraison(first), msg.montant(amount), String(minutes)],
+          buttons: [{ payload: `${key}:accept` }, { payload: `${key}:refuse` }],
         },
-        `Rappel ${key}`
-      );
+      };
+      const r = await send(body, `Rappel ${key}`);
+      // v2 pas encore approuvé par Meta : repli sur l'ancien template (n°, plats, minutes).
+      if (!r.ok && !r.data?.message?.includes('app seule')) {
+        await send({ ...body, template: { name: 'yam_rappel_commande', language: 'fr', bodyParams: [body.template.bodyParams[0], body.template.bodyParams[1], String(minutes)], buttons: body.template.buttons } }, `Rappel (ancien) ${key}`);
+      }
     }
   }
 };

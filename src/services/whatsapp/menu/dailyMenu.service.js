@@ -1,5 +1,6 @@
 // Menu du jour des boutiques WhatsApp (migration 097) : liste des plats avec LEURS prix
-// (prix de la boutique, `prices[]` brut) pour qu'elle confirme ce qui est disponible.
+// (prix de la boutique, `prices[]` brut) pour qu'elle confirme ce qui est disponible :
+// un récapitulatif puis un message par plat (le marchand cite le message du plat visé).
 // Envoyé chaque jour par utils/whatsappDailyMenuJob.js : message libre si la fenêtre de
 // 24 h est ouverte, sinon template `yam_menu_du_jour` (bouton « Voir mon menu »). Aussi
 // renvoyé par l'agent IA après un changement (ai/menuActions.js). La réponse du marchand
@@ -10,7 +11,6 @@ const msg = require('../merchantMessages');
 const { shopPhone, send, sendText } = require('../merchantChannel');
 
 const WINDOW_MS = 24 * 3600e3 - 10 * 60e3; // marge de 10 min avant la fermeture de la fenêtre
-const MAX_CHARS = 3500; // un message WhatsApp porte 4096 caractères au plus
 const OUT_OF_WINDOW = 131047;
 
 const isAvailable = m => require('../../fastfood/getFastFoods').isMenuAvailable(m);
@@ -23,37 +23,29 @@ const pricesOf = m => {
   return list.map(p => `${msg.montant(p.price)} F${p.description ? ` (${String(p.description).trim()})` : ''}`).join(', ');
 };
 
-/** Lignes de la liste, numérotées (disponibles d'abord). */
-const linesOf = menus => {
-  const on = menus.filter(isAvailable);
-  const off = menus.filter(m => !isAvailable(m));
-  const line = (m, i) => `${i + 1}. ${nameOf(m)} : ${pricesOf(m)}${isAvailable(m) ? ` · stock ${m.stock ?? 0}` : ''}`;
-  const out = [];
-  if (on.length) out.push('Disponibles :', ...on.map(line));
-  if (off.length) out.push(...(on.length ? [''] : []), 'Indisponibles :', ...off.map((m, i) => line(m, on.length + i)));
-  return out;
-};
+/** Un message par plat : le marchand peut y répondre en le citant (l'agent reçoit le texte cité). */
+const dishText = m =>
+  [
+    `*${nameOf(m)}*`,
+    `Prix : ${pricesOf(m)}`,
+    `Statut : ${isAvailable(m) ? 'disponible' : 'indisponible'}`,
+    ...(isAvailable(m) ? [`Quantité : ${m.stock ?? 0}`] : []),
+  ].join('\n');
 
-/** Textes de la liste (découpée si elle dépasse la taille d'un message). */
+/** Textes : un récapitulatif, puis un message par plat (disponibles d'abord). */
 exports.menuListTexts = (fastFood, menus) => {
   if (!menus.length) {
     return [
       `Votre boutique ${fastFood.name} n'a encore aucun plat sur Yaammoo. Envoyez-moi vos plats avec leurs prix et la quantité disponible, par message ou en photo de votre carte : je les ajouterai après votre confirmation.`,
     ];
   }
-  const head = `Menu du jour - ${fastFood.name}\nVoici vos plats et vos prix. Merci de confirmer ce qui est disponible aujourd'hui.\n`;
-  const foot = `\nRépondez « tout est disponible », ou dites quels plats ne le sont pas aujourd'hui (et combien de portions il vous reste si besoin).`;
-  const texts = [];
-  let cur = head;
-  for (const l of linesOf(menus)) {
-    if (cur.length + l.length + 1 > MAX_CHARS) {
-      texts.push(cur);
-      cur = '';
-    }
-    cur += `\n${l}`;
-  }
-  texts.push(cur + foot);
-  return texts;
+  const on = menus.filter(isAvailable);
+  const off = menus.filter(m => !isAvailable(m));
+  const head =
+    `*Vérification du menu du jour - ${fastFood.name}*\n\n` +
+    `${menus.length} plat(s) : ${on.length} disponible(s), ${off.length} indisponible(s).\n\n` +
+    `Répondez « tout est disponible », ou répondez directement au message d'un plat (glisser pour répondre) pour changer sa disponibilité ou sa quantité.`;
+  return [head, ...on.map(dishText), ...off.map(dishText)];
 };
 
 /** Envoie la liste des plats de la boutique (relue en base) au numéro `to`. */

@@ -162,6 +162,11 @@ async function executeRefund({ order, plan, kind = 'order' }) {
   if (plan.amount <= 0) return repos.orderRefunds.update(refund.id, { status: 'completed' });
 
   const mw = await mobilewallet.payout({ amount: plan.amount, network: plan.credit.network, sourceNetwork: plan.credit.network, phone: pp.phone, receiverName: 'Client yaammoo', narration: 'Remboursement yaammoo', withdrawalId: refund.id, aggregator: plan.credit.aggregator });
+  if (mw?.status === 'error' && mw.uncertain) {
+    // Issue incertaine : le remboursement est peut-etre parti. Reste en attente (jamais `failed` : une relance paierait deux fois).
+    await repos.appErrors.record({ scope: 'order_cancel', code: 'refund_payout_uncertain', message: `Remboursement d'issue INCERTAINE chez MobileWallet (${plan.amount} F vers ${pp.phone}) : ${mw.message || 'pas de reponse'}. Laisse en attente : verifier chez MobileWallet avant de relancer.`, ...ctx, context: { refundId: refund.id } });
+    return refund;
+  }
   if (!mw || mw.status === 'error') {
     await repos.orderRefunds.update(refund.id, { status: 'failed', failureReason: mw?.message || 'payout init failed' });
     await repos.appErrors.record({ scope: 'order_cancel', code: 'refund_payout_failed', message: `Remboursement NON envoyé (${plan.amount} F vers ${pp.phone}) : ${mw?.message || 'échec payout'}. À relancer à la main.`, ...ctx, context: { refundId: refund.id } });
