@@ -304,7 +304,7 @@ const ratingFromSupabase = row => {
 // ---------------------------------------------------------------------------
 const orderToSupabase = data => {
   const { createdAt, updatedAt, menu, userData, selectedPriceIndex, ...rest } = data;
-  const known = ['id', 'userId', 'fastFoodId', 'quantity', 'extra', 'drink', 'delivery', 'total', 'status', 'rank', 'clientId', 'periodKey', 'driverId', 'groupId'];
+  const known = ['id', 'userId', 'fastFoodId', 'quantity', 'extra', 'drink', 'delivery', 'total', 'status', 'rank', 'clientId', 'periodKey', 'driverId', 'groupId', 'orderNumber', 'groupNumber'];
   const extra_data = {};
   for (const k of Object.keys(rest)) {
     if (!known.includes(k)) extra_data[k] = rest[k];
@@ -328,6 +328,9 @@ const orderToSupabase = data => {
     driver_id: data.driverId ?? null,
     // Panier : commandes à réafficher ensemble (migration 022).
     group_id: data.groupId ?? null,
+    // Numéros (migration 107), posés par orderNumber.service au passage en livraison.
+    order_number: data.orderNumber ?? null,
+    group_number: data.groupNumber ?? null,
     user_data: userData ?? null,
     selected_price_index: selectedPriceIndex ?? null,
     extra_data,
@@ -354,6 +357,8 @@ const orderFromSupabase = row => {
     periodKey: row.period_key ?? undefined,
     driverId: row.driver_id ?? undefined,
     groupId: row.group_id ?? undefined,
+    orderNumber: row.order_number ?? undefined,
+    groupNumber: row.group_number ?? undefined,
     userData: row.user_data ?? undefined,
     selectedPriceIndex: row.selected_price_index ?? undefined,
     createdAt: row.created_at,

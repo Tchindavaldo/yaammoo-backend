@@ -9,7 +9,7 @@ historiques de l'app gardés tels quels (`Kousseri`, `Mballa`). Source : Wikiped
 
 | Route | Auth | Effet |
 |---|---|---|
-| `GET /cities` | non | `data: [{ id, name, region, active }]`, actives seulement, triées par nom |
+| `GET /cities` | non | `data: [{ id, name, region, active, code }]`, actives seulement, triées par nom |
 | `PATCH /cities/:id` | admin | `{ name?, region?, active? }` (`interface/cityFields.js`) |
 
 - Les boutiques stockent le **nom** dans `fastfoods.cities` (JSONB), inchangé pour
@@ -21,3 +21,5 @@ historiques de l'app gardés tels quels (`Kousseri`, `Mballa`). Source : Wikiped
 
 Fichiers : `routes/citiesRoutes.js` → `controllers/cities/cities.controller.js` →
 `services/cities/cities.service.js` → `repositories/supabase/cities.repo.js`.
+
+**Code ville** (`code`, migration 107) : 3 lettres uniques par ville (index unique), utilisé dans le numéro de commande (`architecture/orders.md`). 14 grandes villes fixées, les autres calculées depuis le nom.

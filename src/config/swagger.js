@@ -184,6 +184,8 @@ const options = {
               description: "Commandes d'un même panier, à réafficher ensemble (une commande = un plat). " + 'Renseigné par le backend au passage en `pending`, jamais envoyé par le client.',
             },
             driverId: { type: 'string', nullable: true, description: 'Livreur assigné à CETTE commande.' },
+            orderNumber: { type: 'string', description: 'Numéro de commande (migration 107) : <VILLE>-<JJ><rang du jour dans le mois>-<0001>, ex. DLA-MA2-0012. Posé au départ en livraison ; absent avant.' },
+            groupNumber: { type: 'string', description: 'Numéro du groupe (ex. DLA-MA2-G007 = 7e groupage du jour à Douala) : commandes du même client parties ensemble (même créneau / express / sur place, même zone). Absent pour une commande seule.' },
             deliveryGroupId: {
               type: 'string',
               description:

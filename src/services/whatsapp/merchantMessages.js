@@ -14,8 +14,11 @@ const STATUS_LABEL = {
 
 const oneLine = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
-/** Référence courte montrée au marchand (fin de l'id, en majuscules). */
-exports.ref = order => String(order.id || '').slice(-6).toUpperCase();
+/** Référence montrée au marchand : numéro de commande (DLA-MA2-0012, migration 107), sinon fin de l'id en majuscules. */
+exports.ref = order => order.orderNumber || String(order.id || '').slice(-6).toUpperCase();
+
+/** Ancienne référence (fin de l'id) : toujours acceptée en entrée. */
+exports.shortRef = order => String(order.id || '').slice(-6).toUpperCase();
 
 /** « 2X Poulet DG, frites, 1X jus de bissap » : plat, extras cochés, boissons cochées. */
 exports.plats = order => {

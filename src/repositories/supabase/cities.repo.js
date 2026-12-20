@@ -3,7 +3,7 @@
 const { supabase } = require('../../config/supabase');
 
 const TABLE = 'cities';
-const fromRow = r => (r ? { id: r.id, name: r.name, region: r.region, active: r.active } : null);
+const fromRow = r => (r ? { id: r.id, name: r.name, region: r.region, active: r.active, code: r.code ?? null } : null);
 
 /** Villes, actives seulement par defaut, triees par nom. */
 exports.list = async ({ includeInactive = false } = {}) => {
@@ -29,4 +29,11 @@ exports.update = async (id, patch) => {
     .single();
   if (error) throw error;
   return fromRow(data);
+};
+
+/** Code de 3 lettres de chaque ville (migration 107) : { nom normalisé -> code }. */
+exports.codesByName = async () => {
+  const { data, error } = await supabase.from(TABLE).select('name, code').not('code', 'is', null);
+  if (error) throw error;
+  return data || [];
 };

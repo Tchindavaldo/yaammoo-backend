@@ -28,6 +28,7 @@ const { settleDeliveryService } = require('./settleDelivery.service');
 const { enrichMenuForClient } = require('../menu/enrichMenuForClient');
 const { generateId } = require('../../repositories/idGen');
 const { cancelRefusal, cancelPaidOrder } = require('./orderCancel.service');
+const { assignNumbers } = require('./orderNumber.service');
 const { notifyNewOrders } = require('../whatsapp/merchantOrders.service');
 const { requiresCancelRequest, requestCancel, cancelRequestOnTransition } = require('./cancelRequest.service');
 
@@ -278,6 +279,10 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
       if (!groupedByFastFood[fastFoodId]) groupedByFastFood[fastFoodId] = [];
       groupedByFastFood[fastFoodId].push(updatedOrder);
     }
+
+    // ── Numéros de commande et de groupe (migration 107) : posés au départ en livraison ──
+    const toNumber = transitions.filter(t => t.newStatus === 'delivering' || (t.newStatus === 'delivered' && !t.order.orderNumber)).map(t => t.order);
+    if (toNumber.length) await assignNumbers(toNumber);
 
     // ── Course du livreur PLATEFORME : versée à la LIVRAISON ────────────────
     // Pas au paiement : une course annulée en chemin ne se paie pas. Le montant

@@ -102,6 +102,12 @@ exports.OrderFields = {
         type: 'string',
         required: false,
       },
+      // Ville de livraison (nom de la table cities) : donne le code ville du numéro de
+      // commande (migration 107). Absent (anciennes apps, sur place) : 1re ville de la boutique.
+      city: {
+        type: 'string',
+        required: false,
+      },
       prix: {
         type: 'number',
         required: false,

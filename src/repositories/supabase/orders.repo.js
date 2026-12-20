@@ -270,3 +270,40 @@ exports.resetCounter = async ({ fastFoodId, deliveryDate, status, value }) => {
   });
   if (error) throw error;
 };
+
+/** Numéros d'une commande (migration 107) : écrit seulement les colonnes données. */
+exports.setNumbers = async (id, { orderNumber, groupNumber } = {}) => {
+  const patch = {};
+  if (orderNumber !== undefined) patch.order_number = orderNumber;
+  if (groupNumber !== undefined) patch.group_number = groupNumber;
+  if (!Object.keys(patch).length) return;
+  const { error } = await supabase.from(TABLE).update(patch).eq('id', id);
+  if (error) throw error;
+};
+
+/** Commandes d'un client dans une boutique, à une date de livraison et à un statut (groupage). */
+exports.listForGrouping = async ({ userId, fastFoodId, deliveryDate, status }) => {
+  const { data, error } = await alive(supabase.from(TABLE).select('*'))
+    .eq('user_id', userId)
+    .eq('fastfood_id', fastFoodId)
+    .eq('delivery_date', deliveryDate)
+    .eq('status', status);
+  if (error) throw error;
+  return (data || []).map(m.order.fromSupabase);
+};
+
+/** Prochaine valeur d'un compteur de numéros (RPC atomique, migration 107). */
+exports.nextNumberCounter = async scope => {
+  const { data, error } = await supabase.rpc('next_order_counter', { p_scope: scope });
+  if (error) throw error;
+  return Number(data);
+};
+
+/** Commande par son numéro (DLA-MA2-0012, migration 107), null sinon. */
+exports.getByOrderNumber = async number => {
+  const n = String(number || '').trim().toUpperCase();
+  if (!/^[A-Z]{3}-[A-Z]{2}\d-\d{4,}$/.test(n)) return null;
+  const { data, error } = await alive(supabase.from(TABLE).select('*')).eq('order_number', n).maybeSingle();
+  if (error) throw error;
+  return m.order.fromSupabase(data);
+};

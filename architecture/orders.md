@@ -330,6 +330,28 @@ const qty = Number(updateData.quantity ?? prevData.quantity) || 1;
 
 ---
 
+## Numéro de commande et numéro de groupe (migration 107, 20/12/2026)
+
+`services/order/orderNumber.service.js`, appelé par `updateOrders` au passage en
+`delivering` (ou `delivered` sans numéro). Différent du `rank` (file du jour) et de l'id.
+
+- **Commande** `orderNumber` : `<VILLE>-<JJ><r>-<0001>`, ex. `DLA-MA2-0012` = 12ᵉ commande
+  du 2ᵉ mardi du mois à Douala. JJ = LU MA ME JE VE SA DI ; r = rang du jour dans le mois
+  (`ceil(jour/7)`) ; compteur par ville et par date de livraison
+  (`order_number_counters`, RPC `next_order_counter`, scope `order:<VILLE>:<date>`).
+- **VILLE** = `cities.code` (3 lettres, uniques, 330 villes ; 14 grandes fixées : DLA,
+  YDE, BFM, BDA, BTA, EBW, EDE, GOU, KBI, KBA, LMB, MVR, NGE, NKS) de `delivery.city`
+  (champ optionnel envoyé par l'app), sinon de la 1re ville de la boutique, sinon `CMR`.
+- **Groupe** `groupNumber` : `<VILLE>-<JJ><r>-G<001>` = n-ième groupage du jour dans la
+  ville (scope `group:<VILLE>:<date>`). Posé quand au moins 2 commandes `delivering` du
+  même client et de la même boutique ont la même clé (même règle que l'app
+  `orderGroupKey` : date + créneau / express / sur place + zone) ; réutilisé si le groupe
+  en a déjà un.
+- Affichage (app) : seulement en livraison et terminées. WhatsApp : `msg.ref` montre le
+  numéro s'il existe, sinon la fin de l'id ; les deux sont acceptés en entrée
+  (`getByOrderNumber`, `shortRef`).
+- Échec d'attribution : journalisé, la commande reste sans numéro.
+
 ## Validation de livraison par QR code
 
 Le QR code de l'app client **prouve la remise** (boutique WhatsApp : il déclenche aussi le

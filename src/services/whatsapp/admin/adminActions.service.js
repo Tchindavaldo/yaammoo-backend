@@ -19,7 +19,7 @@ const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 
 /** Commande par id complet ou par n° (fin de l'id), une seule. */
 const findOrder = async ref => {
   if (!ref) return { error: 'Commande manquante.' };
-  const byId = await repos.orders.getById(ref).catch(() => null);
+  const byId = (await repos.orders.getByOrderNumber(ref).catch(() => null)) || (await repos.orders.getById(ref).catch(() => null));
   if (byId) return { order: byId };
   const list = await repos.orders.findByIdSuffixAny(ref);
   if (list.length === 1) return { order: list[0] };

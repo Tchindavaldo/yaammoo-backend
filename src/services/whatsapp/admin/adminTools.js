@@ -24,7 +24,7 @@ exports.definitions = [
     jours: { type: 'integer', description: '7 par défaut' },
   }),
   fn('find_shop', 'Cherche une boutique par son nom : id, nom, mode WhatsApp, masquée.', { nom: { type: 'string' } }, ['nom']),
-  fn('find_order', "Commande par son id ou son n° (6 derniers caractères) : statut, boutique, plats, total payé, date.", { ref: { type: 'string' } }, ['ref']),
+  fn('find_order', "Commande par son id, son numéro (DLA-MA2-0012) ou les 6 derniers caractères de son id : statut, boutique, plats, total payé, date.", { ref: { type: 'string' } }, ['ref']),
   fn('list_settings', 'Réglages de la plateforme (clé, valeur, description). filtre = mot contenu dans la clé.', { filtre: { type: 'string' } }),
   fn(
     'propose_admin_action',
@@ -101,7 +101,7 @@ const handlers = {
   },
 
   find_order: async (ctx, { ref }) => {
-    const byId = await repos.orders.getById(ref).catch(() => null);
+    const byId = (await repos.orders.getByOrderNumber(ref).catch(() => null)) || (await repos.orders.getById(ref).catch(() => null));
     const list = byId ? [byId] : await repos.orders.findByIdSuffixAny(ref);
     if (!list.length) return { error: `Commande ${ref} introuvable.` };
     const out = [];

@@ -176,9 +176,9 @@ exports.findOrder = async ({ ref: r, loaded, shops, driverId }) => {
     const fullId = String(r || '')
       .replace(/^(n°|no|#)\s*/i, '')
       .trim();
-    const exact = ref.length > 6 ? await repos.orders.getById(fullId).catch(() => null) : null;
+    const exact = (await repos.orders.getByOrderNumber(ref).catch(() => null)) || (ref.length > 6 ? await repos.orders.getById(fullId).catch(() => null) : null);
     const candidates = exact ? [exact] : await repos.orders.findByIdSuffix(ids, ref);
-    order = candidates.find(o => ids.includes(o.fastFoodId) && MERCHANT_STATUSES.includes(o.status) && (!driverId || o.driverId === driverId) && (exact || msg.ref(o) === ref));
+    order = candidates.find(o => ids.includes(o.fastFoodId) && MERCHANT_STATUSES.includes(o.status) && (!driverId || o.driverId === driverId) && (exact || msg.shortRef(o) === ref));
     if (!order) return null;
   }
   if (driverId) {
@@ -204,7 +204,7 @@ exports.resolveRefs = (refs, orders) => {
   const missing = [];
   for (const r of refs || []) {
     const ref = clean(r);
-    const o = orders.find(x => String(x.id).toUpperCase() === ref || msg.ref(x) === ref);
+    const o = orders.find(x => String(x.id).toUpperCase() === ref || msg.ref(x) === ref || msg.shortRef(x) === ref);
     if (o) {
       if (!found.includes(o)) found.push(o);
     } else missing.push(String(r));
