@@ -1775,3 +1775,5 @@ ALTER TABLE wa_agent_modes ENABLE ROW LEVEL SECURITY;
 -- ============================================================================
 -- FIN DU SCHEMA
 -- ============================================================================
+
+-- Migration 107 (prod le 20/12/2026) : cities.code, orders.order_number / group_number, order_number_counters + next_order_counter(), cf. 107_order_numbers.sql et architecture/orders.md.
