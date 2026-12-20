@@ -32,8 +32,10 @@ const cleanStaleTokens = async (userId, staleTokens) => {
  * `sender` (optionnel, `shopSender(fastFood)`) : la boutique qui « parle » au
  * client. Absent pour une notification destinée au marchand.
  * `audience` : 'merchant' (notification de la boutique) ou 'client' (défaut).
+ * `stored` (optionnel) : champs gardés DANS la notification enregistrée (page Notifications),
+ * ex. `{ orderId }` pour `order_receipt_check` (Oui / Non de l'app).
  */
-exports.notifyOrderEvent = async ({ targetUserId, type, title, body, orderId, route, sender, audience = 'client' }) => {
+exports.notifyOrderEvent = async ({ targetUserId, type, title, body, orderId, route, sender, audience = 'client', stored = {} }) => {
   if (!targetUserId) return { success: false, message: 'targetUserId requis' };
   try {
     const { fcm, apns } = await getUserTokens(targetUserId);
@@ -46,7 +48,7 @@ exports.notifyOrderEvent = async ({ targetUserId, type, title, body, orderId, ro
       userId: targetUserId,
     };
     const result = await postNotificationService({
-      data: { title, body, type, audience },
+      data: { title, body, type, audience, ...stored },
       userId: targetUserId,
       tokens: fcm,
       apnsTokens: apns,

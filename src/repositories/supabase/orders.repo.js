@@ -101,6 +101,19 @@ exports.searchForAgent = async ({ fastFoodIds, driverId, status, createdAfter, c
   return limit ? { orders: rows.slice(0, limit), hasMore: rows.length > limit } : { orders: rows, hasMore: false };
 };
 
+/**
+ * Commandes dont la vérification de réception (livraison sans scan, `extra_data.receiptCheck`,
+ * services/order/receiptCheck.service.js) a l'un des `statuses`, plus récentes d'abord.
+ */
+exports.listByReceiptCheck = async (statuses, limit = 200) => {
+  const { data, error } = await alive(supabase.from(TABLE).select('*'))
+    .in('extra_data->receiptCheck->>status', statuses)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data || []).map(m.order.fromSupabase);
+};
+
 /** Commandes de boutiques dont l'id finit par `suffix` (n° à 6 caractères écrit par le marchand). */
 exports.findByIdSuffix = async (fastFoodIds, suffix) => {
   const s = String(suffix || '').replace(/[^A-Za-z0-9_-]/g, '');

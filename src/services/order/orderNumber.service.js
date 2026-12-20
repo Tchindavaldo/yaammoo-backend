@@ -3,9 +3,13 @@
 // mois à Douala. Groupe : <VILLE>-<JJ><rang>-G<001> = n-ième groupage du jour dans la ville.
 // VILLE = code de 3 lettres (cities.code) de la ville de livraison (`delivery.city`), sinon
 // de la 1re ville de la boutique. Jour = date de livraison de la commande.
-// Attribués au passage en livraison (`delivering`, ou `delivered` sans numéro) par
-// updateOrders.service.js. Ne lève jamais : un échec est journalisé, la commande reste sans
-// numéro (l'app retombe sur l'affichage actuel). Doc : architecture/orders.md.
+// Attribués au PAIEMENT, quand la commande arrive chez le marchand (`pending` : panier payé
+// dans updateOrders.service.js, achat direct dans createOrder.js), avec le numéro de groupe
+// des commandes du même client déjà en attente sur le même départ. Au départ en livraison
+// (`delivering`, ou `delivered` sans numéro), seule une commande SANS numéro en reçoit un, et le
+// groupe qui part réutilise son numéro de groupe s'il en a déjà un. Ne lève jamais : un échec
+// est journalisé, la commande reste sans numéro (l'app retombe sur l'affichage actuel).
+// Doc : architecture/orders.md.
 const repos = require('../../repositories');
 
 const DAYS = ['DI', 'LU', 'MA', 'ME', 'JE', 'VE', 'SA']; // getUTCDay : 0 = dimanche
@@ -54,11 +58,12 @@ const groupKey = o => {
 const pad = (n, size) => String(n).padStart(size, '0');
 
 /**
- * Pose les numéros des commandes qui viennent de passer en livraison (ou livrées sans numéro),
- * puis le numéro de groupe des commandes du même client parties ensemble (même clé, statut
- * `delivering`, au moins 2). Mute `orders` (orderNumber / groupNumber) pour la réponse.
+ * Pose le numéro des commandes qui n'en ont pas, puis le numéro de groupe des commandes du
+ * même client au statut `groupStatus` (même clé, au moins 2) : `pending` au paiement,
+ * `delivering` au départ en livraison. Un numéro de groupe déjà posé sur l'une d'elles est
+ * réutilisé. Mute `orders` (orderNumber / groupNumber) pour la réponse.
  */
-exports.assignNumbers = async orders => {
+exports.assignNumbers = async (orders, { groupStatus = 'delivering' } = {}) => {
   const shopCache = new Map();
   for (const o of orders) {
     if (o.orderNumber) continue;
@@ -74,12 +79,12 @@ exports.assignNumbers = async orders => {
   }
 
   const seen = new Set();
-  for (const o of orders.filter(x => x.status === 'delivering')) {
+  for (const o of orders.filter(x => x.status === groupStatus)) {
     const key = groupKey(o);
     if (seen.has(key)) continue;
     seen.add(key);
     try {
-      const siblings = (await repos.orders.listForGrouping({ userId: o.userId, fastFoodId: o.fastFoodId, deliveryDate: dateOf(o), status: 'delivering' })).filter(s => groupKey(s) === key);
+      const siblings = (await repos.orders.listForGrouping({ userId: o.userId, fastFoodId: o.fastFoodId, deliveryDate: dateOf(o), status: groupStatus })).filter(s => groupKey(s) === key);
       if (siblings.length < 2) continue;
       let groupNumber = siblings.find(s => s.groupNumber)?.groupNumber;
       if (!groupNumber) {
@@ -88,7 +93,7 @@ exports.assignNumbers = async orders => {
         groupNumber = `${city}-${exports.dayCode(date)}-G${pad(await repos.orders.nextNumberCounter(`group:${city}:${date}`), 3)}`;
       }
       for (const s of siblings) if (s.groupNumber !== groupNumber) await repos.orders.setNumbers(s.id, { groupNumber });
-      for (const x of orders) if (groupKey(x) === key && x.status === 'delivering') x.groupNumber = groupNumber;
+      for (const x of orders) if (groupKey(x) === key && x.status === groupStatus) x.groupNumber = groupNumber;
     } catch (e) {
       console.error(`❌ [ORDER_NUMBER] groupe de ${o.id} : ${e.message}`);
     }

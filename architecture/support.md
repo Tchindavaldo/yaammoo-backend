@@ -104,6 +104,9 @@ changement de format : les apps existantes l'affichent telle quelle).
 - La reponse de l'admin (WhatsApp, agent admin, action `support_reply`) revient dans le chat de l'app.
 - IA coupee ou echec du modele : le fil passe en `pending` et la personne recoit un accuse unique
   (« Votre message est bien recu… ») ; sans alerte WhatsApp.
+- Livraison sans scan ([orders.md](./orders.md)) : la question « Avez-vous bien reçu la commande ? » arrive
+  dans un fil `Confirmation de réception` (message `support`). L'état de l'agent porte `questionsReception`
+  (commandes `asked` du client) ; sa réponse claire est notée par l'outil `confirm_receipt`.
 - Socket `support.typing` `{ threadId, typing }` (room `<userId>`) : « yaammoo ecrit… » pendant la redaction.
 
 ## Fichiers

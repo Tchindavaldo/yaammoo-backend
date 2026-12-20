@@ -177,7 +177,8 @@ du payload — où le champ `icon` prime sur le défaut du manifeste.
 
 1. `userId` ET `fastFoodId` → refus.
 2. `validateNotificationData(data)` (`interface/notificationFields.js`) → `errors[]`.
-3. Construit `newNotif = { id, title, body, type, audience, isRead: [], createdAt }`
+3. Construit `newNotif = { id, title, body, type, audience, orderId?, isRead: [], createdAt }`
+   (`orderId` : seulement si `data.orderId`, via `notifyOrderEvent({ stored: { orderId } })`)
    (`audience` = `'merchant'` si `data.audience === 'merchant'`, sinon `'client'`).
 4. `repos.notifications.appendNotification(...)` → groupe du user, ou de la
    boutique (`target = 'all'`).
@@ -220,6 +221,7 @@ Notifications antérieures (sans `audience`) : l'app retombe sur le `type`.
 | `order_rank_top` (file pending)         | `rankQueue.service.js` (top 5)     | user        | `/(tabs)/cart?section=pending`  |
 | `order_rank_top` (file processing)      | `rankQueue.service.js` (top 5)     | user        | `/(tabs)/cart?section=active`   |
 | `bonus`                                 | _(à émettre par le service bonus)_ | user        | `/(tabs)/cart?section=bonus`    |
+| `order_receipt_check`                   | `receiptCheckNotify.js` (livraison sans scan) | user | `/(tabs)/notifications` (Oui / Non dans la page, `orderId` gardé dans la notification) |
 | `boutique_broadcast`                    | `broadcastFanout.js`               | audience de la boutique | `/(tabs)?shop=<nom>` (le home ouvre sa recherche) |
 
 **Convention query param** : `route` précis calculé côté backend dans `buildTransitionNotif()` / `rankQueue`. Le frontend consomme via `useLocalSearchParams()` dans `app/(tabs)/cart.tsx` pour basculer sur la bonne section.

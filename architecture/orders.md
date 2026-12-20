@@ -332,8 +332,11 @@ const qty = Number(updateData.quantity ?? prevData.quantity) || 1;
 
 ## Numéro de commande et numéro de groupe (migration 107, 20/12/2026)
 
-`services/order/orderNumber.service.js`, appelé par `updateOrders` au passage en
-`delivering` (ou `delivered` sans numéro). Différent du `rank` (file du jour) et de l'id.
+`services/order/orderNumber.service.js`. Posé **au paiement**, quand la commande arrive
+chez le marchand (`pendingToBuy → pending` dans `updateOrders`, achat direct `pending` dans
+`createOrder`). Au passage en `delivering` (ou `delivered` sans numéro), seule une commande
+encore sans numéro en reçoit un (commandes payées avant le 20/12/2026) : jamais de second
+numéro. Différent du `rank` (file du jour) et de l'id.
 
 - **Commande** `orderNumber` : `<VILLE>-<JJ><r>-<0001>`, ex. `DLA-MA2-0012` = 12ᵉ commande
   du 2ᵉ mardi du mois à Douala. JJ = LU MA ME JE VE SA DI ; r = rang du jour dans le mois
@@ -343,11 +346,12 @@ const qty = Number(updateData.quantity ?? prevData.quantity) || 1;
   YDE, BFM, BDA, BTA, EBW, EDE, GOU, KBI, KBA, LMB, MVR, NGE, NKS) de `delivery.city`
   (champ optionnel envoyé par l'app), sinon de la 1re ville de la boutique, sinon `CMR`.
 - **Groupe** `groupNumber` : `<VILLE>-<JJ><r>-G<001>` = n-ième groupage du jour dans la
-  ville (scope `group:<VILLE>:<date>`). Posé quand au moins 2 commandes `delivering` du
-  même client et de la même boutique ont la même clé (même règle que l'app
-  `orderGroupKey` : date + créneau / express / sur place + zone) ; réutilisé si le groupe
-  en a déjà un.
-- Affichage (app) : seulement en livraison et terminées. WhatsApp : `msg.ref` montre le
+  ville (scope `group:<VILLE>:<date>`). Posé quand au moins 2 commandes du même client et
+  de la même boutique ont la même clé (même règle que l'app `orderGroupKey` : date +
+  créneau / express / sur place + zone) : au paiement parmi les commandes `pending`
+  (`assignNumbers(orders, { groupStatus: 'pending' })`), puis au départ parmi les
+  `delivering`. Réutilisé si l'une d'elles en a déjà un.
+- Affichage (app) : listes client et marchand dès que le numéro existe. WhatsApp : `msg.ref` montre le
   numéro s'il existe, sinon la fin de l'id ; les deux sont acceptés en entrée
   (`getByOrderNumber`, `shortRef`).
 - Échec d'attribution : journalisé, la commande reste sans numéro.
@@ -371,7 +375,8 @@ stocké, donc absent des vues marchand (`services/order/deliveryCode.service.js`
   avec `orders.deliver`, ou son numéro WhatsApp). Un code **valide** envoyé par quelqu'un
   d'autre : `403`, trace `app_errors` (`scope = 'delivery_code'`, `wrong_sender`), alerte
   WhatsApp à la boutique et au livreur (boutique WhatsApp). Rien n'est validé ni versé.
-- **Boutique WhatsApp : « livrée » uniquement par le QR** (décision du 16/11/2026) :
+- **Boutique WhatsApp : « livrée » uniquement par le QR** (décision du 16/11/2026), ou par la
+  réception confirmée par le client puis libérée par le super-admin (« Livraison sans scan ») :
   `updateOrders` refuse `delivering -> delivered` sans `viaDeliveryCode` (posé par
   `confirmDelivery` seul) : bouton d'avance de l'app, `PUT /order` du livreur ou du marchand
   -> échec « Livraison à valider en scannant le QR code du client. ». Boutiques de l'app :
@@ -384,6 +389,29 @@ stocké, donc absent des vues marchand (`services/order/deliveryCode.service.js`
   « Versement automatique d'une commande »). La réponse porte `payout`
   (`{ status: pending|skipped|failed, sentAmount, fee, phone, network }`) ; un rescan d'une
   commande déjà livrée relance un versement échoué. Boutique normale : aucune transaction.
+
+## Livraison sans scan (client injoignable, décision du 20/12/2026)
+
+Boutique WhatsApp : le livreur arrive, le téléphone du client est éteint, le QR ne peut pas
+être scanné. Il repart ; la commande reste `delivering`. Code :
+`services/order/receiptCheck.service.js` (+ `receiptCheckNotify.js`,
+`whatsapp/clientReceipt.service.js`). État dans `order.receiptCheck` (extra_data, **aucune
+migration**) : `{ status, claimedAt, claimedBy?, askedAt?, threadId?, waPhone?, waSent?,
+answeredAt?, answeredVia?, releasedAt?, payout? }`.
+
+| Étape | Qui | Canal | `receiptCheck.status` |
+|---|---|---|---|
+| Réclamation | marchand | agent de sa boutique WhatsApp : `unscanned_orders` (commandes en livraison d'un jour) puis `claim_unscanned` (celles qu'il désigne) ; alerte aux super-admins avec la part boutique | `claimed` |
+| Question | super-admin | agent admin, action confirmée `receipt_ask` : notification `order_receipt_check` (page Notifications, Oui / Non), message du support dans un fil « Confirmation de réception », template WhatsApp `yam_confirmation_reception` | `asked` |
+| Réponse | client | `POST /order/:orderId/receipt-check { received }` (Oui / Non de la notification), réponse écrite à l'agent du support (`confirm_receipt`), boutons WhatsApp `<orderId>:rcpt_yes|rcpt_no` (seulement du numéro questionné) ; alerte aux super-admins | `confirmed` / `denied` |
+| Libération | super-admin | action confirmée `receipt_release` (commandes `confirmed` seulement) : `updateOrders` `delivering -> delivered` avec `viaClientConfirmation`, puis `confirmDelivery.payoutOf` (même versement qu'après un scan) | `released` |
+
+- `denied` ou sans réponse : rien ne bouge, le super-admin décide (`order_cancel`, relance par `receipt_ask`).
+- Un scan du QR entre-temps livre la commande normalement ; la réclamation est ignorée
+  (`receipt_claims` ne liste que les commandes encore `delivering`).
+- Le client lit `receiptCheck` sur la commande (socket `userOrderUpdated`) : la page Notifications
+  de l'app montre Oui / Non sur la notification `order_receipt_check` tant que `status = asked`
+  (rien sur l'écran de la commande, choix du 20/12/2026).
 
 ---
 

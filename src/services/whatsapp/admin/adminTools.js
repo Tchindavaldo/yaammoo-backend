@@ -25,6 +25,7 @@ exports.definitions = [
   }),
   fn('find_shop', 'Cherche une boutique par son nom : id, nom, mode WhatsApp, masquée.', { nom: { type: 'string' } }, ['nom']),
   fn('find_order', "Commande par son id, son numéro (DLA-MA2-0012) ou les 6 derniers caractères de son id : statut, boutique, plats, total payé, date.", { ref: { type: 'string' } }, ['ref']),
+  fn('receipt_claims', "Réclamations de livraison sans scan (client injoignable au moment de la remise) : commandes encore en livraison, part de la boutique, et où en est la confirmation du client."),
   fn('list_settings', 'Réglages de la plateforme (clé, valeur, description). filtre = mot contenu dans la clé.', { filtre: { type: 'string' } }),
   fn(
     'propose_admin_action',
@@ -111,6 +112,8 @@ const handlers = {
     }
     return { commandes: out };
   },
+
+  receipt_claims: async () => ({ commandes: await require('../../order/receiptCheck.service').listOpen() }),
 
   list_settings: async (ctx, { filtre }) => {
     const term = String(filtre || '').toLowerCase();

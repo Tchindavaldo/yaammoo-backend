@@ -2,7 +2,8 @@
 // modèle et exécution. Chaque outil passe par les services existants ; aucune écriture de
 // statut sans confirmation du marchand (propose_action -> confirm_action ou bouton Confirmer).
 // Livreurs (lister, ajouter, confier, message) : merchantDriverTools.js. Plats (liste avec
-// prix, disponibilité, création, photo) : merchantMenuTools.js.
+// prix, disponibilité, création, photo) : merchantMenuTools.js. Livraison sans scan (client
+// injoignable) : merchantReceiptTools.js.
 // `ctx` = { phone, shops, orders (vue marchand), views, flags }. Doc : architecture/whatsapp-ai.md.
 const { resolveRefs, viewOf, searchOrders, findOrder, daySummary } = require('./agentOrders');
 const pendingActions = require('./pendingActions.service');
@@ -11,6 +12,7 @@ const driverTools = require('./merchantDriverTools');
 const menuTools = require('./merchantMenuTools');
 const escalation = require('./escalationTool');
 const payoutTools = require('./merchantPayoutTools');
+const receiptTools = require('./merchantReceiptTools');
 const refs = { type: 'array', items: { type: 'string' }, description: 'Numéros de commande (6 caractères, ex. A1B2C3) ou ids complets' };
 const ref = { type: 'string', description: 'Numéro de commande (6 caractères, ex. A1B2C3) ou id complet' };
 
@@ -39,6 +41,7 @@ exports.definitions = [
   ...driverTools.definitions,
   ...menuTools.definitions,
   ...payoutTools.definitions,
+  ...receiptTools.definitions,
   escalation.definition,
 ];
 
@@ -90,5 +93,5 @@ const handlers = {
 // Numéro OM / MoMo de la boutique non validé : seuls l'enregistrement du numéro et l'alerte passent.
 exports.run = async (ctx, name, rawArgs) => {
   if (!ctx.payoutReady && !payoutTools.NAMES.includes(name) && name !== 'alert_admin') return { error: payoutTools.BLOCKED };
-  return runTool({ ...handlers, ...driverTools.handlers, ...menuTools.handlers, ...payoutTools.handlers, alert_admin: escalation.handler('merchant') }, ctx, name, rawArgs);
+  return runTool({ ...handlers, ...driverTools.handlers, ...menuTools.handlers, ...payoutTools.handlers, ...receiptTools.handlers, alert_admin: escalation.handler('merchant') }, ctx, name, rawArgs);
 };

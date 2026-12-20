@@ -75,6 +75,8 @@ const isCancelStatus = s => s === 'cancelByUser' || s === 'cancelByFastFood';
  *   `{ expectedStatus }` : avance seulement depuis ce statut (sinon conflit, rien écrit).
  *   `{ viaDeliveryCode }` : posé par confirmDelivery seul ; boutique WhatsApp, delivering ->
  *   delivered refusé sans lui.
+ *   `{ viaClientConfirmation }` : posé par receiptCheck.release seul (livraison sans scan :
+ *   le client a confirmé la réception, le super-admin a libéré) ; même effet que viaDeliveryCode.
  *   Une avance pas à pas (agent IA, livreur WhatsApp) ne saute ainsi jamais une étape
  *   quand deux actions se croisent (ex. delivering -> delivered sans QR).
  */
@@ -182,9 +184,10 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
       }
 
       // Boutique WhatsApp : « livrée » vient SEULEMENT du QR du client (confirmDelivery, qui
-      // vérifie que c'est bien celui qui livre et verse la part). Bouton d'avance de l'app,
+      // vérifie que c'est bien celui qui livre et verse la part), ou de la réception confirmée
+      // par le client puis libérée par le super-admin (receiptCheck.service, sans scan). Bouton d'avance de l'app,
       // livreur ou marchand : refusé (décision du 16/11/2026). Boutiques de l'app : inchangé.
-      if (prevStatus === 'delivering' && newStatus === 'delivered' && !opts.viaDeliveryCode) {
+      if (prevStatus === 'delivering' && newStatus === 'delivered' && !opts.viaDeliveryCode && !opts.viaClientConfirmation) {
         const shop = await repos.fastfoods.getById(prevData.fastFoodId);
         if (shop?.whatsappOrders === true) {
           console.error(`[updateOrders] ❌ ABANDON id=${id} — boutique WhatsApp : « livrée » seulement par le QR du client`);
@@ -280,7 +283,12 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
       groupedByFastFood[fastFoodId].push(updatedOrder);
     }
 
-    // ── Numéros de commande et de groupe (migration 107) : posés au départ en livraison ──
+    // ── Numéros de commande et de groupe (migration 107) ──
+    // Au paiement (pendingToBuy → pending) : la commande arrive chez le marchand avec son numéro.
+    const paidToNumber = transitions.filter(t => t.prevStatus === 'pendingToBuy' && t.newStatus === 'pending').map(t => t.order);
+    if (paidToNumber.length) await assignNumbers(paidToNumber, { groupStatus: 'pending' });
+    // Au départ en livraison : seulement les commandes encore sans numéro (payées avant ce
+    // changement), et le numéro de groupe de celles qui partent ensemble.
     const toNumber = transitions.filter(t => t.newStatus === 'delivering' || (t.newStatus === 'delivered' && !t.order.orderNumber)).map(t => t.order);
     if (toNumber.length) await assignNumbers(toNumber);
 
