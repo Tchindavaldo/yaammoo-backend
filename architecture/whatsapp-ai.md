@@ -112,9 +112,12 @@ au plus 100 messages relus.
    `ai_daily_menu_hour` (heure du Cameroun), chaque boutique WhatsApp est prise une fois par
    jour (`wa_daily_menu_sends`, prise AVANT l'envoi) et reçoit
    (`menu/dailyMenu.service.js`) :
-   - fenêtre de 24 h ouverte (dernier message reçu de son numéro < 24 h - 10 min) : la liste
-     de ses plats, **prix de la boutique** et stock, disponibles puis indisponibles, et la
-     question « qu'est-ce qui est disponible aujourd'hui ? » (découpée sous 3 500 caractères) ;
+   - fenêtre de 24 h ouverte (dernier message reçu de son numéro < 24 h - 10 min) : un
+     récapitulatif (« Vérification du menu du jour », nombre de plats dispo / indispo,
+     consigne), puis **un message par plat** (nom, **prix de la boutique**, statut, quantité),
+     disponibles d'abord. Le marchand répond au message d'un plat en le citant : le webhook
+     donne `replyTo.messageId`, `conversationLog` préfixe « (en réponse à : <texte cité>) » et
+     le prompt (`agentPrompt.js`) applique la consigne à ce plat (ou à cette commande) seul ;
    - fenêtre fermée : template `yam_menu_du_jour` (boutique ; bouton « Voir mon menu »,
      payload `<fastFoodId>:menu_list`) ; le clic envoie la liste. Liste refusée par Meta
      (131047, référence `menu_<id>`) : template à la place, une fois par 10 min.
