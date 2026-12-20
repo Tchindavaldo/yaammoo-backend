@@ -76,7 +76,7 @@ mais ne fait jamais echouer l'ecriture en base. Les fils sans boutique
 | ------------------------- | ----------------------------------------------------------- |
 | `user`                    | proprietaire de la boutique concernee (`fastfoods.user_id`) |
 | `user`, fil sans boutique | agent IA du support (section ci-dessous), **aucune alerte WhatsApp systematique** |
-| `support`                 | le client proprietaire du fil                               |
+| `support`                 | **personne** : aucune push, la reponse arrive par le socket (decision du 20/12/2026) |
 
 Type `Support`, route `support/<threadId>` pour le deep-linking. Une erreur
 d'envoi est logguee sans faire echouer l'ecriture.
