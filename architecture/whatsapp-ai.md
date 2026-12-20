@@ -144,6 +144,20 @@ au plus 100 messages relus.
 `sendBroadcast` avec le plan et le quota de la boutique (forfait gratuit :
 [notifications-broadcast.md](./notifications-broadcast.md)), expéditeur = propriétaire.
 
+## Recrutement de marchands par l'agent admin (migration 106)
+
+L'admin donne le numéro WhatsApp d'un marchand sans boutique : outil `recruit_invite` (sans
+confirmation) -> `recruit.service.invite` note le marchand dans `wa_recruits` et lui écrit
+(message libre ; hors fenêtre de 24 h, Meta refuse -> template `yam_marchand_invitation`, 1 param : prénom,
+**à créer et faire approuver chez Meta**). Refusé : numéro invalide, réservé, admin, ou déjà une boutique WhatsApp.
+Ses réponses sont prises par l'**agent de recrutement** (`admin/recruitAgent.service.js`, après l'agent admin,
+ignore admins et boutiques) : il le guide (essai de l'app, création de la boutique), note son avancement
+(`set_recruit_status` : invited, replied, trying, shop_created, declined) et appelle `alert_admin` s'il bute.
+**Vidéos d'installation** : table `wa_install_videos` (`key`, `title`, `description` = quand l'envoyer, `url` publique https
+d'un mp4, `active`, `sort`), saisie en base. `send_install_video` les envoie comme **vraie vidéo WhatsApp**
+(`type: 'video'`, `video.link`, légende = titre), jamais en lien ; le marchand doit avoir écrit depuis moins de 24 h.
+Outils admin : `recruit_invite`, `recruit_list`, `list_install_videos`, `send_install_video`. Journal : auteur `recruit`.
+
 ## Agent admin et alertes (décisions du 18/11/2026, migration 098)
 
 Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp/admin/`.
@@ -345,6 +359,10 @@ services/whatsapp/admin/adminAlerts.service.js   alertes, numéros admin, fenêt
 services/whatsapp/admin/adminAgent.service.js    agent admin (consignes, état)
 services/whatsapp/admin/adminTools.js            outils de l'agent admin
 services/whatsapp/admin/adminActions.service.js  super-actions confirmées
+services/whatsapp/admin/recruit.service.js       invitation d'un marchand, vidéos d'installation (type video)
+services/whatsapp/admin/recruitAgent.service.js  agent de recrutement (marchand approché sans boutique)
+services/whatsapp/admin/recruitTools.js          outils de l'agent de recrutement
+schema/migrations/106_wa_recruits.sql
 services/whatsapp/ai/handoffTool.js              passage de main admin <-> boutique (admin qui a une boutique)
 utils/whatsappContactRoutesJob.js                numéros admin fixés sur la clé du backend (module)
 repositories/supabase/waAgentModes.repo.js       agent actif d'un admin qui a une boutique

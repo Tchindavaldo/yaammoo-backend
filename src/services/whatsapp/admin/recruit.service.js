@@ -1,0 +1,66 @@
+// Recrutement de marchands par WhatsApp (migration 106) : premier contact d'un marchand sans
+// boutique (message libre, ou template yam_marchand_invitation hors fenêtre de 24 h) et envoi
+// des vidéos d'installation (wa_install_videos) comme VIDÉO WhatsApp, pas comme lien.
+// Utilisé par admin/adminTools.js (recruit_*, send_install_video) et admin/recruitAgent.service.js.
+// Enregistré par recruitAgent.registerRecruitAgent. Doc : architecture/whatsapp-ai.md.
+const repos = require('../../../repositories');
+const { onSendFailed } = require('../webhookEvents.service');
+const { send } = require('../merchantChannel');
+const { shopsOfPhone } = require('../merchantChannel');
+const { getOtpSettings } = require('../../settings/settings.service');
+const { normalizePhoneNumber } = require('../../../utils/validator/validatePhoneNumber');
+const { isReservedPhone, MESSAGE: RESERVED } = require('../reservedPhones');
+const { isAdminPhone } = require('./adminAlerts.service');
+
+// Erreur Meta « message hors fenêtre de 24 h » : seul un template passe.
+const OUT_OF_WINDOW = 131047;
+const STATUSES = ['invited', 'replied', 'trying', 'shop_created', 'declined'];
+exports.STATUSES = STATUSES;
+
+const intro = name => `Bonjour${name ? ` ${name}` : ''}, c'est Yaammoo, l'application de commande de repas au Cameroun. Nous aimerions vous aider à vendre vos plats sur l'app : c'est simple et je peux vous guider pas à pas. Êtes-vous disponible pour que je vous explique ?`;
+
+/** Numéro tel que saisi -> E.164, null s'il est invalide. */
+const toE164 = async raw => normalizePhoneNumber(String(raw || ''), (await getOtpSettings()).defaultCountryCode);
+
+/**
+ * Premier contact avec un marchand sans boutique. Refuse un numéro invalide, réservé,
+ * administrateur ou qui a déjà une boutique WhatsApp. Renvoie { ok, phone } ou { error }.
+ */
+exports.invite = async ({ phone: raw, name, adminPhone }) => {
+  const phone = await toE164(raw);
+  if (!phone) return { error: 'Numéro invalide.' };
+  if (await isReservedPhone(phone)) return { error: RESERVED };
+  if (await isAdminPhone(phone)) return { error: "C'est un numéro d'administrateur." };
+  if ((await shopsOfPhone(phone)).length) return { error: 'Ce numéro a déjà une boutique WhatsApp.' };
+  const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 60) : null;
+  await repos.waRecruits.upsert({ phone, name: cleanName, status: 'invited', invitedBy: adminPhone });
+  const r = await send({ to: phone, type: 'text', reference: `recruit_${phone}`, text: { body: intro(cleanName) } }, 'Invitation marchand', 'ai');
+  return r.ok ? { ok: true, phone, info: 'Premier message envoyé (hors fenêtre de 24 h, un modèle prend le relais si Meta refuse).' } : { error: `Envoi refusé : ${r.data?.message || r.status}` };
+};
+
+/** Invitation refusée hors fenêtre de 24 h : template yam_marchand_invitation. */
+const onFailed = async event => {
+  if (Number(event.error?.code) !== OUT_OF_WINDOW || !event.reference?.startsWith('recruit_')) return false;
+  const phone = event.reference.slice('recruit_'.length);
+  const recruit = await repos.waRecruits.get(phone);
+  if (!recruit) return false;
+  await send({ to: phone, type: 'template', reference: `recruittpl_${phone}`, template: { name: 'yam_marchand_invitation', language: 'fr', bodyParams: [recruit.name || 'Bonjour'] } }, 'Invitation marchand (modèle)', 'ai');
+  return true;
+};
+exports.registerFailedFlow = () => onSendFailed(onFailed);
+
+/** Vidéos d'installation disponibles (clé, titre, quand l'envoyer). */
+exports.listVideos = async () => (await repos.waInstallVideos.listActive()).map(v => ({ key: v.key, titre: v.title, quandEnvoyer: v.description }));
+
+/**
+ * Envoie une vidéo d'installation à ce numéro, comme vidéo WhatsApp (type `video`, lien
+ * public du fichier). La fenêtre de 24 h doit être ouverte (le marchand a écrit).
+ */
+exports.sendVideo = async ({ phone: raw, key }) => {
+  const phone = await toE164(raw);
+  if (!phone) return { error: 'Numéro invalide.' };
+  const video = await repos.waInstallVideos.getActive(key);
+  if (!video) return { error: `Vidéo « ${key} » introuvable : appelle list_install_videos.` };
+  const r = await send({ to: phone, type: 'video', reference: `recruitvid_${key}`, video: { link: video.url, caption: video.title.slice(0, 1000) } }, `Vidéo ${key}`, 'ai');
+  return r.ok ? { ok: true, info: `Vidéo « ${video.title} » envoyée.` } : { error: `Envoi refusé : ${r.data?.message || r.status}. Si le marchand n'a pas écrit depuis 24 h, invite-le d'abord.` };
+};
