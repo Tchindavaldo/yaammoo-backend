@@ -71,6 +71,25 @@ exports.downloadMedia = async mediaId => {
   }
 };
 
+/**
+ * Envoie un fichier au module (POST /media, corps brut) : id réutilisable dans un message
+ * (vidéo d'installation téléchargée par le backend). Ne lève jamais : { ok, mediaId, message }.
+ */
+exports.uploadMedia = async (buffer, mimeType, filename) => {
+  const base = config.moduleUrl();
+  const key = config.apiKey();
+  if (!base || !key) return { ok: false, message: 'Module WhatsApp non configuré' };
+  try {
+    const res = await fetch(`${base}/media?filename=${encodeURIComponent(filename || 'file')}`, { method: 'POST', headers: { 'x-api-key': key, 'Content-Type': mimeType }, body: buffer, signal: AbortSignal.timeout(60000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) console.warn(`⚠️ [WHATSAPP] POST /media : HTTP ${res.status} ${data.message || ''}`);
+    return { ok: res.ok, mediaId: data.mediaId || null, message: data.message };
+  } catch (e) {
+    console.error(`❌ [WHATSAPP] POST /media : ${e.message}`);
+    return { ok: false, message: e.message };
+  }
+};
+
 // Numéro WhatsApp de l'appli Yaammoo, gardé 1 h : il change seulement quand le module en attribue un autre.
 let myNumber = { phone: null, at: 0 };
 /** Numéro E.164 de l'appli dans le module (ex. +15557624938), null si indisponible. */

@@ -1,4 +1,4 @@
-// Agent IA de RECRUTEMENT (migration 106) : le texte libre d'un marchand approché par l'agent
+// Volet recrutement de l'agent des boutiques (migration 106) : le texte libre d'un marchand approché par l'agent
 // admin (wa_recruits) et sans boutique est traité par le modèle, qui le guide (essai de l'app,
 // création de la boutique) et lui envoie les vidéos d'installation (recruitTools.js).
 // Passe APRÈS l'agent admin ; ignore tout numéro admin ou qui a une boutique WhatsApp.
@@ -16,7 +16,7 @@ const { registerFailedFlow } = require('./recruit.service');
 
 const FALLBACK = "Je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.";
 
-const RULES = `Tu es l'assistant de Yaammoo (application de commande de repas au Cameroun) sur WhatsApp. Un administrateur de Yaammoo vient de contacter ce marchand, qui n'a pas encore de boutique : ton but est de l'aider à essayer l'application puis à créer sa boutique.
+const RULES = `Tu es l'agent des boutiques de Yaammoo (application de commande de repas au Cameroun) sur WhatsApp. L'administrateur de Yaammoo t'a confié ce marchand, qui n'a pas encore de boutique : c'est toi qui lui parles, jamais l'administrateur. Ton but : ton but est de l'aider à essayer l'application puis à créer sa boutique.
 
 Règles :
 - Français, court, adapté à WhatsApp (pas de tableau, pas d'emoji). Vouvoiement, ton chaleureux, sans insister s'il hésite.

@@ -7,6 +7,7 @@ const repos = require('../../../repositories');
 const { onSendFailed } = require('../webhookEvents.service');
 const { send } = require('../merchantChannel');
 const { shopsOfPhone } = require('../merchantChannel');
+const wa = require('../whatsappModule.client');
 const { getOtpSettings } = require('../../settings/settings.service');
 const { normalizePhoneNumber } = require('../../../utils/validator/validatePhoneNumber');
 const { isReservedPhone, MESSAGE: RESERVED } = require('../reservedPhones');
@@ -52,15 +53,42 @@ exports.registerFailedFlow = () => onSendFailed(onFailed);
 /** Vidéos d'installation disponibles (clé, titre, quand l'envoyer). */
 exports.listVideos = async () => (await repos.waInstallVideos.listActive()).map(v => ({ key: v.key, titre: v.title, quandEnvoyer: v.description }));
 
+// Id Meta des vidéos déjà téléchargées puis envoyées au module, par url (valable 30 j chez Meta : 1 jour ici).
+const mediaIds = new Map();
+const MAX_BYTES = 16 * 1024 * 1024;
+
+/** Télécharge la vidéo depuis son url et l'envoie au module : id du média, ou { error }. */
+const videoMediaId = async video => {
+  const hit = mediaIds.get(video.url);
+  if (hit && Date.now() - hit.at < 864e5) return { id: hit.id };
+  let res;
+  try {
+    res = await fetch(video.url, { signal: AbortSignal.timeout(60000) });
+  } catch (e) {
+    return { error: `Téléchargement de la vidéo impossible : ${e.message}` };
+  }
+  if (!res.ok) return { error: `Téléchargement de la vidéo impossible : HTTP ${res.status}` };
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.length > MAX_BYTES) return { error: 'Vidéo trop lourde pour WhatsApp (16 Mo max).' };
+  const mimeType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const up = await wa.uploadMedia(buffer, /^video\//.test(mimeType) ? mimeType : 'video/mp4', `${video.key}.mp4`);
+  if (!up.ok || !up.mediaId) return { error: `Envoi de la vidéo au module refusé : ${up.message || 'erreur'}` };
+  mediaIds.set(video.url, { id: up.mediaId, at: Date.now() });
+  return { id: up.mediaId };
+};
+
 /**
- * Envoie une vidéo d'installation à ce numéro, comme vidéo WhatsApp (type `video`, lien
- * public du fichier). La fenêtre de 24 h doit être ouverte (le marchand a écrit).
+ * Envoie une vidéo d'installation à ce numéro, comme vraie vidéo WhatsApp : le backend la
+ * télécharge lui-même, la dépose chez Meta (id de média) puis l'envoie. La fenêtre de 24 h
+ * doit être ouverte (le marchand a écrit).
  */
 exports.sendVideo = async ({ phone: raw, key }) => {
   const phone = await toE164(raw);
   if (!phone) return { error: 'Numéro invalide.' };
   const video = await repos.waInstallVideos.getActive(key);
   if (!video) return { error: `Vidéo « ${key} » introuvable : appelle list_install_videos.` };
-  const r = await send({ to: phone, type: 'video', reference: `recruitvid_${key}`, video: { link: video.url, caption: video.title.slice(0, 1000) } }, `Vidéo ${key}`, 'ai');
+  const media = await videoMediaId({ ...video });
+  if (media.error) return { error: media.error };
+  const r = await send({ to: phone, type: 'video', reference: `recruitvid_${key}`, video: { id: media.id, caption: video.title.slice(0, 1000) } }, `Vidéo ${key}`, 'ai');
   return r.ok ? { ok: true, info: `Vidéo « ${video.title} » envoyée.` } : { error: `Envoi refusé : ${r.data?.message || r.status}. Si le marchand n'a pas écrit depuis 24 h, invite-le d'abord.` };
 };

@@ -146,7 +146,7 @@ au plus 100 messages relus.
 
 ## Recrutement de marchands par l'agent admin (migration 106)
 
-L'admin donne le numéro WhatsApp d'un marchand sans boutique : outil `recruit_invite` (sans
+L'admin ne parle qu'à l'administrateur : il donne la mission à l'agent des boutiques, qui seul écrit au marchand. L'admin donne le numéro WhatsApp d'un marchand sans boutique : outil `recruit_invite` (sans
 confirmation) -> `recruit.service.invite` note le marchand dans `wa_recruits` et lui écrit
 (message libre ; hors fenêtre de 24 h, Meta refuse -> template `yam_marchand_invitation`, 1 param : prénom,
 **à créer et faire approuver chez Meta**). Refusé : numéro invalide, réservé, admin, ou déjà une boutique WhatsApp.
@@ -155,8 +155,8 @@ ignore admins et boutiques) : il le guide (essai de l'app, création de la bouti
 (`set_recruit_status` : invited, replied, trying, shop_created, declined) et appelle `alert_admin` s'il bute.
 **Vidéos d'installation** : table `wa_install_videos` (`key`, `title`, `description` = quand l'envoyer, `url` publique https
 d'un mp4, `active`, `sort`), saisie en base. `send_install_video` les envoie comme **vraie vidéo WhatsApp**
-(`type: 'video'`, `video.link`, légende = titre), jamais en lien ; le marchand doit avoir écrit depuis moins de 24 h.
-Outils admin : `recruit_invite`, `recruit_list`, `list_install_videos`, `send_install_video`. Journal : auteur `recruit`.
+(`type: 'video'`, légende = titre), jamais en lien : le backend **télécharge lui-même** le fichier (`url`, 16 Mo max), le dépose dans le module (`POST /media`, id gardé 1 jour) puis envoie la vidéo par cet id ; le marchand doit avoir écrit depuis moins de 24 h.
+Outils admin : `recruit_invite`, `recruit_list`, `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques). Journal : auteur `recruit`.
 
 ## Agent admin et alertes (décisions du 18/11/2026, migration 098)
 
