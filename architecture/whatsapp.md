@@ -88,7 +88,7 @@ Code : `services/whatsapp/merchantOrders.service.js`, textes `merchantMessages.j
 ### Templates hors clic (`merchantTemplates.service.js`)
 
 - **Rappel** : commande payée encore `pending` depuis `whatsapp_reminder_minutes` →
-  UN `yam_rappel_commande` (n°, plats, minutes ; boutons Accepter / Refuser, mêmes payloads
+  UN `yam_rappel_commande_v2` (photo, n°, plats, livraison, montant vue marchand, minutes ; boutons Accepter / Refuser, mêmes payloads
   que `yam_nouvelle_commande`). `utils/whatsappReminderJob.js` (1×/min, jusqu'à 24 h) ;
   table `wa_order_reminders` (migration 087), ligne prise avant l'envoi.
 - **Livrée depuis l'app** (scan dans l'app, pas « LIVRÉ ») → `yam_commande_livree` (n°, plats).
