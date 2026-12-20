@@ -29,7 +29,7 @@ const suspend = async thread => {
     await repos.supportThreads.updateThread(thread.id, { status: 'pending' });
     if (thread.status === 'pending') return;
     const { postSupportMessageService } = require('../postSupportMessage.service');
-    await postSupportMessageService(thread.id, { userId: thread.userId, text: ACK, author: 'support' });
+    await postSupportMessageService(thread.id, { userId: thread.userId, text: ACK, author: 'support' }, { silent: true });
   } catch (e) {
     console.error(`❌ [SUPPORT-AI] suspens ${thread.id} : ${e.message}`);
   }
@@ -66,7 +66,7 @@ const answer = async ({ thread, ai }) => {
     if (!result || !result.text) return void (await suspend(thread));
     // Import ici : postSupportMessage -> notifySupportMessage -> ce fichier (cycle).
     const { postSupportMessageService } = require('../postSupportMessage.service');
-    await postSupportMessageService(thread.id, { userId: thread.userId, text: result.text, author: 'support' });
+    await postSupportMessageService(thread.id, { userId: thread.userId, text: result.text, author: 'support' }, { silent: true });
   } catch (e) {
     console.error(`❌ [SUPPORT-AI] fil ${thread.id} : ${e.message}`);
     await suspend(thread);
