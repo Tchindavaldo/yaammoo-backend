@@ -10,7 +10,7 @@ historiques de l'app gardés tels quels (`Kousseri`, `Mballa`). Source : Wikiped
 | Route | Auth | Effet |
 |---|---|---|
 | `GET /cities` | non | `data: [{ id, name, region, active, code }]`, actives seulement, triées par nom |
-| `PATCH /cities/:id` | admin | `{ name?, region?, active? }` (`interface/cityFields.js`) |
+| `PATCH /cities/:id` | admin | `{ name?, region?, active?, code? }` (`interface/cityFields.js`) |
 
 - Les boutiques stockent le **nom** dans `fastfoods.cities` (JSONB), inchangé pour
   les anciennes apps.

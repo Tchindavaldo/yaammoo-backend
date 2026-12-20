@@ -7,7 +7,7 @@ const { broadcastFastfoodViews } = require('../fastfood/fastfoodsChanged');
 
 exports.list = ({ includeInactive } = {}) => repos.cities.list({ includeInactive });
 
-exports.update = async (id, { name, region, active }) => {
+exports.update = async (id, { name, region, active, code }) => {
   const city = await repos.cities.getById(id);
   if (!city) return { status: 404, message: 'Ville introuvable.' };
   const patch = {};
@@ -18,7 +18,12 @@ exports.update = async (id, { name, region, active }) => {
   }
   if (typeof region === 'string') patch.region = region.trim() || null;
   if (typeof active === 'boolean') patch.active = active;
-  if (!Object.keys(patch).length) return { status: 400, message: 'Rien a modifier (name, region, active).' };
+  if (code !== undefined) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(c)) return { status: 400, message: 'code : 3 lettres (ex. DLA).' };
+    patch.code = c;
+  }
+  if (!Object.keys(patch).length) return { status: 400, message: 'Rien a modifier (name, region, active, code).' };
   const updated = await repos.cities.update(id, patch);
   let shops = [];
   if (patch.name && patch.name !== city.name) {
