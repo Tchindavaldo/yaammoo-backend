@@ -213,5 +213,7 @@ exports.resolveRefs = (refs, orders) => {
 };
 
 exports.ACTIVE = ACTIVE;
+exports.deliveryDay = deliveryDay;
+exports.dayFmt = dayFmt;
 exports.viewOf = viewOf;
 exports.when = when;

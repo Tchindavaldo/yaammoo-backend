@@ -12,6 +12,7 @@ const { getMerchantCancelQuote } = require('../controllers/order/getMerchantCanc
 const { getCancelQuote } = require('../controllers/order/getCancelQuote');
 const { getDeliveryCode, confirmDeliveryController } = require('../controllers/order/deliveryCode.controller');
 const { acceptCancelRequestController, refuseCancelRequestController } = require('../controllers/order/cancelRequest.controller');
+const { answerReceiptCheckController } = require('../controllers/order/receiptCheck.controller');
 const firebaseAuth = require('../middlewares/authMiddleware');
 const { authorize, orderCreate, orderFromBody, ordersFromBody, ordersFromIds, fastfoodFromParam, selfFromParam, orderOwnerFromParam, orderDeliverFromParam, orderCancelFromParam } = require('../middlewares/staffPermissionMiddleware');
 
@@ -202,6 +203,41 @@ router.get('/driver/:driverId', firebaseAuth, authorize(selfFromParam('driverId'
  *       403: { description: Pas le client de la commande }
  */
 router.get('/:orderId/delivery-code', firebaseAuth, authorize(orderOwnerFromParam), getDeliveryCode);
+
+/**
+ * @swagger
+ * /order/{orderId}/receipt-check:
+ *   post:
+ *     summary: Réponse du client à « Avez-vous bien reçu la commande ? » (livraison sans scan)
+ *     description: |
+ *       Réservé au client de la commande. La boutique a réclamé une commande remise sans scan du QR
+ *       (client injoignable) ; le super-admin a fait poser la question (notification
+ *       `order_receipt_check`). received = true -> `receiptCheck.status = confirmed`, false -> `denied`.
+ *       Le super-admin libère ensuite (livrée + versement). Possible tant que la commande est en
+ *       livraison et qu'une question est en cours (409 sinon).
+ *     tags: [Orders]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: orderId
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [received]
+ *             properties:
+ *               received: { type: boolean }
+ *     responses:
+ *       200: { description: "{ success, status: confirmed | denied, data: commande }" }
+ *       404: { description: Pas une commande du client }
+ *       409: { description: Aucune question en cours, ou commande déjà livrée }
+ */
+router.post('/:orderId/receipt-check', firebaseAuth, authorize(orderOwnerFromParam), answerReceiptCheckController);
 
 /**
  * @swagger

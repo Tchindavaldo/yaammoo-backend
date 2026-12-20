@@ -26,6 +26,20 @@ const findOrder = async ref => {
   return { error: list.length ? `Plusieurs commandes finissent par ${ref} : donne l'id complet (${list.map(o => o.id).join(', ')}).` : `Commande ${ref} introuvable.` };
 };
 const findShop = async id => (id ? repos.fastfoods.getById(id).catch(() => null) : null);
+/** Commandes d'une action « réception » (`orderIds` : ids ou n°), contrôlées par receiptCheck[checkName]. */
+const receiptOrders = async (p, checkName) => {
+  const refs = Array.isArray(p.orderIds) ? p.orderIds : p.orderId ? [p.orderId] : [];
+  if (!refs.length) return { error: 'orderIds requis (liste de receipt_claims).' };
+  const ids = [];
+  for (const ref of refs) {
+    const { order, error } = await findOrder(String(ref));
+    if (error) return { error };
+    ids.push(order.id);
+  }
+  const { kept, lines } = await require('../../order/receiptCheck.service')[checkName](ids);
+  if (lines.length) return { error: lines.join(' ') };
+  return { ids: kept.map(o => o.id), refs: kept.map(o => `n°${msg.ref(o)}`).join(', ') };
+};
 const pushText = (p, err) => (!text(p.title, 50) ? err.push('title requis (50 caractères max)') : p.body && String(p.body).length > 150 ? err.push('body : 150 caractères max') : null);
 
 /**
@@ -164,6 +178,23 @@ const ACTIONS = {
       const r = await updateOrders([{ id: order.id, fastFoodId: order.fastFoodId, status: 'cancelByFastFood' }], fastFood.userId);
       return r?.success ? `Commande n°${msg.ref(order)} annulée. Le client sera remboursé.` : `Échec : ${r?.message || 'annulation impossible'}`;
     },
+  },
+
+  // Livraison sans scan (order/receiptCheck.service) : question au client, puis libération.
+  receipt_ask: {
+    check: async p => {
+      const r = await receiptOrders(p, 'checkAsk');
+      return r.error ? r : { summary: `Demander au client s'il a bien reçu : ${r.refs} (notification et chat de l'app, WhatsApp)`, params: { orderIds: r.ids } };
+    },
+    run: async p => require('../../order/receiptCheck.service').ask(p.orderIds),
+  },
+
+  receipt_release: {
+    check: async p => {
+      const r = await receiptOrders(p, 'checkRelease');
+      return r.error ? r : { summary: `Passer en « livrée » et verser la part de la boutique, réception confirmée par le client : ${r.refs}`, params: { orderIds: r.ids } };
+    },
+    run: async p => require('../../order/receiptCheck.service').release(p.orderIds),
   },
 
   setting: {
