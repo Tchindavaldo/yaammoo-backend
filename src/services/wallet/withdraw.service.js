@@ -149,6 +149,12 @@ exports.requestWithdrawal = async ({ userId, amount, phone, network, sourceNetwo
     aggregator,
   });
 
+  if (mw?.status === 'error' && mw.uncertain) {
+    // Issue incertaine (delai, coupure, 5xx, 409) : l'argent est peut-etre parti. Ligne laissee
+    // `pending` (jamais `failed`, sinon un nouveau retrait paierait deux fois) ; verif manuelle.
+    await repos.appErrors.record({ scope: 'withdraw', code: 'payout_uncertain', message: `Retrait d'issue INCERTAINE chez MobileWallet (${mw.message || 'pas de reponse'}) : laisse en attente (withdrawal ${withdrawal.id}). Verifier chez MobileWallet avant de relancer.`, userId, context: { withdrawalId: withdrawal.id, sentAmount, fee } });
+    return { success: true, httpStatus: 200, message: 'Retrait en cours de verification', data: { withdrawal: publicWithdrawal(withdrawal), cashAmount: amt, kioskFee, sentAmount, status: 'pending' } };
+  }
   if (!mw || mw.status === 'error') {
     // Échec d'initiation → marquer failed (aucun débit n'a eu lieu, solde intact)
     await repos.withdrawals.updateStatus(withdrawal.id, { status: 'failed', failureReason: mw?.message || 'payout init failed' });
