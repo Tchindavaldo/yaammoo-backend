@@ -33,21 +33,23 @@ exports.remindPendingOrders = async orders => {
       const first = batch[0];
       const image = first.menu?.images?.[0] || fastFood?.image;
       const amount = batch.reduce((s, o) => s + (Number(o.total) || 0), 0);
-      await send(
-        {
-          to,
-          type: 'template',
-          reference: `order_${first.id}`,
-          template: {
-            name: 'yam_rappel_commande_v2',
-            language: 'fr',
-            ...(image ? { headerMedia: { type: 'image', link: image } } : {}),
-            bodyParams: [batch.map(msg.ref).join(', '), batch.map(msg.plats).join(' ; '), msg.livraison(first), msg.montant(amount), String(minutes)],
-            buttons: [{ payload: `${key}:accept` }, { payload: `${key}:refuse` }],
-          },
+      const body = {
+        to,
+        type: 'template',
+        reference: `order_${first.id}`,
+        template: {
+          name: 'yam_rappel_commande_v2',
+          language: 'fr',
+          ...(image ? { headerMedia: { type: 'image', link: image } } : {}),
+          bodyParams: [batch.map(msg.ref).join(', '), batch.map(msg.plats).join(' ; '), msg.livraison(first), msg.montant(amount), String(minutes)],
+          buttons: [{ payload: `${key}:accept` }, { payload: `${key}:refuse` }],
         },
-        `Rappel ${key}`
-      );
+      };
+      const r = await send(body, `Rappel ${key}`);
+      // v2 pas encore approuvé par Meta : repli sur l'ancien template (n°, plats, minutes).
+      if (!r.ok && !r.data?.message?.includes('app seule')) {
+        await send({ ...body, template: { name: 'yam_rappel_commande', language: 'fr', bodyParams: [body.template.bodyParams[0], body.template.bodyParams[1], String(minutes)], buttons: body.template.buttons } }, `Rappel (ancien) ${key}`);
+      }
     }
   }
 };
