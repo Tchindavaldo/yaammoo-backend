@@ -16,6 +16,7 @@ const TEMPLATE_LABEL = {
   yam_livraison_livreur: 'Course confiée au livreur (boutique, n°, plats, livraison ; bouton Je pars en livraison)',
   yam_livreur_ajoute: 'Livreur ajouté par la boutique (boutique)',
   yam_menu_du_jour: 'Menu du jour à confirmer (boutique ; bouton Voir mon menu)',
+  yam_marchand_invitation: 'Invitation à créer sa boutique (prénom)',
   yam_alerte_admin: "Alerte aux administrateurs (qui, problème ; bouton Voir)",
 };
 
@@ -26,6 +27,8 @@ const outboundText = body => {
     const buttons = (body.interactive?.buttons || []).map(b => b.title).join(' / ');
     return `${body.interactive?.body || ''}${buttons ? `\n[Boutons : ${buttons}]` : ''}`;
   }
+  if (body.type === 'document') return `[Vidéo envoyée en document : ${body.document?.caption || ''}]`;
+  if (body.type === 'video') return `[Vidéo envoyée : ${body.video?.caption || ''}]`;
   if (body.type === 'template') {
     const t = body.template || {};
     return `[Modèle ${TEMPLATE_LABEL[t.name] || t.name}] ${(t.bodyParams || []).join(' | ')}`;
@@ -76,6 +79,7 @@ exports.logInbound = async event => {
     if (await isAdminPhone(event.from)) author = 'admin';
     else if ((await shopsOfPhone(event.from)).length) author = 'merchant';
     else if (await driverOfPhone(event.from)) author = 'driver';
+    else if (await repos.waRecruits.get(event.from)) author = 'recruit';
   } catch (e) {
     return console.error(`❌ [WHATSAPP] journal de conversation (${event.from}) : ${e.message}`);
   }
