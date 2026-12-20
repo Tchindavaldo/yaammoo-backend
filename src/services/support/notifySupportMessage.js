@@ -4,7 +4,7 @@
 // Message du CLIENT  -> notifie le proprietaire de la boutique concernee.
 //                       Fil sans boutique (plateforme yaammoo) : agent IA du support
 //                       (support/ai/supportAgent.service), pas de push.
-// Message du SUPPORT -> notifie le client proprietaire du fil.
+// Message du SUPPORT -> aucune push (le chat recoit la reponse par socket).
 // ============================================================================
 const repos = require('../../repositories');
 const { notifyOrderEvent } = require('../notification/helpers/notifyOrderEvent');
@@ -42,8 +42,9 @@ exports.notifySupportMessage = async ({ thread, message, silent = false }) => {
       await require('./ai/supportAgent.service').handleUserMessage({ thread, message });
     }
 
-    // Reponse de l'agent IA du support : pas de push (socket `support.message` suffit).
-    if (silent) return;
+    // Reponse du support (agent IA ou equipe) : jamais de push, la reponse arrive deja dans
+    // le chat par le socket `support.message` (decision du 20/12/2026).
+    if (silent || fromSupport) return;
 
     const targetUserId = fromSupport ? thread.userId : thread.fastFood ? await getFastFoodOwnerId(thread.fastFood.id) : null;
     if (!targetUserId) return;
