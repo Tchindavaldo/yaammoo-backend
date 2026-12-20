@@ -3,7 +3,7 @@
 // ============================================================================
 // Toutes les minutes : les commandes payées encore `pending` depuis plus de
 // `whatsapp_reminder_minutes` (settings_app, 10 par défaut, 0 = désactivé) reçoivent
-// UN rappel yam_rappel_commande (Accepter / Refuser), une seule fois par commande
+// UN rappel yam_rappel_commande_v2 (Accepter / Refuser), une seule fois par commande
 // (table wa_order_reminders, migration 087). Au-delà de 24 h : plus de rappel.
 // Seules les boutiques `whatsappOrders` sont visées (merchantTemplates.service).
 // Démarré par src/server.js. Doc : architecture/whatsapp.md.

@@ -12,6 +12,8 @@
 //     16/11/2026), qui remet la part à la boutique ; le débit reste sur le solde de la
 //     boutique, `withdrawals.driver_id` garde le livreur (migration 093) ;
 //   - interréseau : frais pris sur la part de la commande (envoyé + frais = crédit) ;
+//   - issue incertaine (delai, coupure, 5xx, 409) : versement laisse `pending`, jamais `failed`
+//     (sinon un rescan paierait une 2e fois) ; trace app_errors `payout_uncertain` ;
 //   - pas de blocage doublon ni de délai : un versement par commande livrée
 //     (withdrawals.order_id, migration 086). Un versement échoué se relance au scan suivant.
 // Débit réel au verdict `successful` seulement. Tout échec est tracé dans app_errors.
@@ -136,6 +138,14 @@ exports.payOrderToMerchant = async (order, fastFood) => {
     withdrawalId: withdrawal.id,
     aggregator,
   });
+  if (mw?.status === 'error' && mw.uncertain) {
+    // Issue incertaine (delai, coupure, 5xx, 409) : l'argent est peut-etre parti. La ligne RESTE
+    // `pending` (elle bloque un 2e versement au rescan) ; verification manuelle chez MobileWallet.
+    const message = `Issue INCERTAINE chez MobileWallet (${mw.message || 'pas de reponse'}). Versement laisse en attente (withdrawal ${withdrawal.id}) : verifier chez MobileWallet avant de relancer.`;
+    console.error(`⚠️ [VERSEMENT] Commande ${order.id} : ${message}`);
+    await repos.appErrors.record({ scope: 'order_payout', code: 'payout_uncertain', message, ...ctx, context: { withdrawalId: withdrawal.id, sentAmount, fee } });
+    return { status: 'pending', code: 'payout_uncertain', uncertain: true, message, sentAmount, fee, phone: target.phone, network: target.network, driverId };
+  }
   if (!mw || mw.status === 'error') {
     await repos.withdrawals.updateStatus(withdrawal.id, { status: 'failed', failureReason: mw?.message || 'payout init failed' });
     return failed('payout_init_failed', `MobileWallet a refusé l'envoi (${mw?.message || 'payout init failed'}).`, { withdrawalId: withdrawal.id, sentAmount, fee });

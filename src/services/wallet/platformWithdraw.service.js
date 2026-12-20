@@ -58,6 +58,11 @@ exports.requestPlatformWithdrawal = async ({ adminUid, amount, phone, network, r
       withdrawalId: withdrawal.id,
       aggregator,
     });
+    if (mw?.status === 'error' && mw.uncertain) {
+      // Issue incertaine : l'argent est peut-etre parti. Reste `pending` (jamais `failed`) ; verif manuelle.
+      await repos.appErrors.record({ scope: 'platform_withdraw', code: 'payout_uncertain', message: `Retrait plateforme d'issue INCERTAINE chez MobileWallet (${mw.message || 'pas de reponse'}) : laisse en attente (withdrawal ${withdrawal.id}). Verifier chez MobileWallet avant de relancer.`, context: { withdrawalId: withdrawal.id, amount: amt, network } });
+      return { success: true, httpStatus: 200, data: { withdrawalId: withdrawal.id, amount: amt, network, status: 'pending', availableBefore: available } };
+    }
     if (!mw || mw.status === 'error') {
       await repos.withdrawals.updateStatus(withdrawal.id, { status: 'failed', failureReason: mw?.message || 'payout init failed' });
       return fail(mw?.httpStatus || 502, mw?.code || 'payout_failed', mw?.message || 'Échec de l’initiation du retrait');
