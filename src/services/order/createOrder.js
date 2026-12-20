@@ -17,6 +17,7 @@ const { notifyOrderEvent } = require('../notification/helpers/notifyOrderEvent')
 const { reliableEmit } = require('../../utils/reliableEmit');
 const { validateOrder } = require('../../utils/validator/validateOrder');
 const { settleDeliveryService } = require('./settleDelivery.service');
+const { assignNumbers } = require('./orderNumber.service');
 const { enrichMenuForClient } = require('../menu/enrichMenuForClient');
 const { toMerchantView } = require('./toMerchantView');
 const { notifyNewOrders } = require('../whatsapp/merchantOrders.service');
@@ -51,6 +52,8 @@ exports.createOrderService = async (order, payment = null) => {
   if (createdOrder.status === 'pending') {
     const settled = await settleDeliveryService({ orders: [createdOrder], bonusCode, payment });
     createdOrder.deliveryOffer = settled.offer;
+    // Numéro de commande (et de groupe) dès le paiement (migration 107, orderNumber.service).
+    await assignNumbers([createdOrder], { groupStatus: 'pending' });
   }
 
   // Socket temps réel fiable vers le CLIENT : sa commande vient d'être créée
