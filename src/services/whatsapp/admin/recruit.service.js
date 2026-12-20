@@ -55,12 +55,14 @@ exports.listVideos = async () => (await repos.waInstallVideos.listActive()).map(
 
 // Id Meta des vidéos déjà téléchargées puis envoyées au module, par url (valable 30 j chez Meta : 1 jour ici).
 const mediaIds = new Map();
-const MAX_BYTES = 16 * 1024 * 1024;
+// WhatsApp : une VIDÉO fait 16 Mo max ; au-delà, envoi en DOCUMENT (100 Mo max, lisible dans WhatsApp).
+const VIDEO_MAX = 16 * 1024 * 1024;
+const DOCUMENT_MAX = 100 * 1024 * 1024;
 
 /** Télécharge la vidéo depuis son url et l'envoie au module : id du média, ou { error }. */
 const videoMediaId = async video => {
   const hit = mediaIds.get(video.url);
-  if (hit && Date.now() - hit.at < 864e5) return { id: hit.id };
+  if (hit && Date.now() - hit.at < 864e5) return { id: hit.id, asDocument: hit.asDocument };
   let res;
   try {
     res = await fetch(video.url, { signal: AbortSignal.timeout(60000) });
@@ -69,12 +71,13 @@ const videoMediaId = async video => {
   }
   if (!res.ok) return { error: `Téléchargement de la vidéo impossible : HTTP ${res.status}` };
   const buffer = Buffer.from(await res.arrayBuffer());
-  if (buffer.length > MAX_BYTES) return { error: 'Vidéo trop lourde pour WhatsApp (16 Mo max).' };
+  if (buffer.length > DOCUMENT_MAX) return { error: 'Vidéo trop lourde pour WhatsApp (100 Mo max).' };
   const mimeType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   const up = await wa.uploadMedia(buffer, /^video\//.test(mimeType) ? mimeType : 'video/mp4', `${video.key}.mp4`);
   if (!up.ok || !up.mediaId) return { error: `Envoi de la vidéo au module refusé : ${up.message || 'erreur'}` };
-  mediaIds.set(video.url, { id: up.mediaId, at: Date.now() });
-  return { id: up.mediaId };
+  const asDocument = buffer.length > VIDEO_MAX;
+  mediaIds.set(video.url, { id: up.mediaId, asDocument, at: Date.now() });
+  return { id: up.mediaId, asDocument };
 };
 
 /**
@@ -89,6 +92,8 @@ exports.sendVideo = async ({ phone: raw, key }) => {
   if (!video) return { error: `Vidéo « ${key} » introuvable : appelle list_install_videos.` };
   const media = await videoMediaId({ ...video });
   if (media.error) return { error: media.error };
-  const r = await send({ to: phone, type: 'video', reference: `recruitvid_${key}`, video: { id: media.id, caption: video.title.slice(0, 1000) } }, `Vidéo ${key}`, 'ai');
+  const caption = video.title.slice(0, 1000);
+  const body = media.asDocument ? { type: 'document', document: { id: media.id, caption, filename: `${key}.mp4` } } : { type: 'video', video: { id: media.id, caption } };
+  const r = await send({ to: phone, reference: `recruitvid_${key}`, ...body }, `Vidéo ${key}`, 'ai');
   return r.ok ? { ok: true, info: `Vidéo « ${video.title} » envoyée.` } : { error: `Envoi refusé : ${r.data?.message || r.status}. Si le marchand n'a pas écrit depuis 24 h, invite-le d'abord.` };
 };

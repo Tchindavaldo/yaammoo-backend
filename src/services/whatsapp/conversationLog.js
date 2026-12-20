@@ -27,6 +27,7 @@ const outboundText = body => {
     const buttons = (body.interactive?.buttons || []).map(b => b.title).join(' / ');
     return `${body.interactive?.body || ''}${buttons ? `\n[Boutons : ${buttons}]` : ''}`;
   }
+  if (body.type === 'document') return `[Vidéo envoyée en document : ${body.document?.caption || ''}]`;
   if (body.type === 'video') return `[Vidéo envoyée : ${body.video?.caption || ''}]`;
   if (body.type === 'template') {
     const t = body.template || {};
