@@ -310,7 +310,9 @@ marchand pour CETTE commande part sur son numéro, sans retrait à demander
   (`toMwError().uncertain` : pas de réponse / délai, 5xx, 409) : MobileWallet a peut-être
   déjà envoyé l'argent, donc la ligne RESTE `pending` (jamais `failed`, sinon le rescan
   paierait une 2e fois) et `app_errors` reçoit `payout_uncertain` : vérifier chez
-  MobileWallet à la main avant toute relance. Seul un refus net (4xx) passe en `failed` ;
+  MobileWallet à la main avant toute relance. Seul un refus net (4xx) passe en `failed`.
+  Même règle pour les retraits (`withdraw.service`, `payout_uncertain`), les retraits plateforme
+  (`platformWithdraw.service`) et les remboursements (`orderCancel.service`, `refund_payout_uncertain`) ;
 - solde source < montant + frais (dette d'annulation) : rien ne part ;
 - verdict par `webhookPayout.service` comme un retrait (débit au succès seulement,
   transaction `withdrawal` nommée « Versement commande », `relatedOrderId`), plus un
