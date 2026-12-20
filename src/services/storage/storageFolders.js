@@ -11,6 +11,7 @@ const STORAGE_FOLDERS = [
   'voiceNotes', // notes vocales de livraison (commandes)
   'bonusProofs', // videos de preuve des bonus
   'broadcasts', // images des notifications envoyees par les boutiques
+  'installVideos', // videos d'installation envoyees par l'agent de recrutement (wa_install_videos)
 ];
 
 module.exports = { STORAGE_FOLDERS };

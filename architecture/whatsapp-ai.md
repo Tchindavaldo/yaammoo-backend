@@ -159,7 +159,14 @@ ignore admins et boutiques) : il le guide (essai de l'app, création de la bouti
 **Vidéos d'installation** : table `wa_install_videos` (`key`, `title`, `description` = quand l'envoyer, `url` publique https
 d'un mp4, `active`, `sort`), saisie en base. `send_install_video` les envoie comme **vraie vidéo WhatsApp**
 (`type: 'video'`, légende = titre), jamais en lien : le backend **télécharge lui-même** le fichier (`url`, 100 Mo max ; limite WhatsApp : vidéo 16 Mo, donc au-delà envoi en **document** `.mp4`, qui se lit dans WhatsApp), le dépose dans le module (`POST /media`, id gardé 1 jour) puis envoie la vidéo par cet id ; le marchand doit avoir écrit depuis moins de 24 h.
-Outils admin : `recruit_invite`, `recruit_list`, `recruit_conversation` (ce que le marchand a dit), `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques). Journal : auteur `recruit`.
+Outils admin : `recruit_invite`, `recruit_list`, `recruit_conversation` (ce que le marchand a dit), `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques).
+
+**Ajout d'une vidéo par le super-administrateur** : il envoie la vidéo sur WhatsApp à l'agent admin
+(`admin/installVideoUpload.js`, `onMedia`) ; elle est téléchargée du module, rangée dans le storage
+Supabase (dossier `installVideos`) et le journal porte `[video https://…]`. L'agent demande ce qu'elle
+montre si besoin puis `save_install_video` (`url` exacte du storage, `key` snake_case, `title`,
+`description`, `sort`) : upsert dans `wa_install_videos`, même clé = remplacement, sans confirmation.
+`set_install_video_active` active / désactive une vidéo. Journal : auteur `recruit`.
 
 ## Agent admin et alertes (décisions du 18/11/2026, migration 098)
 

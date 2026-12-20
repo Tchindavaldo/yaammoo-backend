@@ -7,6 +7,7 @@ const { fn, runTool } = require('../ai/agentLoop');
 const actions = require('./adminActions.service');
 const msg = require('../merchantMessages');
 const recruit = require('./recruit.service');
+const installVideo = require('./installVideoUpload');
 
 const when = iso => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Douala', dateStyle: 'short', timeStyle: 'short' }) : null);
 const cut = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
@@ -40,6 +41,14 @@ exports.definitions = [
   fn('recruit_list', 'Marchands approchés et leur avancement (invited, replied, trying, shop_created, declined).'),
   fn('recruit_conversation', "Conversation de l'agent des boutiques avec un marchand approché : ce qui s'est dit, s'il est d'accord, s'il a essayé l'app (30 derniers messages).", { phone: { type: 'string' } }, ['phone']),
   fn('list_install_videos', "Vidéos d'installation en base (clé, titre, quand l'envoyer)."),
+  fn('save_install_video', "Enregistre (ou remplace, même clé) une vidéo d'installation qu'il vient d'envoyer : elle devient disponible pour l'agent de recrutement.", {
+    url: { type: 'string', description: 'Adresse exacte vue dans la conversation ([video https://…])' },
+    key: { type: 'string', description: 'Clé courte snake_case (install_android, install_ios, create_shop…)' },
+    title: { type: 'string', description: 'Titre lu par l’agent et légende de la vidéo' },
+    description: { type: 'string', description: "Quand l'envoyer" },
+    sort: { type: 'integer', description: "Ordre d'affichage (optionnel)" },
+  }, ['url', 'key', 'title']),
+  fn('set_install_video_active', "Active ou désactive une vidéo d'installation.", { key: { type: 'string' }, active: { type: 'boolean' } }, ['key', 'active']),
   fn('switch_env', "Bascule le super-administrateur sur l'AUTRE environnement Yaammoo (prod ou test) quand il le demande (« passe en test », « passe en prod ») : ses messages suivants y vont. Rien à confirmer.", { vers: { type: 'string', enum: ['prod', 'test'] } }, ['vers']),
   fn('cancel_admin_action', "Annule une action en attente que l'administrateur refuse.", { actionId: { type: 'string' } }, ['actionId']),
 ];
@@ -149,6 +158,19 @@ const handlers = {
   },
 
   list_install_videos: async () => ({ videos: await recruit.listVideos() }),
+
+  save_install_video: async (ctx, { url, key, title, description, sort }) => {
+    if (!installVideo.isStoredUrl(url)) return { error: "Adresse inconnue : copie l'adresse exacte de [video …] reçue de l'administrateur." };
+    const k = String(key || '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{2,40}$/.test(k)) return { error: 'Clé invalide : lettres minuscules, chiffres et _ (2 à 40).' };
+    const v = await repos.waInstallVideos.upsert({ key: k, title: String(title).slice(0, 200), description, url, sort });
+    return { ok: true, video: { key: v.key, titre: v.title } };
+  },
+
+  set_install_video_active: async (ctx, { key, active }) => {
+    const v = await repos.waInstallVideos.setActive(String(key || '').trim(), !!active);
+    return v ? { ok: true } : { error: 'Clé inconnue : appelle list_install_videos.' };
+  },
 
   cancel_admin_action: async (ctx, { actionId }) => {
     const r = await actions.cancel(actionId, ctx.phone);
