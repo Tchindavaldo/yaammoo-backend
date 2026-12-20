@@ -62,9 +62,14 @@ function toMwError(error, { logPrefix, defaultMessage }) {
   const fallbackCode = status === 409 ? 'duplicate' : status === 503 ? 'unavailable' : isBusinessRefusal ? 'rejected' : 'server_error';
   const message = obj.message || (typeof detail === 'string' && isBusinessRefusal ? detail : null) || defaultMessage;
 
+  // Issue incertaine : MobileWallet a peut-etre deja traite l'envoi (pas de reponse, erreur
+  // serveur 5xx, ou doublon 409). Un appelant d'argent ne doit PAS relancer comme apres un refus net.
+  const uncertain = !error.response || status >= 500 || status === 409;
+
   return {
     success: false,
     status: 'error',
+    uncertain,
     httpStatus,
     code: obj.error || obj.code || fallbackCode,
     message,
