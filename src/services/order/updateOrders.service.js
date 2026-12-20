@@ -280,7 +280,12 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
       groupedByFastFood[fastFoodId].push(updatedOrder);
     }
 
-    // ── Numéros de commande et de groupe (migration 107) : posés au départ en livraison ──
+    // ── Numéros de commande et de groupe (migration 107) ──
+    // Au paiement (pendingToBuy → pending) : la commande arrive chez le marchand avec son numéro.
+    const paidToNumber = transitions.filter(t => t.prevStatus === 'pendingToBuy' && t.newStatus === 'pending').map(t => t.order);
+    if (paidToNumber.length) await assignNumbers(paidToNumber, { groupStatus: 'pending' });
+    // Au départ en livraison : seulement les commandes encore sans numéro (payées avant ce
+    // changement), et le numéro de groupe de celles qui partent ensemble.
     const toNumber = transitions.filter(t => t.newStatus === 'delivering' || (t.newStatus === 'delivered' && !t.order.orderNumber)).map(t => t.order);
     if (toNumber.length) await assignNumbers(toNumber);
 
