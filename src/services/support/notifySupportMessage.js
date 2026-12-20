@@ -32,7 +32,7 @@ const getFastFoodOwnerId = async fastFoodId => {
  * Envoie la push correspondant a un nouveau message.
  * Ne fait jamais echouer l'appelant : toute erreur est logguee.
  */
-exports.notifySupportMessage = async ({ thread, message }) => {
+exports.notifySupportMessage = async ({ thread, message, silent = false }) => {
   try {
     const fromSupport = message.author === 'support';
 
@@ -41,6 +41,9 @@ exports.notifySupportMessage = async ({ thread, message }) => {
     if (!fromSupport && !thread.fastFood) {
       await require('./ai/supportAgent.service').handleUserMessage({ thread, message });
     }
+
+    // Reponse de l'agent IA du support : pas de push (socket `support.message` suffit).
+    if (silent) return;
 
     const targetUserId = fromSupport ? thread.userId : thread.fastFood ? await getFastFoodOwnerId(thread.fastFood.id) : null;
     if (!targetUserId) return;

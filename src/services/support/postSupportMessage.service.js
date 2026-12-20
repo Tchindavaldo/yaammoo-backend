@@ -6,7 +6,8 @@ const { validateSupportMessage } = require('../../utils/validator/validateSuppor
 const { emitSupportMessage } = require('./emitSupportMessage');
 const { notifySupportMessage } = require('./notifySupportMessage');
 
-exports.postSupportMessageService = async (threadId, data) => {
+/** `opts.silent` : reponse de l'agent IA, socket seulement, aucune push (l'utilisateur est dans le chat). */
+exports.postSupportMessageService = async (threadId, data, opts = {}) => {
   try {
     if (!threadId) return { success: false, message: 'threadId requis' };
 
@@ -29,7 +30,7 @@ exports.postSupportMessageService = async (threadId, data) => {
     });
 
     emitSupportMessage({ userId: thread.userId, thread: updated, message });
-    await notifySupportMessage({ thread: updated, message });
+    await notifySupportMessage({ thread: updated, message, silent: !!opts.silent });
 
     return { success: true, data: { thread: updated, message } };
   } catch (error) {
