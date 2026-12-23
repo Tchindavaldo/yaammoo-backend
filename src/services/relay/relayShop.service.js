@@ -27,22 +27,11 @@ const { createPhoneAccount } = require('../whatsapp/driver/driverAccounts.servic
 const fail = (httpStatus, message) => ({ success: false, httpStatus, message });
 
 /**
- * Crée une boutique relais.
- *
- * @param {object} p
- * @param {string} p.merchantPhone numéro WhatsApp du marchand (local ou E.164)
- * @param {string} p.alias nom affiché aux clients
- * @param {string} [p.realName] vrai nom du marchand (jamais affiché)
- * @param {number} [p.orderLeadTime] minutes ; absent = `relay_default_lead_minutes`
- * @param {string[]} [p.cities] villes servies
- * @param {string} [p.openTime] "HH:mm"
- * @param {string} [p.closeTime] "HH:mm"
- * @param {Array} [p.platformDeliveryZones] créneaux périodiques (forme de deliveryHours)
- * @param {Array} [p.platformExpressZones] zones express { lieu, prix }
- * @param {string} [p.createdBy] uid de l'admin
- * @returns {Promise<{ success, httpStatus?, message, fastFood?, relay? }>}
+ * Contrôles de création, sans rien écrire (aussi utilisés par l'action admin `relay_create`
+ * avant la confirmation de l'administrateur).
+ * @returns {Promise<{ success: true, phone, alias, deliveryPatch } | { success: false, httpStatus, message }>}
  */
-exports.createRelayShop = async p => {
+const checkRelayShop = async p => {
   const { defaultCountryCode } = await getOtpSettings();
   const phone = normalizePhoneNumber(p.merchantPhone, defaultCountryCode);
   if (!phone) return fail(400, `Numéro invalide : ${p.merchantPhone}`);
@@ -62,6 +51,30 @@ exports.createRelayShop = async p => {
   // partirait à l'administrateur. On refuse, l'admin décide au cas par cas.
   const existing = await repos.users.getUserByAnyPhone(phoneVariants(phone, defaultCountryCode));
   if (existing) return fail(409, 'Ce numéro a déjà un compte Yaammoo : boutique relais refusée pour ne pas bloquer ce compte.');
+  return { success: true, phone, alias, deliveryPatch };
+};
+exports.checkRelayShop = checkRelayShop;
+
+/**
+ * Crée une boutique relais.
+ *
+ * @param {object} p
+ * @param {string} p.merchantPhone numéro WhatsApp du marchand (local ou E.164)
+ * @param {string} p.alias nom affiché aux clients
+ * @param {string} [p.realName] vrai nom du marchand (jamais affiché)
+ * @param {number} [p.orderLeadTime] minutes ; absent = `relay_default_lead_minutes`
+ * @param {string[]} [p.cities] villes servies
+ * @param {string} [p.openTime] "HH:mm"
+ * @param {string} [p.closeTime] "HH:mm"
+ * @param {Array} [p.platformDeliveryZones] créneaux périodiques (forme de deliveryHours)
+ * @param {Array} [p.platformExpressZones] zones express { lieu, prix }
+ * @param {string} [p.createdBy] uid de l'admin
+ * @returns {Promise<{ success, httpStatus?, message, fastFood?, relay? }>}
+ */
+exports.createRelayShop = async p => {
+  const checked = await checkRelayShop(p);
+  if (!checked.success) return checked;
+  const { phone, alias, deliveryPatch } = checked;
 
   const { defaultLeadMinutes } = await getRelaySettings();
   const lead = Number.isInteger(p.orderLeadTime) && p.orderLeadTime >= 0 ? p.orderLeadTime : defaultLeadMinutes;

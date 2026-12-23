@@ -197,6 +197,30 @@ const ACTIONS = {
     run: async p => require('../../order/receiptCheck.service').release(p.orderIds),
   },
 
+  // Boutique relais (migrations 108-109) : création au numéro du marchand, sous un alias,
+  // livrée par la plateforme (zones données par l'administrateur), puis l'agent relais lui
+  // demande le menu du jour. Le numéro du marchand et son vrai nom restent privés.
+  relay_create: {
+    check: async p => {
+      const { checkRelayShop } = require('../../relay/relayShop.service');
+      const c = await checkRelayShop(p);
+      if (!c.success) return { error: c.message };
+      const slots = (c.deliveryPatch.platformDeliveryZones || []).map(h => h.hour).filter(Boolean);
+      const express = (c.deliveryPatch.platformExpressZones || []).map(z => z.lieu).filter(Boolean);
+      return {
+        summary: `Créer la boutique relais « ${c.alias} » (marchand ${c.phone}${p.realName ? `, ${text(p.realName, 60)}` : ''}) : livraison plateforme${slots.length ? `, créneaux ${slots.join(' ')}` : ''}${express.length ? `, express ${express.join(', ')}` : ''}${Number.isInteger(p.orderLeadTime) ? `, délai ${p.orderLeadTime} min` : ''}. L'agent relais lui écrira « Bonjour, quel est le menu du jour ? ».`,
+      };
+    },
+    run: async (p, admin) => {
+      const { createRelayShop } = require('../../relay/relayShop.service');
+      const { requestMenu } = require('../../relay/relayMenu.service');
+      const r = await createRelayShop({ ...p, createdBy: `admin:${admin}` });
+      if (!r.success) return `Échec : ${r.message}`;
+      const sent = await requestMenu(r.relay);
+      return `Boutique relais « ${r.fastFood?.name} » créée. ${sent.ok ? 'Menu du jour demandé au marchand (modèle si sa fenêtre de 24 h est fermée).' : `Premier message non envoyé : ${sent.error}`}`;
+    },
+  },
+
   setting: {
     check: async p => {
       const { EDITABLE_KEYS, validateSettingValue } = require('../../settings/patchSetting.service');

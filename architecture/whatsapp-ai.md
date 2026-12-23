@@ -168,6 +168,13 @@ montre si besoin puis `save_install_video` (`url` exacte du storage, `key` snake
 `description`, `sort`) : upsert dans `wa_install_videos`, même clé = remplacement, sans confirmation.
 `set_install_video_active` active / désactive une vidéo. Journal : auteur `recruit`.
 
+## Agent relais (boutiques relais, migration 109)
+
+Agent à part pour le marchand d'une boutique relais, qui n'a ni l'app ni le mode WhatsApp :
+il lui parle comme un client, demande le menu du jour et crée les plats après sa
+confirmation. Création par l'action admin `relay_create`. Détail :
+[relay-shops.md](./relay-shops.md).
+
 ## Agent admin et alertes (décisions du 18/11/2026, migration 098)
 
 Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp/admin/`.
