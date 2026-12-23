@@ -29,7 +29,11 @@ Le marchand reçoit une push (`type: 'order_cancel_request'`, route
 `POST /order/:orderId/cancel-request/accept` ou `/refuse` (droit `orders.cancel`,
 mêmes services `acceptCancelRequest` / `refuseCancelRequest` que WhatsApp ; refus 409
 avec message si plus rien en attente). Plus aucune boutique n'est annulée directement
-par le client.
+par le client (sauf boutique relais avant l'envoi, ci-dessous).
+
+**Boutique relais** : pas de demande (le marchand n'a pas l'app et il est payé dès sa
+confirmation). Annulation directe tant que la commande n'est pas envoyée au marchand,
+refus 409 ensuite ([relay-shops.md](./relay-shops.md), « Annulation par le client »).
 
 ```
 cancelRequest = { status, requestedAt, sentAt, resendAt, sentCount, resolvedAt?, reason? }

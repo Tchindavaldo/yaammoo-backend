@@ -31,6 +31,7 @@ const { cancelRefusal, cancelPaidOrder } = require('./orderCancel.service');
 const { assignNumbers } = require('./orderNumber.service');
 const { notifyNewOrders } = require('../whatsapp/merchantOrders.service');
 const { requiresCancelRequest, requestCancel, cancelRequestOnTransition } = require('./cancelRequest.service');
+const { closeRelayBeforeCancel } = require('../relay/relayCancel');
 
 const buildTransitionNotif = ({ prevStatus, newStatus, order, merchantUserId }) => {
   const menuName = order.menu?.name || order.menu?.titre || 'Menu';
@@ -141,7 +142,16 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
       // attente, il le DEMANDE au marchand (WhatsApp ou app).
       if (status === 'cancelByUser' && prevStatus === 'pending' && !opts.fromCancelRequest) {
         const shop = await repos.fastfoods.getById(prevData.fastFoodId);
-        if (await requiresCancelRequest(shop)) {
+        // Boutique relais (décision du 23/12/2026) : personne dans l'app pour répondre à une
+        // demande. Avant l'envoi au marchand (heure limite pas atteinte) : annulation directe,
+        // règle client. Une fois passée au marchand : refusée (il est payé à sa confirmation).
+        if (shop?.relayShop === true) {
+          const refusal = await closeRelayBeforeCancel(id);
+          if (refusal) {
+            console.error(`[updateOrders] ❌ ABANDON id=${id} — boutique relais : commande déjà passée au marchand`);
+            return { success: false, message: refusal, code: 409, data: null };
+          }
+        } else if (await requiresCancelRequest(shop)) {
           const r = await requestCancel(prevData, shop);
           if (!r.ok) return { success: false, message: r.message, data: null };
           cancelRequested.push(r.order);

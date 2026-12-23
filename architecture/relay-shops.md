@@ -197,8 +197,31 @@ photos, la photo provisoire est remplacée) ou `remplacer`, 3 photos au plus. Se
 photos reçues de cet administrateur ces 3 derniers jours sont acceptées. Vaut pour toute
 boutique, relais ou non.
 
-Pas encore : notes vocales du marchand relais (non écoutées) ; demande d'annulation du
-client sur une commande relais (aucun marchand dans l'app pour l'accepter).
+## Notes vocales du marchand relais (décision du 23/12/2026)
+
+Mêmes notes vocales que les boutiques WhatsApp (`ai/voiceNotes.js`, whatsapp-ai.md) : le
+numéro d'une boutique relais encore en alias (`relay_shops.status = 'alias'`) est connu.
+Bien entendue, la transcription part à l'agent relais comme un message écrit
+(disponibilité, prix, « c'est prêt », numéro de paiement). En cas de doute : **pas de
+boutons Confirmer / Corriger** (le marchand croit parler à un client), l'agent répond
+« Pardon, je n'ai pas bien entendu. Vous pouvez répéter ou l'écrire ? » ; journal
+« [vocal non compris] … ».
+
+## Annulation par le client (décision du 23/12/2026, `services/relay/relayCancel.js`)
+
+Le marchand est payé dès qu'il confirme : aucune demande d'annulation possible.
+
+- **Avant l'envoi au marchand** (demande `waiting`, heure limite pas encore atteinte) :
+  annulation directe, règle client (order-cancel.md) ; la demande relais est close
+  (`cancelled`) avant, pour qu'aucun envoi ne parte. Pas de demande au marchand.
+- **Une fois passée au marchand** (demande `sent`, `confirmed`, `ready`, ou basculée) :
+  refus 409 « Cette commande est déjà passée au restaurant : elle ne peut plus être
+  annulée. », au devis (`GET /order/cancel-quote`, code `relay_order_sent`) comme au
+  `PUT /order cancelByUser`.
+- À l'envoi, la commande reçoit `relaySentAt` (extra_data) et part au client
+  (`userOrderUpdated`) : l'app remplace « Annuler la commande » par ce message.
+- Annulation par Yaammoo (silence, plat indisponible sans remplacement) : inchangée,
+  `cancelByFastFood`, remboursement complet.
 
 ## Fichiers
 
@@ -213,6 +236,8 @@ src/utils/validator/validateOrderLeadTime.js    heure limite au paiement
 src/services/auth/phoneAuth.service.js          code des comptes relais
 schema/migrations/109_relay_agent.sql           état du menu, relay_default_stock
 src/services/relay/relayAgent.service.js        agent relais (aiguillage, consignes)
+src/services/relay/relayCancel.js               annulation client (avant / après envoi)
+src/services/whatsapp/ai/voiceNotes.js          notes vocales (marchand relais inclus)
 src/services/relay/relayAgentTools.js           propose_menu, confirm_menu, alert_admin
 src/services/relay/relayMenu.service.js         premier message, liste, création des plats
 src/services/whatsapp/admin/adminActions.service.js  action relay_create

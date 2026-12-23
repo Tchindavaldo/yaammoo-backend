@@ -455,8 +455,8 @@ même partout (uid `ph_<numéro>`), l'app retrouve toutes ses données à la con
 Les modèles des agents (`ai_models`) n'écoutent pas l'audio : la note est **d'abord
 transcrite**, puis l'agent travaille sur le texte avec ses modèles habituels.
 
-1. **Qui** : numéro d'un super-administrateur, d'une boutique WhatsApp ou d'un de ses
-   livreurs, IA active (`ai/voiceNotes.js`, abonné `onMedia`). Traitement en arrière-plan.
+1. **Qui** : numéro d'un super-administrateur, d'une boutique WhatsApp, d'un de ses
+   livreurs ou d'une boutique relais en alias (sans boutons de confirmation, relay-shops.md), IA active (`ai/voiceNotes.js`, abonné `onMedia`). Traitement en arrière-plan.
 2. **Contrôles** : téléchargement (`downloadMedia`), type `audio/*`. Durée lue dans le
    fichier Ogg Opus (format des notes WhatsApp, `utils/oggOpusSeconds.js`) ; autre format :
    taille plafonnée à `ai_audio_max_seconds` × 32 ko. Trop longue : « Votre note vocale dure
