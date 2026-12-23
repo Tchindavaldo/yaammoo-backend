@@ -3,40 +3,8 @@
 // en utilisant la clé .p8 (variables d'environnement APNS_*).
 
 const apn = require('@parse/node-apn');
-const path = require('path');
 const { soundFor } = require('../helpers/notificationSound');
-
-let provider = null;
-
-const getProvider = () => {
-  if (provider) return provider;
-
-  const keyId = process.env.APNS_KEY_ID;
-  const teamId = process.env.APNS_TEAM_ID;
-  const production = process.env.APNS_PRODUCTION === 'true';
-
-  if (!keyId || !teamId) {
-    throw new Error('[APNS] APNS_KEY_ID et APNS_TEAM_ID sont requis dans .env');
-  }
-
-  // Priorité: APNS_KEY_CONTENT (Fly.io / prod) puis APNS_KEY_PATH (local dev)
-  let key;
-  if (process.env.APNS_KEY_CONTENT) {
-    key = process.env.APNS_KEY_CONTENT.replace(/\\n/g, '\n');
-  } else if (process.env.APNS_KEY_PATH) {
-    const keyPath = process.env.APNS_KEY_PATH;
-    key = path.isAbsolute(keyPath) ? keyPath : path.join(process.cwd(), keyPath);
-  } else {
-    throw new Error('[APNS] Définis APNS_KEY_CONTENT (prod) OU APNS_KEY_PATH (local)');
-  }
-
-  provider = new apn.Provider({
-    token: { key, keyId, teamId },
-    production,
-  });
-
-  return provider;
-};
+const { getProvider, bundleId, failureReason } = require('./apnsProvider');
 
 const sendApnsPush = async ({ tokens, title, body, data = {}, imageUrl, sender }) => {
   const targets = (tokens || []).filter(t => t && typeof t === 'string');
@@ -44,13 +12,11 @@ const sendApnsPush = async ({ tokens, title, body, data = {}, imageUrl, sender }
     return { success: false, message: 'No APNs tokens' };
   }
 
-  const bundleId = process.env.APNS_BUNDLE_ID || 'com.yaammoo.app';
-
   const notification = new apn.Notification();
   notification.alert = { title, body };
   // Fichier embarque dans l'app ; absent (ancienne app) : son systeme.
   notification.sound = soundFor(data.type).iosSound;
-  notification.topic = bundleId;
+  notification.topic = bundleId();
   notification.payload = {
     ...data,
     ...(imageUrl ? { imageUrl } : {}),
@@ -69,7 +35,7 @@ const sendApnsPush = async ({ tokens, title, body, data = {}, imageUrl, sender }
 
     const failedTokens = [];
     response.failed.forEach(fail => {
-      const reason = fail.response?.reason || fail.error?.message || 'unknown';
+      const reason = failureReason(fail);
       // On ne marque comme stale QUE Unregistered (token vraiment invalide).
       // BadDeviceToken / DeviceTokenNotForTopic peuvent être des erreurs de
       // config (mauvais bundle, mauvais env sandbox/prod) — on ne supprime pas.

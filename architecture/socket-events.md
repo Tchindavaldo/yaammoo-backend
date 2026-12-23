@@ -123,6 +123,18 @@ valeur, le client relit l'état par `GET /driver/tracking/:orderId`. Détail :
 | ----------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | `driverLocationUpdated` | `userId` de chaque client ayant une commande `delivering` du livreur | `{ data: { driverId, latitude, longitude, accuracy, speed, heading, capturedAt, orderIds[] } }` |
 
+### Appels vocaux livreur <-> client
+
+Émis par `services/call/callEvents.js`, **fire-and-forget** : les téléphones relisent
+l'état par `POST /call/:callId/sync`. ⚠️ Exception à R24 : `callIncoming` n'est qu'un
+signal, les identifiants d'appel ne passent jamais par une room (rejointe sans preuve
+d'identité). Détail : [calls.md](./calls.md).
+
+| Event          | Destination                   | Payload                                                                                                                                     |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `callIncoming` | `userId` de l'appelé          | `{ data: { callId, orderId } }` → l'app Android appelle `GET /call/incoming`                                                                  |
+| `callUpdated`  | `userId` appelant ET appelé   | `{ data: { callId, orderId, status, endReason, remoteRinging, answeredDeviceId, acceptedAt, endedAt, durationSeconds } }`                       |
+
 ### Notes / Avis (ratings)
 
 Émis depuis `services/rating/*` (reliableEmit). La moyenne va au store du front sans refetch.

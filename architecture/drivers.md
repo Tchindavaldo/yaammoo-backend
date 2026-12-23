@@ -114,6 +114,7 @@ Index : `(fastfood_id, created_at DESC)`, `(user_id)`, et
 - **Décision** (`decide`) → candidat : socket `driverApplicationDecided` `{ data: application }`
   - push + notif BD.
 - Rooms = `userId` (marchand / candidat), rejointes via `join_user` (pas de room dédiée).
+- **Appels** avec le client pendant la course : [calls.md](./calls.md).
 
 ## Codes d'erreur
 

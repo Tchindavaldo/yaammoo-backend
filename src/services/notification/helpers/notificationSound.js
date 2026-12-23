@@ -16,6 +16,7 @@ const SOUND_BY_TYPE = {
   order_cancel_by_merchant: 'alert',
   pricing_alert: 'alert',
   driver_removed: 'alert',
+  missed_call: 'message',
   Support: 'message',
 };
 

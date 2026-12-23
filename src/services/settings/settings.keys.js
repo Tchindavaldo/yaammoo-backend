@@ -146,6 +146,11 @@ const KEYS = {
   // Migration 092 : minutes sans réponse du marchand WhatsApp avant que le client
   // puisse RENVOYER sa demande d'annulation (cancelRequest.service).
   CANCEL_REQUEST_RESEND_MINUTES: 'cancel_request_resend_minutes',
+  // Migration 111 : appels vocaux livreur <-> client (services/call/, architecture/calls.md).
+  CALLS_ENABLED: 'calls_enabled',
+  CALL_RING_SECONDS: 'call_ring_seconds',
+  CALL_MAX_MINUTES: 'call_max_minutes',
+  CALL_MAX_PER_ORDER: 'call_max_per_order',
   // Builds de TEST (migration 051, table `settings_test` depuis la 055, tableau
   // depuis la 056) : versions d'app exactes qui reçoivent les comportements de
   // test (mode volume de `GET /fastFood/all`, paiement gratuit). [] = aucune.
@@ -255,6 +260,10 @@ const KEY_CATEGORY = {
   [KEYS.AI_AUDIO_MODELS]: 'app',
   [KEYS.AI_AUDIO_MAX_SECONDS]: 'app',
   [KEYS.CANCEL_REQUEST_RESEND_MINUTES]: 'app',
+  [KEYS.CALLS_ENABLED]: 'app',
+  [KEYS.CALL_RING_SECONDS]: 'app',
+  [KEYS.CALL_MAX_MINUTES]: 'app',
+  [KEYS.CALL_MAX_PER_ORDER]: 'app',
 
   // test — build de test (sorties de `deployment` par la migration 055)
   [KEYS.TEST_APP_VERSION]: 'test',
@@ -398,6 +407,11 @@ const FALLBACKS = {
   [KEYS.AI_AUDIO_MODELS]: [],
   [KEYS.AI_AUDIO_MAX_SECONDS]: 0,
   [KEYS.CANCEL_REQUEST_RESEND_MINUTES]: 15,
+  // Repli fermé : migration 111 non appliquée = pas de table, donc pas d'appel.
+  [KEYS.CALLS_ENABLED]: false,
+  [KEYS.CALL_RING_SECONDS]: 30,
+  [KEYS.CALL_MAX_MINUTES]: 15,
+  [KEYS.CALL_MAX_PER_ORDER]: 20,
   // Build de test : repli à « aucune ». Une clé absente ne doit JAMAIS servir
   // des données de test à une vraie app.
   [KEYS.TEST_APP_VERSION]: [],

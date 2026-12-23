@@ -60,6 +60,7 @@ const VALUE_TYPES = {
   [KEYS.AI_AUDIO_MODELS]: 'ids',
   // Migration 108 : numéro qui reçoit les codes des comptes relais ; '' = aucun.
   [KEYS.RELAY_LOGIN_CODE_PHONE]: 'text',
+  [KEYS.CALLS_ENABLED]: 'boolean',
 };
 
 /**

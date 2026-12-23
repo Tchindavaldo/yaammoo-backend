@@ -107,6 +107,8 @@ app.use('/bonusRequest', bonusRequestRoutes);
 app.use('/image', imageRoutes);
 app.use('/sms', smsRoutes);
 app.use('/support', supportRoutes);
+app.use('/driver', driverRoutes);
+app.use('/call', callRoutes);              // appels vocaux livreur <-> client (calls.md)
 app.use('/banner', bannersRoutes);
 app.use('/payment-page', paymentPageRoutes);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
