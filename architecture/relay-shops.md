@@ -105,7 +105,10 @@ Agent WhatsApp **à part** (`services/relay/`), même boucle que les autres agen
    jour ? ». Hors fenêtre de 24 h (premier contact), Meta refuse le message libre :
    template `yam_relais_menu_jour` (même texte, aucun paramètre), à soumettre une fois par
    numéro WhatsApp : `node scripts/submit-relay-template.js` sur la machine Fly.
-   `menu_state` -> `menu_requested`.
+   `menu_state` -> `menu_requested`. Sur le test (23/12/2026), Meta a approuvé ce modèle
+   mais l'a classé MARKETING (plus cher, peut ne pas être livré : limite par destinataire,
+   désabonnement). Modèle refusé ou non livré : alerte aux super-administrateurs
+   (`onTemplateFailed`), la boutique reste `menu_requested`.
 3. **Réponse du marchand** (`relayAgent.service.js`) : texte libre ou photo d'un numéro de
    `relay_shops` (statut `alias`, ni admin ni boutique WhatsApp), après l'agent admin et
    avant l'agent de recrutement. Photo : rangée dans le storage (`merchantImages.js`) et
