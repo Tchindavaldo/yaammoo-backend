@@ -93,6 +93,19 @@ exports.enqueue = async (fastFood, orders) => {
 // ── 2. Envoi groupé au marchand ─────────────────────────────────────────────
 
 /** Un message par créneau : les commandes encore payées et non prises de ce lot. */
+/** `relaySentAt` sur la commande + commande à jour poussée au client (bouton Annuler caché). */
+const markSentForClient = async (orderId, at) => {
+  try {
+    const updated = await repos.orders.update(orderId, { relaySentAt: at }, { expectedStatus: 'pending' });
+    if (!updated) return;
+    const { getIO } = require('../../socket');
+    const { reliableEmit } = require('../../utils/reliableEmit');
+    await reliableEmit(getIO(), updated.userId, 'userOrderUpdated', { data: updated });
+  } catch (e) {
+    console.warn(`[relayOrders] relaySentAt ${orderId} : ${e.message}`);
+  }
+};
+
 const sendBatch = async rows => {
   const orders = [];
   for (const r of rows) {
@@ -112,6 +125,8 @@ const sendBatch = async rows => {
   const taken = [];
   for (const x of orders) if (await repos.relayOrders.update(x.r.id, { state: 'sent', sentAt: now }, ['waiting'])) taken.push(x);
   if (!taken.length) return;
+  // Le client voit que la commande est passée au restaurant : plus d'annulation (relayCancel).
+  for (const x of taken) await markSentForClient(x.order.id, now);
   const body = taken.length === orders.length ? text : `Bonjour, je voudrais commander :\n${taken.map(x => `- ${line(x.order)}`).join('\n')}\nNotre livreur passera récupérer à votre boutique avec ${taken.length > 1 ? 'ces numéros' : 'ce numéro'} de commande. C'est disponible ?`;
   await send({ to, type: 'text', reference: `${REF}${taken[0].r.id}`, text: { body } }, 'Commande (relais)', 'relay');
 };
