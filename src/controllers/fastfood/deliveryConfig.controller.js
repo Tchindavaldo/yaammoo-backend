@@ -74,6 +74,9 @@ function buildPatch(body, current) {
   return { patch };
 }
 
+// Aussi utilisé à la création d'une boutique relais (services/relay/relayShop.service.js).
+exports.buildDeliveryPatch = buildPatch;
+
 /** PATCH /fastfood/:id/delivery — une boutique. */
 exports.patchFastFoodDeliveryController = async (req, res) => {
   try {

@@ -58,6 +58,8 @@ const VALUE_TYPES = {
   [KEYS.WA_SIBLING_KEY_NAME]: 'string',
   // Migration 099 ; ai_audio_max_seconds reste un nombre positif (0 = non écoutées).
   [KEYS.AI_AUDIO_MODELS]: 'ids',
+  // Migration 108 : numéro qui reçoit les codes des comptes relais ; '' = aucun.
+  [KEYS.RELAY_LOGIN_CODE_PHONE]: 'text',
 };
 
 /**
@@ -78,6 +80,9 @@ function validateSettingValue(key, value) {
     case 'ids':
       return Array.isArray(value) && value.every(v => typeof v === 'string' && v.trim() !== '') ? null : "`value` doit être un tableau d'ID (chaînes non vides, vide autorisé).";
 
+    // 'string' (wa_env_name, wa_sibling_key_name) tombait jusqu'ici sur 'number' :
+    // ces deux clés étaient refusées par PATCH. Même contrôle que 'text'.
+    case 'string':
     case 'text':
       return typeof value === 'string' ? null : '`value` doit être une chaîne.';
 

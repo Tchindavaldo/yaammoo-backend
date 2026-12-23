@@ -288,3 +288,50 @@
  *       403: { description: Reserve aux administrateurs }
  *       404: { description: Boutique introuvable }
  */
+
+/**
+ * @swagger
+ * /fastFood/admin/relay:
+ *   post:
+ *     summary: Cree une boutique relais (admin)
+ *     description: |
+ *       Boutique d'un marchand qui n'utilise ni l'app ni le mode WhatsApp : l'agent relais
+ *       lui commande comme un client. Compte cree au numero du marchand (ph_<numero>),
+ *       boutique affichee sous l'alias, livree par la plateforme (zones obligatoires),
+ *       delai de commande en avance = orderLeadTime, sinon relay_default_lead_minutes.
+ *       Le vrai nom et le numero du marchand restent dans relay_shops, jamais servis a l'app.
+ *       Refuse si le numero a deja un compte Yaammoo ou une boutique relais.
+ *       Voir architecture/relay-shops.md.
+ *     tags: [FastFood]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [merchantPhone, alias]
+ *             properties:
+ *               merchantPhone: { type: string, example: '677000000' }
+ *               alias: { type: string, example: 'Le Coin Grillade' }
+ *               realName: { type: string }
+ *               orderLeadTime: { type: integer, example: 20 }
+ *               cities: { type: array, items: { type: string } }
+ *               openTime: { type: string, example: '10:00' }
+ *               closeTime: { type: string, example: '22:00' }
+ *               platformDeliveryZones: { type: array, items: { type: object }, description: 'meme forme que deliveryHours' }
+ *               platformExpressZones: { type: array, items: { type: object }, description: '[{ lieu, prix }]' }
+ *     responses:
+ *       201: { description: "{ success, message, fastFood, relay }" }
+ *       400: { description: Champ invalide, numero invalide ou reserve, aucune zone }
+ *       403: { description: Reserve aux administrateurs }
+ *       409: { description: Numero deja pourvu d'un compte ou d'une boutique relais }
+ *   get:
+ *     summary: Liste des boutiques relais (admin)
+ *     tags: [FastFood]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200: { description: "{ success, data: [{ fastFoodId, alias, merchantPhone, realName, status, createdAt }] }" }
+ */
