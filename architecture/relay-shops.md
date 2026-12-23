@@ -77,6 +77,7 @@ son heure limite : une commande arrivée après ne serait jamais transmise.
 | Clé | Défaut | Rôle |
 |---|---|---|
 | `relay_login_code_phone` | `""` | numéro qui reçoit les codes des comptes relais ; saisi en base, jamais dans le dépôt ; `""` = connexion refusée |
+| `relay_default_stock` | `20` | stock d'un plat créé par l'agent relais (migration 109) |
 | `relay_default_lead_minutes` | `20` | délai de commande en avance d'une boutique relais sans délai propre |
 | `home_min_available_menus` | passé à `0` | une boutique paraît au home dès son premier plat disponible ; sans plat, elle reste absente ([fastfood-pagination.md](./fastfood-pagination.md)) |
 
@@ -89,12 +90,49 @@ Comme une boutique WhatsApp : `delivering -> delivered` sans QR est refusé
 scannant le QR du client ; l'app lui montre « Scanner » au lieu de « Terminer »
 (frontend, `driver/hooks/useShopScanOnly.ts`, lu sur `GET /fastFood/:id`).
 
+## Agent relais : création de la boutique (migration 109)
+
+Agent WhatsApp **à part** (`services/relay/`), même boucle que les autres agents
+(`ai/agentLoop.js`), même journal (`wa_conversation_messages`, auteur `relay`).
+
+1. **Création par le super-administrateur** : il donne à l'agent admin le numéro du
+   marchand, l'alias, les créneaux et prix de chaque zone (et l'express), le délai.
+   Action `relay_create` (boutons Confirmer / Annuler, `adminActions.service.js`) :
+   `checkRelayShop` avant de proposer, puis `createRelayShop` et `requestMenu`.
+2. **Premier message** (`relayMenu.service.requestMenu`) : « Bonjour, quel est le menu du
+   jour ? ». Hors fenêtre de 24 h (premier contact), Meta refuse le message libre :
+   template `yam_relais_menu_jour` (même texte, aucun paramètre), à soumettre une fois par
+   numéro WhatsApp : `node scripts/submit-relay-template.js` sur la machine Fly.
+   `menu_state` -> `menu_requested`.
+3. **Réponse du marchand** (`relayAgent.service.js`) : texte libre ou photo d'un numéro de
+   `relay_shops` (statut `alias`, ni admin ni boutique WhatsApp), après l'agent admin et
+   avant l'agent de recrutement. Photo : rangée dans le storage (`merchantImages.js`) et
+   montrée au modèle. L'agent parle comme un client ; s'il est questionné, il dit être
+   l'assistant de Yaammoo et propose qu'un membre de l'équipe appelle (`alert_admin`).
+   Il ne prétend jamais être une personne.
+4. **Liste à confirmer** : `propose_menu` contrôle chaque plat (nom, prix lisible,
+   `validateMenuPrices`), écarte ceux déjà présents, garde la liste dans
+   `relay_shops.pending_menu` (`menu_proposed`) ; l'agent la récapitule au marchand.
+5. **Création** : sur son « oui », `confirm_menu` -> `createMenus` : liste close AVANT
+   d'agir (`menu_created`, un second « oui » ne recrée rien), plats créés par
+   `postMenuService` avec l'image provisoire (`ai_default_menu_image_url`) et le stock
+   `relay_default_stock` (20, le marchand ne le donne pas). Un plat déjà présent est gardé
+   tel quel : les menus ne sont jamais supprimés ; de nouveaux plats annoncés plus tard
+   repassent par la même liste.
+6. **Alerte** au super-administrateur (`alertAdmins`, source `merchant`) : boutique
+   créée, plats, photos à ajouter.
+
+Suivi par l'agent admin : `relay_list` (boutiques relais et état du menu),
+`relay_conversation` (30 derniers messages avec le marchand).
+
+Pas encore : notes vocales du marchand relais (non écoutées), commandes.
+
 ## À venir (chantiers suivants)
 
 - Part du livreur relais (60 % de la course, réglable) : chantier argent, avec
   [money-rules.md](./money-rules.md).
-- Agent relais (agent à part) : création de la boutique depuis le menu du marchand,
-  commandes groupées à l'heure limite, relances, bascule, paiement du marchand.
+- Agent relais, commandes : groupées à l'heure limite, relances, bascule vers une autre
+  boutique, paiement du marchand dès la disponibilité confirmée.
 
 ## Fichiers
 
@@ -107,4 +145,11 @@ src/routes/fastfoodRoutes.js                    POST / GET /fastfood/admin/relay
 src/routes/docs/fastfoodRoutes.docs.js          Swagger
 src/utils/validator/validateOrderLeadTime.js    heure limite au paiement
 src/services/auth/phoneAuth.service.js          code des comptes relais
+schema/migrations/109_relay_agent.sql           état du menu, relay_default_stock
+src/services/relay/relayAgent.service.js        agent relais (aiguillage, consignes)
+src/services/relay/relayAgentTools.js           propose_menu, confirm_menu, alert_admin
+src/services/relay/relayMenu.service.js         premier message, liste, création des plats
+src/services/whatsapp/admin/adminActions.service.js  action relay_create
+src/services/whatsapp/admin/adminTools.js       relay_list, relay_conversation
+scripts/submit-relay-template.js                template yam_relais_menu_jour
 ```

@@ -1,7 +1,7 @@
 // ============================================================================
 // Relay shops Repository — Supabase (migration 108)
 // Boutiques relais : vrai nom et numéro WhatsApp du marchand, jamais servis à l'app.
-// Utilisé par services/relay/relayShop.service.js et l'auth par téléphone.
+// Utilisé par services/relay/ (boutique, agent relais) et l'auth par téléphone.
 // ============================================================================
 const { supabase } = require('../../config/supabase');
 
@@ -14,6 +14,10 @@ const row = r =>
         realName: r.real_name,
         status: r.status,
         createdBy: r.created_by,
+        // Migration 109 (agent relais) ; absents avant elle : valeurs neutres.
+        menuState: r.menu_state || 'none',
+        menuRequestedAt: r.menu_requested_at || null,
+        pendingMenu: r.pending_menu || null,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
       }
@@ -53,5 +57,19 @@ exports.create = async ({ fastFoodId, merchantPhone, realName, createdBy }) => {
 /** Change le statut (alias | claimed). */
 exports.setStatus = async (fastFoodId, status) => {
   const { error } = await supabase.from(TABLE).update({ status, updated_at: new Date().toISOString() }).eq('fastfood_id', fastFoodId);
+  if (error) throw error;
+};
+
+/**
+ * État de la création du menu par l'agent relais (migration 109).
+ * @param {string} fastFoodId
+ * @param {{ menuState?: string, pendingMenu?: Array|null, menuRequestedAt?: string }} patch
+ */
+exports.setMenuState = async (fastFoodId, { menuState, pendingMenu, menuRequestedAt }) => {
+  const update = { updated_at: new Date().toISOString() };
+  if (menuState !== undefined) update.menu_state = menuState;
+  if (pendingMenu !== undefined) update.pending_menu = pendingMenu;
+  if (menuRequestedAt !== undefined) update.menu_requested_at = menuRequestedAt;
+  const { error } = await supabase.from(TABLE).update(update).eq('fastfood_id', fastFoodId);
   if (error) throw error;
 };

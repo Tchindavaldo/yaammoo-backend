@@ -346,12 +346,14 @@ async function getRelaySettings() {
   try {
     const s = await getSettings();
     const lead = Number(s[KEYS.RELAY_DEFAULT_LEAD_MINUTES]);
+    const stock = Number(s[KEYS.RELAY_DEFAULT_STOCK]);
     return {
       loginCodePhone: typeof s[KEYS.RELAY_LOGIN_CODE_PHONE] === 'string' ? s[KEYS.RELAY_LOGIN_CODE_PHONE].trim() : '',
       defaultLeadMinutes: Number.isInteger(lead) && lead >= 0 ? lead : 20,
+      defaultStock: Number.isInteger(stock) && stock > 0 ? stock : 20,
     };
   } catch {
-    return { loginCodePhone: '', defaultLeadMinutes: 20 };
+    return { loginCodePhone: '', defaultLeadMinutes: 20, defaultStock: 20 };
   }
 }
 

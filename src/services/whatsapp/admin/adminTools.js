@@ -42,6 +42,8 @@ exports.definitions = [
   fn('recruit_list', 'Marchands approchés et leur avancement (invited, replied, trying, shop_created, declined).'),
   fn('recruit_conversation', "Conversation de l'agent des boutiques avec un marchand approché : ce qui s'est dit, s'il est d'accord, s'il a essayé l'app (30 derniers messages).", { phone: { type: 'string' } }, ['phone']),
   fn('list_install_videos', "Vidéos d'installation en base (clé, titre, quand l'envoyer)."),
+  fn('relay_list', "Boutiques relais (agent relais) : alias, numéro et nom du marchand, où en est son menu (demandé, liste à confirmer, plats créés)."),
+  fn('relay_conversation', "Conversation de l'agent relais avec le marchand d'une boutique relais (30 derniers messages).", { phone: { type: 'string', description: 'Numéro du marchand' } }, ['phone']),
   fn('save_install_video', "Enregistre (ou remplace, même clé) une vidéo d'installation qu'il vient d'envoyer : elle devient disponible pour l'agent de recrutement.", {
     url: { type: 'string', description: 'Adresse exacte vue dans la conversation ([video https://…])' },
     key: { type: 'string', description: 'Clé courte snake_case (install_android, install_ios, create_shop…)' },
@@ -55,6 +57,16 @@ exports.definitions = [
 ];
 
 const handlers = {
+  relay_list: async () => {
+    const { listRelayShops } = require('../../relay/relayShop.service');
+    return { boutiquesRelais: (await listRelayShops()).map(r => ({ fastFoodId: r.fastFoodId, alias: r.alias, marchand: r.merchantPhone, nom: r.realName, statut: r.status, menu: r.menuState, depuis: when(r.createdAt) })) };
+  },
+  relay_conversation: async (ctx, { phone }) => {
+    const e164 = await recruit.toE164(phone);
+    if (!e164 || !(await repos.relayShops.getByPhone(e164))) return { error: "Ce numéro n'est pas le marchand d'une boutique relais (relay_list)." };
+    const rows = await repos.waConversations.listByPhone(e164, { sinceIso: new Date(Date.now() - 90 * 864e5).toISOString(), limit: 30 });
+    return { messages: rows.map(m => ({ de: m.direction === 'in' ? 'marchand' : 'yaammoo', texte: cut(m.body, 400), le: when(m.createdAt) })) };
+  },
   list_alerts: async () => ({
     alertes: (await repos.waAdminAlerts.listOpen(20)).map(a => ({ alertId: a.id, source: a.source, resume: a.summary, details: cut(a.details, 600), whatsapp: a.sourcePhone, threadId: a.threadId, le: when(a.createdAt) })),
   }),

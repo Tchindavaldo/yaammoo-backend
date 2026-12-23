@@ -172,6 +172,8 @@ exports.registerMerchantOrderButtons = () => {
   require('./menu/dailyMenu.service').registerDailyMenuFlows();
   // Agent admin (super-administrateurs) AVANT l'agent des boutiques : son texte lui revient.
   require('./admin/adminAgent.service').registerAdminAgent();
+  // Agent relais (marchands des boutiques relais, migration 109) : après l'agent admin.
+  require('../relay/relayAgent.service').registerRelayAgent();
   // Agent de recrutement (marchands approchés par l'admin, migration 106) : après l'agent admin.
   require('./admin/recruitAgent.service').registerRecruitAgent();
   // Mode « app seule » (migration 102) : propose de réactiver WhatsApp, avant les agents.

@@ -104,6 +104,8 @@ const KEYS = {
   // de boutique relais (alias actif) ; délai de commande en avance par défaut (minutes).
   RELAY_LOGIN_CODE_PHONE: 'relay_login_code_phone',
   RELAY_DEFAULT_LEAD_MINUTES: 'relay_default_lead_minutes',
+  // Migration 109 : stock posé sur un plat créé par l'agent relais (le marchand ne le donne pas).
+  RELAY_DEFAULT_STOCK: 'relay_default_stock',
   // Module WhatsApp de rauval-backend (migration 085) : délai max d'un appel.
   WHATSAPP_TIMEOUT_MS: 'whatsapp_timeout_ms',
   // Migration 087 : minutes sans réponse avant le rappel WhatsApp d'une nouvelle commande.
@@ -223,6 +225,7 @@ const KEY_CATEGORY = {
   [KEYS.HOME_MIN_AVAILABLE_MENUS]: 'app',
   [KEYS.RELAY_LOGIN_CODE_PHONE]: 'app',
   [KEYS.RELAY_DEFAULT_LEAD_MINUTES]: 'app',
+  [KEYS.RELAY_DEFAULT_STOCK]: 'app',
   [KEYS.WHATSAPP_TIMEOUT_MS]: 'app',
   [KEYS.WHATSAPP_REMINDER_MINUTES]: 'app',
   [KEYS.AI_MODELS]: 'app',
@@ -352,6 +355,8 @@ const FALLBACKS = {
   [KEYS.RELAY_LOGIN_CODE_PHONE]: '',
   // Décision du 22/12/2026 : 20 minutes avant l'heure du créneau.
   [KEYS.RELAY_DEFAULT_LEAD_MINUTES]: 20,
+  // Disponibilité vérifiée à chaque commande auprès du marchand : stock large par défaut.
+  [KEYS.RELAY_DEFAULT_STOCK]: 20,
   // Module WhatsApp : 15 s, comme le module lui-même.
   [KEYS.WHATSAPP_TIMEOUT_MS]: 15000,
   // Rappel d'une nouvelle commande sans réponse : 10 min (exemple du template).
