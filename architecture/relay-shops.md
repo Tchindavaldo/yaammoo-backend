@@ -82,6 +82,13 @@ son heure limite : une commande arrivée après ne serait jamais transmise.
 
 Lecture : `settings.service.getRelaySettings()`. Modification : `PATCH /settings/<clé>`.
 
+## Livraison validée par le QR du client seulement
+
+Comme une boutique WhatsApp : `delivering -> delivered` sans QR est refusé
+(`updateOrders.service.js`, `relayShop === true`). Le livreur valide en
+scannant le QR du client ; l'app lui montre « Scanner » au lieu de « Terminer »
+(frontend, `driver/hooks/useShopScanOnly.ts`, lu sur `GET /fastFood/:id`).
+
 ## À venir (chantiers suivants)
 
 - Part du livreur relais (60 % de la course, réglable) : chantier argent, avec
