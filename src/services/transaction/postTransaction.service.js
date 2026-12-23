@@ -5,6 +5,7 @@ const repos = require('../../repositories');
 const { getIO } = require('../../socket');
 const { validateTransactionCreation } = require('../../utils/validator/validateTransactionCreation');
 const { validateExpressDelivery } = require('../../utils/validator/validateExpressDelivery');
+const { validateOrderLeadTime } = require('../../utils/validator/validateOrderLeadTime');
 const { validatePaymentAmount } = require('../../utils/validator/validatePaymentAmount');
 const mobilewalletService = require('./mobilewalletService');
 const { toPayNetwork } = require('../../utils/mobileNetwork');
@@ -50,6 +51,14 @@ exports.postTransactionService = async (data, req) => {
     if (expressError) {
       log.warn(`${logPrefix} ❌ Livraison express invalide: ${expressError}`);
       return { success: false, httpStatus: 400, message: expressError };
+    }
+
+    // Heure limite du créneau (`orderLeadTime`), contrôlée ici au paiement : l'app ne la
+    // vérifie qu'au choix du créneau (décision du 22/12/2026, boutiques relais).
+    const leadError = await validateOrderLeadTime(items);
+    if (leadError) {
+      log.warn(`${logPrefix} ❌ Créneau fermé: ${leadError}`);
+      return { success: false, httpStatus: 400, message: leadError };
     }
 
     // remainingAmount calculé si paiement mobileApp partiel

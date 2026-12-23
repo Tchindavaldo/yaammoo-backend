@@ -21,6 +21,12 @@ const { linkStaffOnLogin } = require('../staff/staff.service');
  * variable d'environnement.
  */
 
+/**
+ * Numéro qui reçoit le code de `recipient` (boutique relais : l'administrateur).
+ * Chargé à l'appel : relayShop.service tire les services WhatsApp, inutiles au démarrage de l'auth.
+ */
+const relayCodeTarget = recipient => require('../relay/relayShop.service').loginCodeTarget(recipient);
+
 /** UID Firebase dérivé du numéro : stable et rejouable sans table de correspondance. */
 const uidFromPhone = phoneNumber => `ph_${phoneNumber.replace('+', '')}`;
 
@@ -67,8 +73,14 @@ exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
     return { success: false, message: `Numéro de téléphone invalide : ${phoneNumber}` };
   }
 
+  // Boutique relais (migration 108) : tant que l'alias est actif, le code part au numéro
+  // de l'administrateur (`relay_login_code_phone`), jamais au marchand. Réponse identique.
+  const target = await relayCodeTarget(recipient);
+  if (!target.to) return { success: false, message: 'Connexion impossible pour ce numéro pour le moment' };
+  const sendTo = target.to;
+
   // Contrôle avant l'appel à Bird : passé ce point, l'envoi est facturé.
-  const retryAfter = await getCooldownRemaining(recipient, resendCooldownSeconds);
+  const retryAfter = await getCooldownRemaining(sendTo, resendCooldownSeconds);
   if (retryAfter > 0) {
     return {
       success: false,
@@ -78,14 +90,14 @@ exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
     };
   }
 
-  const sent = await sendPhoneOtp({ phoneNumber: recipient, channel });
+  const sent = await sendPhoneOtp({ phoneNumber: sendTo, channel });
   if (!sent.success) return sent;
 
   // Trace du coût dès l'envoi : une demande abandonnée est facturée par Bird,
   // elle doit donc rester visible même si le code n'est jamais saisi.
   await recordVerificationSent({
     verificationId: sent.data.verificationId,
-    phoneNumber: recipient,
+    phoneNumber: sendTo,
     userId: userId || undefined,
   });
 
@@ -127,17 +139,22 @@ exports.verifyPhoneAuth = async ({ phoneNumber, code, profile = {} }) => {
     return { success: false, message: 'Le code de vérification est requis' };
   }
 
+  // Boutique relais : le code a été envoyé à l'administrateur, c'est ce numéro que Bird vérifie.
+  const target = await relayCodeTarget(recipient);
+  if (!target.to) return { success: false, message: 'Connexion impossible pour ce numéro pour le moment' };
+  const codePhone = target.to;
+
   // On mémorise l'id avant vérification : une vérification réussie supprime la
   // trace locale, et l'id reste nécessaire pour relire le coût.
   let verificationId = null;
   try {
-    const request = await repos.phoneOtp.getByPhone(recipient);
+    const request = await repos.phoneOtp.getByPhone(codePhone);
     if (request) verificationId = request.verificationId;
   } catch (error) {
     console.warn(`⚠️ [PHONE-AUTH] Lecture de la demande impossible : ${error.message}`);
   }
 
-  const verified = await verifyPhoneOtp({ phoneNumber: recipient, code });
+  const verified = await verifyPhoneOtp({ phoneNumber: codePhone, code });
   if (!verified.success) {
     return {
       success: false,
@@ -228,6 +245,10 @@ exports.verifyPhoneAuth = async ({ phoneNumber, code, profile = {} }) => {
 
     user = { ...userData };
     console.log(`✅ [PHONE-AUTH] Nouvel utilisateur ${uid} (${recipient})`);
+  } else if (target.relay) {
+    // Compte d'une boutique relais ouvert par l'administrateur : le numéro du marchand
+    // n'est pas prouvé par cette connexion, rien n'est marqué vérifié.
+    console.log(`✅ [PHONE-AUTH] Connexion admin au compte relais ${user.id} (${recipient})`);
   } else {
     // Compte existant : on marque le numéro comme vérifié sans écraser le profil.
     await repos.users.updateUser(user.id, { phoneVerified: true, phoneNumber: recipient, lastLoginAt: now }).catch(err => console.warn(`⚠️ [PHONE-AUTH] Mise à jour du profil : ${err.message}`));
@@ -240,7 +261,7 @@ exports.verifyPhoneAuth = async ({ phoneNumber, code, profile = {} }) => {
 
   // Code livré par WhatsApp : ce numéro est aussi un WhatsApp vérifié du compte
   // (un repli SMS ne prouve rien pour WhatsApp). Connexion : rien n'est facturé.
-  if (cost.deliveredChannel === 'whatsapp') {
+  if (cost.deliveredChannel === 'whatsapp' && !target.relay) {
     await repos.verifiedNumbers.markWhatsapp(authUid, recipient, 'login').catch(e => console.warn(`[PHONE-AUTH] WhatsApp vérifié non enregistré : ${e.message}`));
   }
 

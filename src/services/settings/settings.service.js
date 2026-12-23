@@ -327,14 +327,31 @@ async function getHiddenFastfoodIds() {
   return new Set((Array.isArray(raw) ? raw : []).map(v => String(v ?? '').trim()).filter(Boolean));
 }
 
-/** Plats disponibles minimum pour paraître au home (migration 105). 0 = aucun. Ne lève jamais. */
+/** Plats disponibles minimum pour paraître au home (migration 105, 0 depuis la 108). 0 = aucun. Ne lève jamais. */
 async function getHomeMinAvailableMenus() {
   try {
     const s = await getSettings();
     const v = Number(s[KEYS.HOME_MIN_AVAILABLE_MENUS]);
-    return Number.isInteger(v) && v >= 0 ? v : 3;
+    return Number.isInteger(v) && v >= 0 ? v : 0;
   } catch {
-    return 3;
+    return 0;
+  }
+}
+
+/**
+ * Réglages des boutiques relais (migration 108). Ne lève jamais.
+ * `loginCodePhone` : numéro tel que saisi (normalisé par l'appelant), '' = aucun.
+ */
+async function getRelaySettings() {
+  try {
+    const s = await getSettings();
+    const lead = Number(s[KEYS.RELAY_DEFAULT_LEAD_MINUTES]);
+    return {
+      loginCodePhone: typeof s[KEYS.RELAY_LOGIN_CODE_PHONE] === 'string' ? s[KEYS.RELAY_LOGIN_CODE_PHONE].trim() : '',
+      defaultLeadMinutes: Number.isInteger(lead) && lead >= 0 ? lead : 20,
+    };
+  } catch {
+    return { loginCodePhone: '', defaultLeadMinutes: 20 };
   }
 }
 
@@ -423,6 +440,7 @@ module.exports = {
   getClientSettings,
   getHiddenFastfoodIds,
   getHomeMinAvailableMenus,
+  getRelaySettings,
   getImageTrashRetentionDays,
   getWhatsappTimeoutMs,
   getAppVersionGate,

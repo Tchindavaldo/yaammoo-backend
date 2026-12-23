@@ -116,7 +116,8 @@ UPDATE settings_app SET value = '["8KqUta86xe9fvihWnkzd"]'::jsonb WHERE key = 'h
 
 ## Minimum de plats disponibles (migration 105)
 
-`home_min_available_menus` (`settings_app`, défaut **3**, `0` = aucun minimum) :
+`home_min_available_menus` (`settings_app`, **0** depuis la migration 108 — décision du
+22/12/2026, avant 3 —, `0` = aucun minimum ; une boutique sans plat reste absente du home) :
 une boutique qui a moins de N plats **disponibles** (tous, hors filtre de
 catégorie) est absente du home, de la recherche et du rechargement ciblé
 (`ids`), sauf pour son **propriétaire**. Comptage :

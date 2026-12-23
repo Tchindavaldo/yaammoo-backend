@@ -96,6 +96,12 @@ La session survit bien au-delà de six mois sans nouvelle saisie de code.
 
 ---
 
+## Compte d'une boutique relais
+
+Tant que l'alias est actif, le code d'un numéro de marchand relais part au numéro
+`relay_login_code_phone` (l'administrateur) et Bird le vérifie sur ce numéro ; rien n'est
+marqué vérifié. Détail : [relay-shops.md](./relay-shops.md).
+
 ## Recherche du compte : les deux formes du numéro
 
 `users.numero` est un **BIGINT sans `+`**. Les comptes créés par le parcours
