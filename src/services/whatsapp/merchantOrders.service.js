@@ -21,6 +21,8 @@ exports.notifyNewOrders = async (fastFoodId, merchantOrders) => {
   try {
     if (!fastFoodId || !merchantOrders?.length) return;
     const fastFood = await repos.fastfoods.getById(fastFoodId);
+    // Boutique relais (migration 110) : l'agent relais commande au marchand à l'heure limite.
+    if (fastFood?.relayShop === true) return await require('../relay/relayOrders.service').enqueue(fastFood, merchantOrders);
     const to = await shopPhone(fastFood);
     if (!to || !merchantOrders?.length) return;
     for (const [key, orders] of batchesOf(merchantOrders)) {

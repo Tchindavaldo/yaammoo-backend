@@ -78,6 +78,8 @@ son heure limite : une commande arrivée après ne serait jamais transmise.
 |---|---|---|
 | `relay_login_code_phone` | `""` | numéro qui reçoit les codes des comptes relais ; saisi en base, jamais dans le dépôt ; `""` = connexion refusée |
 | `relay_default_stock` | `20` | stock d'un plat créé par l'agent relais (migration 109) |
+| `relay_driver_share_percent` | `60` | part de la course du livreur relais (migration 110) |
+| `relay_reminder_minutes` / `relay_switch_minutes` / `relay_cancel_minutes` / `relay_followup_minutes` | `5` / `10` / `15` / `10` | délais de l'agent relais (migration 110) |
 | `relay_default_lead_minutes` | `20` | délai de commande en avance d'une boutique relais sans délai propre |
 | `home_min_available_menus` | passé à `0` | une boutique paraît au home dès son premier plat disponible ; sans plat, elle reste absente ([fastfood-pagination.md](./fastfood-pagination.md)) |
 
@@ -125,14 +127,78 @@ Agent WhatsApp **à part** (`services/relay/`), même boucle que les autres agen
 Suivi par l'agent admin : `relay_list` (boutiques relais et état du menu),
 `relay_conversation` (30 derniers messages avec le marchand).
 
-Pas encore : notes vocales du marchand relais (non écoutées), commandes.
+## Commandes passées par l'agent relais (migration 110)
 
-## À venir (chantiers suivants)
+Table `relay_order_requests` : une ligne par commande et par boutique essayée (états
+`waiting`, `sent`, `confirmed`, `ready`, `switched`, `cancelled` ; une seule ouverte par
+commande). Code : `services/relay/relayOrders.service.js`, job `utils/relayOrdersJob.js`
+(chaque minute, démarré par `server.js`).
 
-- Part du livreur relais (60 % de la course, réglable) : chantier argent, avec
-  [money-rules.md](./money-rules.md).
-- Agent relais, commandes : groupées à l'heure limite, relances, bascule vers une autre
-  boutique, paiement du marchand dès la disponibilité confirmée.
+1. **Commande payée** (`merchantOrders.notifyNewOrders`, boutique `relayShop`) : mise en
+   attente jusqu'à l'**heure limite** = heure du créneau − délai de la boutique (sinon
+   `relay_default_lead_minutes`). Express : envoyée tout de suite.
+2. **Envoi** : un message par créneau au marchand, comme un client : « Bonjour, je voudrais
+   commander : Commande n°… : 2X Poulet DG … Notre livreur passera récupérer à votre
+   boutique avec ce numéro de commande. C'est disponible ? ». Hors fenêtre de 24 h :
+   template `yam_relais_commande` (liste sur une ligne). Demandes prises en base avant
+   l'envoi (une machine envoie).
+3. **Sans réponse** (délais `relay_*_minutes`) : relance à +5 min ; à +10 min, si une autre
+   boutique relais convient, annulation chez lui et bascule ; à +15 min depuis le premier
+   envoi (+5 min après la bascule) : annulation et remboursement du client
+   (`cancelByFastFood`). Jamais deux marchands en attente ; une réponse tardive reçoit
+   « commande annulée » (l'agent voit les commandes closes).
+4. **Boutique de remplacement** (`findAlternative`) : boutique relais au menu créé, même
+   zone et même créneau (ou zone express), même plat (même taille), écart de prix brut ×
+   quantité ≤ marge de la commande, sans extras ni boissons. **Bascule** : reprise
+   `merchant_debit` sur la première boutique et `merchant_credit` du même montant sur la
+   seconde (même réseau, `reason: relay_switch`), commande rattachée à la nouvelle boutique
+   et à son plat (`relaySwitchedFrom`), nouvelle demande (tentative 2, `price_delta` = écart).
+5. **Réponses du marchand** (outils de l'agent relais) :
+   - `commande_disponible { commande, numeroPaiement }` : après la confirmation du numéro
+     Mobile Money (un nouveau numéro est ajouté aux `payout_numbers` de la boutique), la
+     commande passe « en cours » et le marchand est **payé tout de suite**
+     (`relayPayout.service`, ci-dessous). Le premier qui confirme gagne.
+   - `commande_prix { commande, prixUnitaire }` : écart dans la marge de la commande =
+     accepté (`price_delta`, prix du plat mis à jour pour la suite) ; sinon bascule ou
+     annulation.
+   - `commande_indisponible` : bascule ou annulation.
+   - `commande_prete` : « terminée » ; le livreur de la plateforme prend la suite et valide
+     au QR du client (bouton « Scanner »).
+6. **Suivi** : commande confirmée, « La commande n°… est prête ? » toutes les 10 min.
+
+Les relances, annulations et suivis partent en message libre seulement si la fenêtre de
+24 h est ouverte. ⚠️ Le job tourne tant que la machine tourne (auto-stop du serveur de
+test : rien ne part pendant qu'elle dort).
+
+## Argent d'une boutique relais (money-rules.md §3)
+
+- **Marchand payé à la confirmation** (`relayPayout.service.payRelayMerchant`), pas au
+  scan : montant = crédit marchand de la commande (posé au paiement) + `price_delta`.
+  Supplément > 0 : d'abord une transaction `platform_transfer` vers la boutique, plafonnée
+  à la marge de CETTE commande (comptée dans « versé » de la part plateforme). Écart < 0
+  (remplaçante moins chère) : versé en moins, la différence reste sur le portefeuille de
+  la boutique relais. Retrait MobileWallet sur le numéro confirmé (même réseau 0 F,
+  interréseau : frais pris sur le montant), un seul par commande (`withdrawals.order_id`).
+  Échecs dans `app_errors` (scope `relay_payout`).
+- **Livreur** : à la livraison (QR), `relay_driver_share_percent` % de la course (60),
+  arrondi à l'unité inférieure (`creditDriver.service`) ; le reste (`extra_data.platformKept`
+  de la transaction `driver_credit`) est compté dans la part plateforme (`keptCourses`).
+- **Annulation** d'une commande relais : même chemin qu'un refus de boutique ; la reprise
+  sur le portefeuille de la boutique relais est un coût de la plateforme (compte tenu par
+  Yaammoo) : `merchantDebtGuard` ne bloque pas une boutique relais.
+
+## Photos des plats par l'agent admin
+
+Le super-administrateur envoie sur WhatsApp les photos d'un plat, une à une ou plusieurs
+d'affilée (`adminAgent.onAdminImage` : rangées dans le storage, montrées au modèle). L'agent
+demande la boutique et le plat si besoin (`find_shop`, `shop_menus`), puis
+`set_menu_photos { fastFoodId, plat, images, mode }` : `ajouter` (à la suite des vraies
+photos, la photo provisoire est remplacée) ou `remplacer`, 3 photos au plus. Seules les
+photos reçues de cet administrateur ces 3 derniers jours sont acceptées. Vaut pour toute
+boutique, relais ou non.
+
+Pas encore : notes vocales du marchand relais (non écoutées) ; demande d'annulation du
+client sur une commande relais (aucun marchand dans l'app pour l'accepter).
 
 ## Fichiers
 
@@ -151,5 +217,14 @@ src/services/relay/relayAgentTools.js           propose_menu, confirm_menu, aler
 src/services/relay/relayMenu.service.js         premier message, liste, création des plats
 src/services/whatsapp/admin/adminActions.service.js  action relay_create
 src/services/whatsapp/admin/adminTools.js       relay_list, relay_conversation
-scripts/submit-relay-template.js                template yam_relais_menu_jour
+scripts/submit-relay-template.js                templates yam_relais_menu_jour, yam_relais_commande
+schema/migrations/110_relay_orders.sql          relay_order_requests, délais, part livreur
+src/repositories/supabase/relayOrders.repo.js
+src/services/relay/relayOrders.service.js       heure limite, relances, bascule, réponses
+src/services/relay/relayPayout.service.js       versement à la confirmation
+src/utils/relayOrdersJob.js                     job chaque minute
+src/services/transaction/creditDriver.service.js  part du livreur relais
+src/repositories/supabase/platformShare.repo.js  keptCourses
+src/services/order/merchantDebtGuard.service.js  boutique relais jamais bloquée
+src/services/whatsapp/admin/adminTools.js        shop_menus, set_menu_photos
 ```

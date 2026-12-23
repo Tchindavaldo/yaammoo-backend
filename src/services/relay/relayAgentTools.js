@@ -4,6 +4,9 @@
 const repos = require('../../repositories');
 const { fn, runTool } = require('../whatsapp/ai/agentLoop');
 const relayMenu = require('./relayMenu.service');
+const relayOrders = require('./relayOrders.service');
+
+const commande = { type: 'string', description: 'Numéro de la commande, tel que dans ton message (ex. DLA-MA2-0012)' };
 
 const prix = {
   type: 'array',
@@ -37,6 +40,15 @@ exports.definitions = [
   ),
   fn('confirm_menu', 'Le marchand vient de confirmer la liste récapitulée (« oui », « c’est ça ») : enregistre les plats. Seulement après sa confirmation, jamais avant.'),
   fn(
+    'commande_disponible',
+    "Le marchand confirme que la commande est disponible ET a confirmé le numéro sur lequel il est payé : le paiement part tout de suite et la commande passe en cours. Seulement après ces deux confirmations.",
+    { commande, numeroPaiement: { type: 'string', description: 'Numéro Mobile Money confirmé par le marchand pour CETTE commande' } },
+    ['commande', 'numeroPaiement']
+  ),
+  fn('commande_prix', "Le marchand annonce un prix plus cher pour le plat d'une commande.", { commande, prixUnitaire: { type: 'integer', description: 'Nouveau prix d’UNE portion, en FCFA' } }, ['commande', 'prixUnitaire']),
+  fn('commande_indisponible', "Le marchand dit que le plat d'une commande n'est pas disponible.", { commande }, ['commande']),
+  fn('commande_prete', 'Le marchand dit que la commande est prête : notre livreur va passer la récupérer.', { commande }, ['commande']),
+  fn(
     'alert_admin',
     "Prévient l'équipe Yaammoo : le marchand veut parler à quelqu'un, pose une question que tu ne peux pas traiter, ou refuse.",
     { resume: { type: 'string' } },
@@ -57,6 +69,10 @@ const handlers = {
     if (r.error) return r;
     return { ok: true, crees: r.crees.length, ...(r.echecs.length ? { echecs: r.echecs } : {}), info: 'Remercie-le simplement ; dis que tu reviendras vers lui pour commander.' };
   },
+  commande_disponible: (ctx, { commande: ref, numeroPaiement }) => relayOrders.confirmAvailable(ctx.phone, ref, numeroPaiement),
+  commande_prix: (ctx, { commande: ref, prixUnitaire }) => relayOrders.reportPrice(ctx.phone, ref, prixUnitaire),
+  commande_indisponible: (ctx, { commande: ref }) => relayOrders.reportUnavailable(ctx.phone, ref),
+  commande_prete: (ctx, { commande: ref }) => relayOrders.markReady(ctx.phone, ref),
   alert_admin: async (ctx, { resume }) => {
     const { alertAdmins } = require('../whatsapp/admin/adminAlerts.service');
     const shop = await repos.fastfoods.getById(ctx.relay.fastFoodId);

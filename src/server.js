@@ -31,6 +31,8 @@ require('./utils/whatsappReminderJob').startWhatsappReminderJob();
 require('./utils/whatsappAiPurgeJob').startWhatsappAiPurgeJob();
 // Menu du jour des boutiques WhatsApp, à confirmer chaque matin (migration 097)
 require('./utils/whatsappDailyMenuJob').startWhatsappDailyMenuJob();
+// Commandes des boutiques relais : heure limite, relances, bascule, suivi (migration 110)
+require('./utils/relayOrdersJob').startRelayOrdersJob();
 // Numéros admin fixés sur la clé de CE backend dans le module WhatsApp (numéro partagé prod / test)
 require('./utils/whatsappContactRoutesJob').startWhatsappContactRoutesJob();
 
