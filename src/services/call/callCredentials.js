@@ -13,6 +13,7 @@
 const crypto = require('crypto');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
 const { AGORA_APP_ID, AGORA_APP_CERTIFICATE } = require('../../config/agora');
+const { signalWindowSeconds } = require('./callRules');
 
 /** Identifiants Agora des deux côtés, dans le canal propre à l'appel. */
 const SIDE_UID = { caller: 1, callee: 2 };
@@ -39,12 +40,14 @@ exports.sideOfSecret = (callId, secret) => {
  * @param {object} p
  * @param {'caller'|'callee'} p.side
  * @param {string} p.userId compte destinataire : l'app l'ignore si un autre est connecté
- * @param {{ name: string, role: string }} p.peer personne à l'autre bout
+ * @param {{ name: string, role: string, phone?: string }} p.peer personne à l'autre bout
+ *   (`phone` : appelant seulement, pour le repli par téléphone)
  * @param {boolean} p.exclusive un seul téléphone sonne : il peut rejoindre la
  *   conversation sans attendre l'accord du serveur (réponse plus rapide)
  */
 exports.callPayload = ({ call, side, userId, peer, orderLabel, settings, exclusive }) => {
-  const ttl = settings.ringSeconds + settings.maxMinutes * 60 + TOKEN_MARGIN_SECONDS;
+  // Au pire : dernier instant pour commencer à sonner, sonnerie entière, conversation entière.
+  const ttl = signalWindowSeconds(settings) + settings.ringSeconds + settings.maxMinutes * 60 + TOKEN_MARGIN_SECONDS;
   const token = RtcTokenBuilder.buildTokenWithUid(AGORA_APP_ID, AGORA_APP_CERTIFICATE, call.id, SIDE_UID[side], RtcRole.PUBLISHER, ttl, ttl);
   if (!token) throw new Error('Jeton Agora vide : vérifier AGORA_APP_ID et AGORA_APP_CERTIFICATE');
   return {
@@ -65,5 +68,6 @@ exports.callPayload = ({ call, side, userId, peer, orderLabel, settings, exclusi
     ringSeconds: String(settings.ringSeconds),
     maxSeconds: String(settings.maxMinutes * 60),
     exclusive: exclusive ? '1' : '0',
+    ...(side === 'caller' ? { peerPhone: peer.phone || '', phoneFallbackSeconds: String(settings.phoneFallbackSeconds) } : {}),
   };
 };

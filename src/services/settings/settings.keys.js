@@ -151,6 +151,8 @@ const KEYS = {
   CALL_RING_SECONDS: 'call_ring_seconds',
   CALL_MAX_MINUTES: 'call_max_minutes',
   CALL_MAX_PER_ORDER: 'call_max_per_order',
+  // Secondes sans signal « ça sonne » avant de proposer l'appel par téléphone. 0 = jamais.
+  CALL_PHONE_FALLBACK_SECONDS: 'call_phone_fallback_seconds',
   // Builds de TEST (migration 051, table `settings_test` depuis la 055, tableau
   // depuis la 056) : versions d'app exactes qui reçoivent les comportements de
   // test (mode volume de `GET /fastFood/all`, paiement gratuit). [] = aucune.
@@ -264,6 +266,7 @@ const KEY_CATEGORY = {
   [KEYS.CALL_RING_SECONDS]: 'app',
   [KEYS.CALL_MAX_MINUTES]: 'app',
   [KEYS.CALL_MAX_PER_ORDER]: 'app',
+  [KEYS.CALL_PHONE_FALLBACK_SECONDS]: 'app',
 
   // test — build de test (sorties de `deployment` par la migration 055)
   [KEYS.TEST_APP_VERSION]: 'test',
@@ -412,6 +415,7 @@ const FALLBACKS = {
   [KEYS.CALL_RING_SECONDS]: 30,
   [KEYS.CALL_MAX_MINUTES]: 15,
   [KEYS.CALL_MAX_PER_ORDER]: 20,
+  [KEYS.CALL_PHONE_FALLBACK_SECONDS]: 15,
   // Build de test : repli à « aucune ». Une clé absente ne doit JAMAIS servir
   // des données de test à une vraie app.
   [KEYS.TEST_APP_VERSION]: [],

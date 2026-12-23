@@ -30,6 +30,8 @@
 --   call_ring_seconds   durée de la sonnerie avant « pas de réponse »
 --   call_max_minutes    durée maximum d'une conversation (coût maîtrisé)
 --   call_max_per_order  appels maximum pour une même commande
+--   call_phone_fallback_seconds  attente du signal « ça sonne » avant de proposer l'appel
+--                       par téléphone (opérateur) ; 0 = jamais proposé, numéro jamais donné
 -- Idempotente.
 -- ============================================================================
 
@@ -78,5 +80,6 @@ INSERT INTO settings_app (key, value, description) VALUES
   ('calls_enabled', 'true'::jsonb, 'Appels vocaux livreur <-> client dans l''app : interrupteur general.'),
   ('call_ring_seconds', '30'::jsonb, 'Appels : duree de la sonnerie avant « pas de reponse » (secondes).'),
   ('call_max_minutes', '15'::jsonb, 'Appels : duree maximum d''une conversation (minutes).'),
-  ('call_max_per_order', '20'::jsonb, 'Appels : nombre maximum d''appels pour une meme commande.')
+  ('call_max_per_order', '20'::jsonb, 'Appels : nombre maximum d''appels pour une meme commande.'),
+  ('call_phone_fallback_seconds', '15'::jsonb, 'Appels : secondes sans signal avant de proposer l''appel par telephone (0 = jamais).')
 ON CONFLICT (key) DO NOTHING;

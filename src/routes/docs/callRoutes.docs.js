@@ -28,6 +28,8 @@
  *         ringSeconds: { type: string, example: "30" }
  *         maxSeconds: { type: string, example: "900" }
  *         exclusive: { type: string, enum: ["0", "1"], description: "1 : un seul téléphone sonne chez l'appelé" }
+ *         peerPhone: { type: string, example: "+237690000000", description: "Appelant seulement : numéro de l'autre, vide si inconnu" }
+ *         phoneFallbackSeconds: { type: string, example: "15", description: "Appelant seulement : sans signal après ce délai, proposer l'appel par téléphone (0 = jamais)" }
  *     CallState:
  *       type: object
  *       properties:
@@ -79,7 +81,7 @@
  *       401: { description: "`unauthenticated`" }
  *       403: { description: "`not_participant` : ni le livreur ni le client de cette commande" }
  *       404: { description: "`order_not_found`" }
- *       409: { description: "`not_delivering`, `callee_unreachable`, `incoming_call`, `caller_busy` ou `callee_busy`" }
+ *       409: { description: "`not_delivering`, `callee_unreachable` (avec `data` : `peerPhone`, `peerName`, `peerRole`, pour l'appel par téléphone), `incoming_call`, `caller_busy` ou `callee_busy`" }
  *       429: { description: "`too_many_calls` (settings_app.call_max_per_order)" }
  *       503: { description: "`calls_disabled` : appels coupés ou Agora non configuré" }
  */

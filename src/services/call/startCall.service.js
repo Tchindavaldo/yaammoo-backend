@@ -6,9 +6,9 @@
 // ============================================================================
 const crypto = require('crypto');
 const repos = require('../../repositories');
-const { refuse, callerRoleOf, isCallable, deadReason } = require('./callRules');
+const { refuse, callerRoleOf, isCallable, signalWindowSeconds, deadReason } = require('./callRules');
 const { getCallSettings } = require('./callSettings.service');
-const { payloadsFor } = require('./callParties');
+const { calleeOf, callerPayload, calleePayload } = require('./callParties');
 const { finishCall } = require('./callLifecycle.service');
 const { watchActiveCalls } = require('./callSweep.service');
 const { ringCallee } = require('./ringCallee.service');
@@ -53,8 +53,11 @@ exports.startCall = async (uid, { orderId, deviceId }) => {
   if (!isCallable(order)) return refuse('not_delivering');
 
   const calleeId = callerRole === 'driver' ? order.userId : order.driverId;
-  const devices = calleeId && calleeId !== uid ? await repos.callDevices.getByUser(calleeId) : [];
-  if (devices.length === 0) return refuse('callee_unreachable');
+  if (!calleeId || calleeId === uid) return refuse('callee_unreachable');
+  const [devices, callee] = await Promise.all([repos.callDevices.getByUser(calleeId), calleeOf({ order, calleeId, callerRole, settings })]);
+  // Aucun téléphone qui sait sonner (ancienne app, livreur WhatsApp) : l'app propose tout de
+  // suite l'appel par téléphone.
+  if (devices.length === 0) return refuse('callee_unreachable', { peerPhone: callee.phone, peerName: callee.name, peerRole: callee.role });
 
   const conflict = await conflictOf({ uid, calleeId, deviceId, settings });
   if (conflict) return refuse(conflict);
@@ -62,14 +65,16 @@ exports.startCall = async (uid, { orderId, deviceId }) => {
 
   // Jetons préparés AVANT l'écriture : une erreur ne laisse pas d'appel fantôme.
   const draft = { id: crypto.randomUUID(), orderId, callerId: uid, calleeId, callerRole, callerDeviceId: deviceId };
-  const payloads = await payloadsFor({ call: draft, order, settings, exclusive: devices.length === 1 });
+  const common = { call: draft, order, settings, exclusive: devices.length === 1 };
+  const forCaller = callerPayload({ ...common, callee });
+  const forCallee = await calleePayload(common);
   const call = await repos.calls.create(draft);
   if (!call) return refuse('incoming_call');
 
   // L'appelant reçoit sa réponse tout de suite : la sonnerie part en parallèle.
   watchActiveCalls();
-  ringCallee({ call, devices, payload: payloads.callee, ringSeconds: settings.ringSeconds }).catch(err => console.error(`[call] sonnerie ${call.id} : ${err.message}`));
-  return { status: 201, data: payloads.caller };
+  ringCallee({ call, devices, payload: forCallee, ttlSeconds: signalWindowSeconds(settings) }).catch(err => console.error(`[call] sonnerie ${call.id} : ${err.message}`));
+  return { status: 201, data: forCaller };
 };
 
 /**
@@ -85,6 +90,5 @@ exports.getIncomingCall = async uid => {
 
   const [order, devices] = await Promise.all([repos.orders.getById(call.orderId), repos.callDevices.getByUser(uid)]);
   if (!order) return { status: 200, data: null };
-  const { callee } = await payloadsFor({ call, order, settings, exclusive: devices.length <= 1 });
-  return { status: 200, data: callee };
+  return { status: 200, data: await calleePayload({ call, order, settings, exclusive: devices.length <= 1 }) };
 };

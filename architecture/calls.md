@@ -1,9 +1,10 @@
 # Appels vocaux livreur <-> client
 
 Appel d'app à app, par internet, entre le **livreur attribué** et le **client** d'une
-commande, uniquement pendant la course (`delivering`). Aucun numéro de téléphone n'est
-montré ni nécessaire. La voix passe par **Agora** ; ce serveur ne fait que la
-signalisation (qui appelle qui, sonnerie, état, historique).
+commande, uniquement pendant la course (`delivering`). La voix passe par **Agora** ; ce
+serveur ne fait que la signalisation (qui appelle qui, sonnerie, état, historique).
+Si l'autre est injoignable par internet, l'appelant peut l'appeler **par téléphone**
+(voir « Repli par téléphone »).
 
 Côté app : `yaammoo-frontend/architecture/calls.md` (module natif, écrans, permissions).
 
@@ -60,6 +61,22 @@ Que des **chaînes** (FCM n'accepte rien d'autre) :
 | `secret` | clé d'appel, à renvoyer dans `x-call-secret` |
 | `ringSeconds`, `maxSeconds` | durées à respecter par le téléphone |
 | `exclusive` | `1` : l'appelé n'a qu'un téléphone, il rejoint le canal sans attendre la réponse de `/accept` ; `0` : il attend, un autre a peut-être décroché |
+| `peerPhone`, `phoneFallbackSeconds` | **appelant seulement** : numéro E.164 de l'autre (`''` si inconnu) et attente avant de proposer l'appel par téléphone |
+
+### Repli par téléphone
+
+L'appelant qui n'a reçu aucun signal « ça sonne » (`remoteRinging`) après
+`call_phone_fallback_seconds` voit « injoignable par internet » et un bouton qui ouvre
+l'app Téléphone avec le **vrai numéro** : appel de l'opérateur, sans masquage, à sa charge.
+L'appel par internet continue d'essayer pendant ce temps. Le refus `callee_unreachable`
+(ancienne app, livreur WhatsApp sans l'app) porte `data: { peerPhone, peerName, peerRole }` :
+le bouton est proposé tout de suite.
+
+- Numéro du **client** : `order.delivery.phone`, sinon `order.userData.phoneNumber`, sinon
+  `users.numero`. Numéro du **livreur** : `users.numero` (`callParties.js`).
+- ⚠️ Le numéro ne va qu'à l'appelant (réponse de `POST /call`), jamais à l'appelé, jamais par
+  push ni par socket.
+- Réglage à `0` : rien n'est proposé, le numéro n'est pas envoyé.
 
 ### État (`/sync`, `/accept`, `/end`, socket `callUpdated`)
 
@@ -83,8 +100,8 @@ dit le téléphone : « raccroché » avant la réponse devient `cancelled` ou `
 
 - **Identité** : `POST /call` prend le compte du jeton Firebase ; le rôle se déduit de
   `order.driverId` / `order.userId`. Personne d'autre (marchand compris) ne peut appeler.
-- **Jeton Agora** : un canal par appel, durée = sonnerie + durée max + 2 min. Le
-  certificat ne quitte jamais le serveur.
+- **Jeton Agora** : un canal par appel, durée = attente du signal + sonnerie + durée max +
+  2 min. Le certificat ne quitte jamais le serveur.
 - **Clé d'appel** (`x-call-secret`) : HMAC-SHA256 du certificat Agora sur
   `callId` + côté. Non stockée, valable pour cet appel et ce côté. Elle existe parce
   qu'une push peut réveiller l'app sans JS, donc sans jeton Firebase.
@@ -103,7 +120,9 @@ conditionnelle), les autres l'apprennent par l'état.
   Jamais de push pour annuler : la fin passe par `/sync` et le socket.
 - **Android** : FCM **données seulement**, haute priorité (`sendCallPush`), plus le
   socket `callIncoming` pour l'app ouverte.
-- Expiration des pushes = durée de la sonnerie.
+- **Durée** : le téléphone appelé a `call_phone_fallback_seconds` + `call_ring_seconds` pour
+  commencer à sonner (réseau lent ; c'est aussi l'expiration des pushes), puis sonne
+  `call_ring_seconds` à partir de ce premier signal, même arrivé tard.
 - Aucun téléphone atteint → `unreachable` tout de suite.
 - Jeton refusé (app désinstallée) → retiré de `user_call_devices`.
 - `busy`, `failed`, `no_answer` d'un téléphone n'arrêtent pas les autres.
@@ -137,6 +156,7 @@ téléphones pendant 60 s → `lost`. Repris au démarrage du serveur.
 | `call_ring_seconds` | sonnerie avant « pas de réponse » | 30 |
 | `call_max_minutes` | durée maximum d'une conversation | 15 |
 | `call_max_per_order` | appels maximum par commande | 20 |
+| `call_phone_fallback_seconds` | sans signal après ce délai, l'app propose l'appel par téléphone (0 = jamais) | 15 |
 
 Sans `AGORA_APP_ID` et `AGORA_APP_CERTIFICATE` (32 caractères hexadécimaux chacun), les
 appels sont coupés : `calls_disabled`, bouton caché.

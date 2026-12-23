@@ -27,7 +27,8 @@ const REFUSALS = {
   too_many_calls: { status: 429, message: 'Trop d’appels pour cette commande.' },
 };
 
-const refuse = code => ({ ...REFUSALS[code], code });
+/** @param {object} [data] complément utile à l'app (ex. numéro à appeler par téléphone) */
+const refuse = (code, data) => ({ ...REFUSALS[code], code, ...(data ? { data } : {}) });
 
 /** Rôle du compte dans la livraison : `driver`, `client`, ou null (étranger à la commande). */
 const callerRoleOf = (order, uid) => {
@@ -42,11 +43,22 @@ const isCallable = order => order.status === 'delivering' && !!order.driverId;
 const secondsSince = (date, now) => (now - new Date(date).getTime()) / 1000;
 
 /**
+ * Temps laissé au téléphone appelé pour commencer à sonner (réseau lent). La sonnerie
+ * elle-même se compte ensuite à partir de ce premier signal : elle dure toujours
+ * `ringSeconds`, même quand il arrive tard.
+ */
+const signalWindowSeconds = ({ ringSeconds, phoneFallbackSeconds }) => phoneFallbackSeconds + ringSeconds;
+
+/**
  * Appel en cours qui ne peut plus l'être (téléphones éteints, app tuée, message
  * perdu) : raison de fin, ou null s'il est vivant.
  */
-const deadReason = (call, { ringSeconds, maxMinutes }, now = Date.now()) => {
-  if (call.status === 'ringing') return secondsSince(call.createdAt, now) > ringSeconds + RING_GRACE_SECONDS ? 'no_answer' : null;
+const deadReason = (call, settings, now = Date.now()) => {
+  const { ringSeconds, maxMinutes } = settings;
+  if (call.status === 'ringing') {
+    const limit = call.rangAt ? ringSeconds : signalWindowSeconds(settings);
+    return secondsSince(call.rangAt || call.createdAt, now) > limit + RING_GRACE_SECONDS ? 'no_answer' : null;
+  }
   if (call.status !== 'accepted') return null;
   if (secondsSince(call.acceptedAt, now) > maxMinutes * 60 + MAX_DURATION_GRACE_SECONDS) return 'max_duration';
   const lastSign = [call.acceptedAt, call.callerSeenAt, call.calleeSeenAt].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0];
@@ -65,4 +77,4 @@ const endReasonFor = (call, side, asked) => {
   return ['no_answer', 'failed'].includes(reason) ? reason : 'cancelled';
 };
 
-module.exports = { CLIENT_END_REASONS, RING_GRACE_SECONDS, refuse, callerRoleOf, isCallable, deadReason, endReasonFor };
+module.exports = { CLIENT_END_REASONS, refuse, callerRoleOf, isCallable, signalWindowSeconds, deadReason, endReasonFor };

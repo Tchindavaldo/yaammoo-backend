@@ -13,14 +13,15 @@ const { finishCall } = require('./callLifecycle.service');
 const SENDERS = { ios: sendVoipPush, android: sendCallPush };
 
 /**
- * @param {{ call: object, devices: object[], payload: object, ringSeconds: number }} p
+ * @param {{ call: object, devices: object[], payload: object, ttlSeconds: number }} p
+ *   `ttlSeconds` : au-delà, une push en retard ne doit plus faire sonner le téléphone.
  *   Aucun téléphone joignable : l'appel se termine tout de suite (`unreachable`), au
  *   lieu de laisser l'appelant attendre une sonnerie qui n'existe pas.
  */
-exports.ringCallee = async ({ call, devices, payload, ringSeconds }) => {
+exports.ringCallee = async ({ call, devices, payload, ttlSeconds }) => {
   emitCallIncoming(call);
 
-  const results = await Promise.all(devices.map(async device => ({ device, ...(await SENDERS[device.platform]({ token: device.token, payload, ttlSeconds: ringSeconds })) })));
+  const results = await Promise.all(devices.map(async device => ({ device, ...(await SENDERS[device.platform]({ token: device.token, payload, ttlSeconds })) })));
 
   results.filter(r => !r.sent).forEach(r => console.warn(`[call] ${call.id} : ${r.device.platform} ne sonne pas (${r.reason})`));
   await repos.callDevices.removeByTokens(results.filter(r => r.stale).map(r => r.device.token)).catch(err => console.warn(`[call] jetons morts : ${err.message}`));
