@@ -172,7 +172,9 @@ montre si besoin puis `save_install_video` (`url` exacte du storage, `key` snake
 
 Agent à part pour le marchand d'une boutique relais, qui n'a ni l'app ni le mode WhatsApp :
 il lui parle comme un client, demande le menu du jour et crée les plats après sa
-confirmation. Création par l'action admin `relay_create`. Détail :
+confirmation, puis lui passe les commandes (heure limite, relances, bascule, paiement à la
+confirmation). Création par l'action admin `relay_create`. Photos des plats : l'agent admin
+les reçoit et les pose (`set_menu_photos`). Détail :
 [relay-shops.md](./relay-shops.md).
 
 ## Agent admin et alertes (décisions du 18/11/2026, migration 098)

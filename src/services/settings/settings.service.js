@@ -347,13 +347,24 @@ async function getRelaySettings() {
     const s = await getSettings();
     const lead = Number(s[KEYS.RELAY_DEFAULT_LEAD_MINUTES]);
     const stock = Number(s[KEYS.RELAY_DEFAULT_STOCK]);
+    const int = (key, def, min = 1) => {
+      const v = Number(s[key]);
+      return Number.isInteger(v) && v >= min ? v : def;
+    };
+    const share = Number(s[KEYS.RELAY_DRIVER_SHARE_PERCENT]);
     return {
       loginCodePhone: typeof s[KEYS.RELAY_LOGIN_CODE_PHONE] === 'string' ? s[KEYS.RELAY_LOGIN_CODE_PHONE].trim() : '',
       defaultLeadMinutes: Number.isInteger(lead) && lead >= 0 ? lead : 20,
       defaultStock: Number.isInteger(stock) && stock > 0 ? stock : 20,
+      // Part du livreur relais : 0 à 100 ; invalide = 60 (décision du 22/12/2026).
+      driverSharePercent: Number.isFinite(share) && share >= 0 && share <= 100 ? share : 60,
+      reminderMinutes: int(KEYS.RELAY_REMINDER_MINUTES, 5),
+      switchMinutes: int(KEYS.RELAY_SWITCH_MINUTES, 10),
+      cancelMinutes: int(KEYS.RELAY_CANCEL_MINUTES, 15),
+      followupMinutes: int(KEYS.RELAY_FOLLOWUP_MINUTES, 10),
     };
   } catch {
-    return { loginCodePhone: '', defaultLeadMinutes: 20, defaultStock: 20 };
+    return { loginCodePhone: '', defaultLeadMinutes: 20, defaultStock: 20, driverSharePercent: 60, reminderMinutes: 5, switchMinutes: 10, cancelMinutes: 15, followupMinutes: 10 };
   }
 }
 

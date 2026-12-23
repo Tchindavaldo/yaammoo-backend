@@ -17,6 +17,9 @@ const DEBT_MESSAGE = 'Cette boutique ne prend pas de commande pour le moment. Ch
 /** Dette de remboursement de la boutique (montant > 0), ou 0. */
 async function refundDebtOf(shop) {
   if (!shop?.userId) return 0;
+  // Boutique relais (migration 108) : son compte est tenu par Yaammoo (alias), une reprise
+  // après annulation est un coût de la plateforme, pas une dette du marchand.
+  if (shop.relayShop === true) return 0;
   const { balance } = await repos.transactions.getMerchantBalance(shop.userId);
   if (!(balance < 0)) return 0;
   return (await repos.transactions.hasMerchantDebit(shop.userId)) ? -balance : 0;

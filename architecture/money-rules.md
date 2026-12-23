@@ -191,7 +191,7 @@ platformMargin = net − itemsReal − driverAmount   (résidu, ≥ 0 : contrôl
 | **Frais SMS** (`sms_fee`) | code SMS de vérification d'un numéro de retrait | ⌈coût Bird réel USD × taux USD→XAF du jour⌉, débité du réseau vérifié ; négatif non bloquant ; numéro d'un livreur de boutique WhatsApp : débité à sa **boutique** ([wallet.md](./wallet.md)) |
 
 - **Part plateforme** (`GET /wallet/admin/platform-share`) : marges des commandes
-  non annulées + frais SMS − versements aux boutiques − retraits admin
+  non annulées + frais SMS + part de course gardée (boutiques relais, `keptCourses`) − versements aux boutiques − retraits admin
   (`platform_withdrawal`, `POST /wallet/admin/platform-withdraw`, même réseau).
   Détail : [wallet.md](./wallet.md).
 - Retrait **même réseau** : **0 F** pour le marchand (réserve déjà prise au dépôt).
@@ -201,6 +201,15 @@ platformMargin = net − itemsReal − driverAmount   (résidu, ≥ 0 : contrôl
   Commande confiée à un **livreur** : ce crédit part sur le numéro OM / MoMo validé
   **du livreur** (mêmes règles de réseau), débité du solde de la boutique ; le livreur
   le remet à la boutique (décision du 16/11/2026, `withdrawals.driver_id`).
+- **Boutique relais** (migrations 108-110, [relay-shops.md](./relay-shops.md)) : son crédit
+  de la commande part sur le numéro du marchand **dès qu'il confirme la disponibilité**
+  (`relayPayout.service`), pas au scan. Prix plus cher accepté : supplément pris sur la
+  marge de CETTE commande seulement (`platform_transfer`, jamais au-delà). Boutique de
+  remplacement : crédit déplacé (`merchant_debit` sur l'une, `merchant_credit` du même
+  montant sur l'autre) ; moins chère, l'écart reste sur le portefeuille relais. Livreur :
+  `relay_driver_share_percent` % de `driver_amount` (60, ⌊⌋), le reste
+  (`driver_credit.extra_data.platformKept`) compte dans la part plateforme. Reprise
+  après annulation : coût plateforme, jamais une dette bloquante (`merchantDebtGuard`).
 - Le kiosque fait partie du crédit marchand (part « Frais de retrait » du solde).
 - Prix affiché (réseau inconnu) : barème du réseau **le plus cher**. Règlement :
   réseau et agrégateur **réels** du paiement.
