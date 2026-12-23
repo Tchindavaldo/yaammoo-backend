@@ -45,7 +45,33 @@ const onFailed = async event => {
   await send({ to: relay.merchantPhone, type: 'template', reference: `relaytpl_${relay.fastFoodId}`, template: { name: TEMPLATE, language: 'fr', bodyParams: [] } }, 'Menu du jour (relais, modèle)', 'relay');
   return true;
 };
-exports.registerRelayMenuFlows = () => onSendFailed(onFailed);
+/**
+ * Modèle du premier message refusé ou non livré par Meta (ex. modèle passé en MARKETING :
+ * limite par destinataire 131049, désabonnement) : le marchand n'a rien reçu. Alerte aux
+ * super-administrateurs (sinon la boutique reste « menu demandé » sans que personne le sache).
+ */
+const onTemplateFailed = async event => {
+  if (!event.reference?.startsWith('relaytpl_')) return false;
+  const relay = await repos.relayShops.getByFastFood(event.reference.slice('relaytpl_'.length));
+  if (!relay) return false;
+  const fastFood = await repos.fastfoods.getById(relay.fastFoodId).catch(() => null);
+  const alias = fastFood?.name || relay.fastFoodId;
+  const { alertAdmins } = require('../whatsapp/admin/adminAlerts.service');
+  await alertAdmins({
+    source: 'merchant',
+    sourcePhone: relay.merchantPhone,
+    fastFoodId: relay.fastFoodId,
+    who: `Boutique relais ${alias}`,
+    summary: `Le premier message (« ${FIRST_MESSAGE} ») n'a pas été livré au marchand : Meta l'a refusé. Contactez-le autrement, ou demandez-lui d'écrire au numéro Yaammoo.`,
+    details: `Modèle ${TEMPLATE}, erreur Meta ${event.error?.code || '?'} ${event.error?.message || ''}`.trim(),
+  });
+  return true;
+};
+
+exports.registerRelayMenuFlows = () => {
+  onSendFailed(onFailed);
+  onSendFailed(onTemplateFailed);
+};
 
 const norm = s =>
   String(s || '')
