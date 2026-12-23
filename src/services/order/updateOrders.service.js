@@ -183,14 +183,15 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
         }
       }
 
-      // Boutique WhatsApp : « livrée » vient SEULEMENT du QR du client (confirmDelivery, qui
+      // Boutique WhatsApp ou relais : « livrée » vient SEULEMENT du QR du client (confirmDelivery, qui
       // vérifie que c'est bien celui qui livre et verse la part), ou de la réception confirmée
       // par le client puis libérée par le super-admin (receiptCheck.service, sans scan). Bouton d'avance de l'app,
       // livreur ou marchand : refusé (décision du 16/11/2026). Boutiques de l'app : inchangé.
       if (prevStatus === 'delivering' && newStatus === 'delivered' && !opts.viaDeliveryCode && !opts.viaClientConfirmation) {
         const shop = await repos.fastfoods.getById(prevData.fastFoodId);
-        if (shop?.whatsappOrders === true) {
-          console.error(`[updateOrders] ❌ ABANDON id=${id} — boutique WhatsApp : « livrée » seulement par le QR du client`);
+        // Boutique relais (agent relais, migration 108) : même règle, son livreur a « Scanner ».
+        if (shop?.whatsappOrders === true || shop?.relayShop === true) {
+          console.error(`[updateOrders] ❌ ABANDON id=${id} — boutique ${shop?.relayShop === true ? 'relais' : 'WhatsApp'} : « livrée » seulement par le QR du client`);
           return { success: false, message: 'Livraison à valider en scannant le QR code du client.', data: null };
         }
       }

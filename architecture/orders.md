@@ -450,7 +450,7 @@ le frontend : le fastFood délègue une commande à un livreur, qui la fait ensu
 - **Avance livreur** (`driverAdvanceStatus`) : autorisée uniquement si `order.status` ∈
   `finished`|`delivering` (sinon **409**), et si `order.driverId === driverId` (sinon **403**).
   Le statut est décidé par la **même machine à états** que le reste — jamais posé en dur.
-  Boutique WhatsApp : `delivering -> delivered` refusé ici, seul le QR du client valide
+  Boutique WhatsApp ou relais (`relayShop`) : `delivering -> delivered` refusé ici, seul le QR du client valide
   (« Validation de livraison par QR code »).
 - `getDriverOrders(driverId)` → `repos.orders.getByDriver()` → `GET /order/driver/:driverId`.
 - **Socket livreur** : le livreur est un user ; `driverId` = son uid. Il reçoit ses events sur
