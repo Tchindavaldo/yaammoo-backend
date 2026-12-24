@@ -114,7 +114,7 @@ exports.validateOrder = (data, checkRequired = true, formatErrors = true) => {
 
   // Validation personnalisée pour le champ delivery
   if (data.delivery) {
-    const { status, type, time, location, phone } = data.delivery;
+    const { status, type, time, phone } = data.delivery;
 
     // Ne pas vérifier les champs requis si checkRequired est false
     if (!checkRequired) {
@@ -128,13 +128,9 @@ exports.validateOrder = (data, checkRequired = true, formatErrors = true) => {
       });
     }
 
-    // Vérifier que l'adresse de livraison est fournie lorsque la livraison est activée
-    if (status === true && checkRequired && (!location || location.trim() === '')) {
-      errors.push({
-        field: 'delivery.location',
-        message: "L'adresse de livraison est requise lorsque la livraison est activée",
-      });
-    }
+    // `delivery.location` n'est pas exigée ici (décision du 24/12/2026). Le numéro et le
+    // lieu (description, ou adresse + note vocale) sont contrôlés AVANT le paiement par
+    // `validateDeliveryContact` : refuser ici laisserait un client payé sans commande.
 
     // Vérifier que le numéro de téléphone est fourni lorsque la livraison est activée
     if (status === true && checkRequired && data.userData) {

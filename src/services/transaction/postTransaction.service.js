@@ -5,6 +5,7 @@ const repos = require('../../repositories');
 const { getIO } = require('../../socket');
 const { validateTransactionCreation } = require('../../utils/validator/validateTransactionCreation');
 const { validateExpressDelivery } = require('../../utils/validator/validateExpressDelivery');
+const { validateDeliveryContact } = require('../../utils/validator/validateDeliveryContact');
 const { validateOrderLeadTime } = require('../../utils/validator/validateOrderLeadTime');
 const { validatePaymentAmount } = require('../../utils/validator/validatePaymentAmount');
 const mobilewalletService = require('./mobilewalletService');
@@ -51,6 +52,13 @@ exports.postTransactionService = async (data, req) => {
     if (expressError) {
       log.warn(`${logPrefix} ❌ Livraison express invalide: ${expressError}`);
       return { success: false, httpStatus: 400, message: expressError };
+    }
+
+    // Livraison : numéro + description, ou adresse avec note vocale (décision du 24/12/2026).
+    const contactError = validateDeliveryContact(items);
+    if (contactError) {
+      log.warn(`${logPrefix} ❌ Livraison incomplète: ${contactError}`);
+      return { success: false, httpStatus: 400, message: contactError };
     }
 
     // Heure limite du créneau (`orderLeadTime`), contrôlée ici au paiement : l'app ne la
