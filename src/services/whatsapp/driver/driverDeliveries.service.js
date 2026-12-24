@@ -11,6 +11,7 @@ const msg = require('../merchantMessages');
 const { shopPhone, send, sendText } = require('../merchantChannel');
 const dir = require('./driverDirectory');
 const text = require('./driverMessages');
+const { callLines } = require('./driverCallLink');
 
 // Erreur Meta « message hors fenêtre de 24 h » : seul un template passe.
 const OUT_OF_WINDOW = 131047;
@@ -27,7 +28,7 @@ const merchantAmount = async order => {
 /** Fiche de la commande au livreur, avec le bouton « Je pars en livraison » tant qu'il n'est pas parti. */
 const sendCard = async (to, order, shop, author = 'system') => {
   const card = text.card(order, shop.name, await merchantAmount(order));
-  if (order.status === 'delivering') return sendText(to, `${card}\n\n${text.QR_LINE}`, author);
+  if (order.status === 'delivering') return sendText(to, [card, ...(await callLines(order.driverId, [order])), text.QR_LINE].join('\n\n'), author);
   return send({ to, type: 'interactive', reference: `drvorder_${order.id}`, interactive: { kind: 'buttons', body: card.slice(0, 1024), buttons: [{ id: `${order.id}:drv_go`, title: 'Je pars en livraison' }] } }, `Course ${order.id}`, author);
 };
 exports.sendCard = sendCard;

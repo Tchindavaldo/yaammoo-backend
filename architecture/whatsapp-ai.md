@@ -56,7 +56,8 @@ Lecture : `settings.service.getAiSettings()` (IA coupée si `ai_models` est vide
    cours les plus récentes **vue marchand** et leur nombre total, propositions en attente),
    puis l'historique (`in` = user,
    `out` = assistant, horodatés, fusionnés par rôle). Boucle modèle → outils (6 tours max),
-   puis la réponse finale part en message libre (`author: 'ai'`). Si OpenRouter échoue,
+   puis la réponse finale part en message libre (`author: 'ai'`). Si OpenRouter échoue
+   (ou ne répond rien), l'appel est refait une fois ; au second échec,
    le marchand reçoit un message de repli qui l'oriente vers les boutons.
 
 ## Outils (`ai/agentTools.js`)
@@ -163,10 +164,22 @@ Outils admin : `recruit_invite`, `recruit_list`, `recruit_conversation` (ce que 
 
 **Ajout d'une vidéo par le super-administrateur** : il envoie la vidéo sur WhatsApp à l'agent admin
 (`admin/installVideoUpload.js`, `onMedia`) ; elle est téléchargée du module, rangée dans le storage
-Supabase (dossier `installVideos`) et le journal porte `[video https://…]`. L'agent demande ce qu'elle
+Supabase (dossier `installVideos`) et le journal porte `[video https://…]` (`[document https://…]` si envoyée en fichier).
+**Chaque** vidéo est rangée dès son arrivée, une après l'autre (`queueVideo`), hors de la file de l'agent qui, elle, ne
+répond qu'au dernier message (corrigé le 24/12/2026 : 5 vidéos envoyées d'affilée, 2 rangées). L'agent attend la fin des
+rangements (`waitVideos`) ; un message qui cite une vidéo pas encore rangée reçoit son adresse après coup (`completeQuote`). L'agent demande ce qu'elle
 montre si besoin puis `save_install_video` (`url` exacte du storage, `key` snake_case, `title`,
 `description`, `sort`) : upsert dans `wa_install_videos`, même clé = remplacement, sans confirmation.
 `set_install_video_active` active / désactive une vidéo. Journal : auteur `recruit`.
+
+## Agent relais (boutiques relais, migration 109)
+
+Agent à part pour le marchand d'une boutique relais, qui n'a ni l'app ni le mode WhatsApp :
+il lui parle comme un client, demande le menu du jour et crée les plats après sa
+confirmation, puis lui passe les commandes (heure limite, relances, bascule, paiement à la
+confirmation). Création par l'action admin `relay_create`. Photos des plats : l'agent admin
+les reçoit et les pose (`set_menu_photos`). Détail :
+[relay-shops.md](./relay-shops.md).
 
 ## Agent admin et alertes (décisions du 18/11/2026, migration 098)
 
@@ -275,7 +288,8 @@ Un livreur est un user rattaché à la boutique (`driver_applications` `accepted
    `yam_livraison_livreur` (boutique, n°, plats, livraison ; même bouton).
 4. **Départ** : bouton ou agent du livreur (`start_delivery`), **tout de suite**, sans
    confirmation. Seulement ses commandes, acceptées ; avance pas à pas jusqu'à « en
-   livraison ». La boutique est prévenue.
+   livraison ». La boutique est prévenue. Le message de départ porte le **lien d'appel** du
+   client s'il a l'app Yaammoo ([calls.md](./calls.md), « Lien WhatsApp »).
 5. **Remise** : le livreur scanne le QR du client, dans l'app Yaammoo
    (`POST /order/:orderId/confirm-delivery`, livreur assigné) ou avec l'appareil photo :
    WhatsApp s'ouvre avec « LIVRÉ <id> <code secret> », accepté depuis SON numéro
@@ -446,8 +460,8 @@ même partout (uid `ph_<numéro>`), l'app retrouve toutes ses données à la con
 Les modèles des agents (`ai_models`) n'écoutent pas l'audio : la note est **d'abord
 transcrite**, puis l'agent travaille sur le texte avec ses modèles habituels.
 
-1. **Qui** : numéro d'un super-administrateur, d'une boutique WhatsApp ou d'un de ses
-   livreurs, IA active (`ai/voiceNotes.js`, abonné `onMedia`). Traitement en arrière-plan.
+1. **Qui** : numéro d'un super-administrateur, d'une boutique WhatsApp, d'un de ses
+   livreurs ou d'une boutique relais en alias (sans boutons de confirmation, relay-shops.md), IA active (`ai/voiceNotes.js`, abonné `onMedia`). Traitement en arrière-plan.
 2. **Contrôles** : téléchargement (`downloadMedia`), type `audio/*`. Durée lue dans le
    fichier Ogg Opus (format des notes WhatsApp, `utils/oggOpusSeconds.js`) ; autre format :
    taille plafonnée à `ai_audio_max_seconds` × 32 ko. Trop longue : « Votre note vocale dure

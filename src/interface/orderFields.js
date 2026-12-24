@@ -116,13 +116,13 @@ exports.OrderFields = {
         type: 'string',
         required: false,
       },
-      // Numéro de contact du client. REQUIS en retrait (status !== true) :
-      // le marchand doit pouvoir joindre le client quand la commande est prête.
-      // Condition validée dans validateOrder.js (le champ reste optionnel en
-      // livraison, où c'est userData.phoneNumber qui est exigé).
+      // Numéro de contact du client. REQUIS au paiement dans tous les cas :
+      // retrait (validateOrder.js), livraison (validateDeliveryContact.js).
       phone: { type: 'string', required: false },
       voiceNoteUri: { type: 'string', required: false },
       record: { type: 'string', required: false },
+      // Description du lieu. En livraison, REQUIS au paiement : `note`, OU `location` + `voiceNoteUri`
+      // (validateDeliveryContact.js).
       note: { type: 'string', required: false },
     },
   },

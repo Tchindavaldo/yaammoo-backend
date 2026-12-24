@@ -6,7 +6,7 @@
 src/
 ├── app.js                     # Express : middlewares CORS/JSON + monte toutes les routes
 ├── server.js                  # http.createServer(app) + initialise Socket.io
-├── socket.js                  # export getIO() — singleton
+├── socket.js                  # export getIO() — singleton ; events reçus : services/socket
 │
 ├── config/
 │   ├── firebase.js            # init firebase-admin + export { db, admin }
@@ -56,6 +56,8 @@ src/
 │   ├── auth/
 │   ├── banners/
 │   ├── bonus/ bonusRequest/
+│   ├── call/                  # appels vocaux livreur <-> client (calls.md)
+│   ├── chat/                  # chat livreur <-> client (chat-livreur-client.md)
 │   ├── fastfood/
 │   ├── images/                # upload + delete Supabase
 │   ├── menu/                  # dont shopDrinks.js : boissons de la boutique → menu.drink
@@ -64,13 +66,15 @@ src/
 │   │   ├── broadcast/         # plan + quota, envoi, diffusion (notifications-broadcast.md)
 │   │   ├── FCM/               # sendPushNotification (dispatcher), sendExpoPushNotification
 │   │   ├── helpers/           # notifyOrderEvent, cleanStaleTokens, getUserTokens
-│   │   ├── socket/            # helpers d'émission socket
+│   │   ├── socket/            # event reçu isReadNotification
 │   │   └── whatsapp/
 │   ├── order/                 # createOrder, updateOrders, settleDelivery, rankQueue…
 │   ├── pricing/               # deliveryPricing (prix affiché), deliverySplit (répartition course),
 │   │                          #   paymentFees (frais de paiement PAR agrégateur), withdrawalFees,
 │   │                          #   menuPriceGuard, deliveryOffer* (pricing*.md)
 │   ├── settings/              # settings.service (lecture/écriture) + settings.keys (clés, tables, replis)
+│   ├── socket/                # accountHandler (join_user, prove_user), provenSockets (émettre aux seuls
+│   │                          #   comptes prouvés), listen (écoute d'un event) — socket-events.md
 │   ├── support/               # fils + messages, emitSupportMessage, notifySupportMessage
 │   ├── transaction/           # mobilewalletService, mwVerdict, creditMerchant/Driver, webhookPayout
 │   ├── wallet/                # withdraw.service, withdrawQuote.service (wallet.md)
@@ -107,6 +111,9 @@ app.use('/bonusRequest', bonusRequestRoutes);
 app.use('/image', imageRoutes);
 app.use('/sms', smsRoutes);
 app.use('/support', supportRoutes);
+app.use('/driver', driverRoutes);
+app.use('/call', callRoutes);              // appels vocaux livreur <-> client (calls.md)
+app.use('/chat', chatRoutes);              // chat livreur <-> client (chat-livreur-client.md)
 app.use('/banner', bannersRoutes);
 app.use('/payment-page', paymentPageRoutes);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

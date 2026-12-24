@@ -178,3 +178,6 @@ exports.payOrderToMerchant = async (order, fastFood) => {
 
   return { status: 'pending', sentAmount, fee: finalFee, phone: target.phone, network: target.network, driverId };
 };
+
+// Réutilisés par le versement d'une boutique relais (relayPayout.service.js).
+exports.amountsOf = amountsOf;

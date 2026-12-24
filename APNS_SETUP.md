@@ -10,9 +10,15 @@ créée pour ton compte Apple Developer.
 ## 1. App ID Apple
 
 Sur https://developer.apple.com/account → Identifiers, l'App ID
-`com.yaammoo.app` doit avoir ces capabilities cochées :
+`com.rauval.yaammoo` doit avoir ces capabilities cochées :
 - ☑ **Sign in with Apple**
 - ☑ **Push Notifications**
+- ☑ **Associated Domains** (liens https qui ouvrent l'app, dont le lien d'appel du
+  livreur) : à cocher **avant** la prochaine build iPhone, sinon la signature peut échouer
+
+La sonnerie des appels (push VoIP) utilise la même clé `.p8` et la cible
+`com.rauval.yaammoo.voip` : rien de plus à créer chez Apple
+([architecture/calls.md](./architecture/calls.md)).
 
 ## 2. Clé APNs `.p8`
 
@@ -38,7 +44,7 @@ secrets/
 APNS_KEY_PATH=./secrets/AuthKey_XXXXXXXXXX.p8
 APNS_KEY_ID=XXXXXXXXXX
 APNS_TEAM_ID=23ARWS8L89
-APNS_BUNDLE_ID=com.yaammoo.app
+APNS_BUNDLE_ID=com.rauval.yaammoo
 APNS_PRODUCTION=true
 ```
 
@@ -46,7 +52,7 @@ APNS_PRODUCTION=true
 
 ```bash
 flyctl secrets set APNS_KEY_CONTENT="$(Get-Content -Raw secrets/AuthKey_XXXXXXXXXX.p8)"
-flyctl secrets set APNS_KEY_ID=XXXXXXXXXX APNS_TEAM_ID=23ARWS8L89 APNS_BUNDLE_ID=com.yaammoo.app APNS_PRODUCTION=true
+flyctl secrets set APNS_KEY_ID=XXXXXXXXXX APNS_TEAM_ID=23ARWS8L89 APNS_BUNDLE_ID=com.rauval.yaammoo APNS_PRODUCTION=true
 ```
 
 ### Quand utiliser `APNS_PRODUCTION=true` ?

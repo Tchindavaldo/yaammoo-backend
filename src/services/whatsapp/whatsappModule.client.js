@@ -56,13 +56,14 @@ exports.markRead = (messageId, typing = false) => call('POST', `/messages/${enco
 /**
  * Télécharge un média reçu par l'appli (GET /media/:id du module) : photo envoyée par un
  * marchand (carte du menu, photo d'un plat). Ne lève jamais : { ok, buffer, mimeType }.
+ * `timeoutMs` : délai propre à l'appelant (vidéo, plus lourde), sinon celui du module.
  */
-exports.downloadMedia = async mediaId => {
+exports.downloadMedia = async (mediaId, timeoutMs = null) => {
   const base = config.moduleUrl();
   const key = config.apiKey();
   if (!base || !key) return { ok: false, buffer: null, mimeType: null };
   try {
-    const res = await fetch(`${base}/media/${encodeURIComponent(mediaId)}`, { headers: { 'x-api-key': key }, signal: AbortSignal.timeout(await getWhatsappTimeoutMs()) });
+    const res = await fetch(`${base}/media/${encodeURIComponent(mediaId)}`, { headers: { 'x-api-key': key }, signal: AbortSignal.timeout(timeoutMs || (await getWhatsappTimeoutMs())) });
     if (!res.ok) {
       console.warn(`⚠️ [WHATSAPP] GET /media/${mediaId} : HTTP ${res.status}`);
       return { ok: false, buffer: null, mimeType: null };

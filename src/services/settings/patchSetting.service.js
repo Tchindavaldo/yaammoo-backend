@@ -29,6 +29,10 @@ const VALUE_TYPES = {
   [KEYS.APPLE_REVIEW_MODE]: 'boolean',
   [KEYS.MIN_APP_VERSION]: 'version',
   [KEYS.LATEST_APP_VERSION]: 'version',
+  // Version à partir de laquelle une fonction existe (R11).
+  [KEYS.CANCEL_REQUEST_MIN_APP_VERSION]: 'version',
+  [KEYS.PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION]: 'version',
+  [KEYS.SOCKET_AUTH_MIN_APP_VERSION]: 'version',
   // Chaîne vide = aucune version en review : c'est la façon de désactiver le
   // bypass, elle doit rester acceptée.
   [KEYS.APPLE_VERSION_REVIEW_MODE]: 'text',
@@ -58,6 +62,9 @@ const VALUE_TYPES = {
   [KEYS.WA_SIBLING_KEY_NAME]: 'string',
   // Migration 099 ; ai_audio_max_seconds reste un nombre positif (0 = non écoutées).
   [KEYS.AI_AUDIO_MODELS]: 'ids',
+  // Migration 108 : numéro qui reçoit les codes des comptes relais ; '' = aucun.
+  [KEYS.RELAY_LOGIN_CODE_PHONE]: 'text',
+  [KEYS.CALLS_ENABLED]: 'boolean',
 };
 
 /**
@@ -78,6 +85,9 @@ function validateSettingValue(key, value) {
     case 'ids':
       return Array.isArray(value) && value.every(v => typeof v === 'string' && v.trim() !== '') ? null : "`value` doit être un tableau d'ID (chaînes non vides, vide autorisé).";
 
+    // 'string' (wa_env_name, wa_sibling_key_name) tombait jusqu'ici sur 'number' :
+    // ces deux clés étaient refusées par PATCH. Même contrôle que 'text'.
+    case 'string':
     case 'text':
       return typeof value === 'string' ? null : '`value` doit être une chaîne.';
 

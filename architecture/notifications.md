@@ -51,9 +51,12 @@ services/notification/
 ├── broadcast/                               # Envois des boutiques (notifications-broadcast.md)
 ├── FCM/
 │   ├── sendPushNotification.service.js      # Orchestrateur : FCM (Android) + APNs (iOS) + Expo
-│   └── sendExpoPushNotification.service.js  # Expo Push API
+│   ├── sendExpoPushNotification.service.js  # Expo Push API
+│   └── sendCallPush.service.js              # Appel entrant Android (données seules) — calls.md
 ├── APNS/
-│   └── sendApnsPush.service.js              # APNs direct (node-apn, clé .p8)
+│   ├── apnsProvider.js                      # Connexion Apple partagée (clé .p8, APNS_*)
+│   ├── sendApnsPush.service.js              # APNs direct (node-apn)
+│   └── sendVoipPush.service.js              # Appel entrant iPhone (push VoIP) — calls.md
 ├── helpers/
 │   ├── notifyOrderEvent.js                  # getUserTokens, cleanStaleTokens, notifyOrderEvent
 │   └── shopSender.js                        # boutique expéditrice (logo en avatar)
@@ -147,7 +150,7 @@ dans l'app (plugin `expo-notifications` → `sounds`), un canal Android
 |---|---|
 | `order` | `order_new`, `order_status`, `order_delivering`, `driver_application` |
 | `alert` | `order_cancel_by_user`, `order_cancel_by_merchant`, `pricing_alert`, `driver_removed` |
-| `message` | `Support` |
+| `message` | `Support`, `missed_call` (appel manqué, [calls.md](./calls.md)), `chat_message` ([chat-livreur-client.md](./chat-livreur-client.md)) |
 | `success` (défaut) | tout le reste : paiement réussi, rang, bonus, annonces boutique, retraits |
 
 - **App sans les fichiers** (version d'avant) : iOS joue le son système ;
@@ -177,9 +180,11 @@ du payload — où le champ `icon` prime sur le défaut du manifeste.
 
 1. `userId` ET `fastFoodId` → refus.
 2. `validateNotificationData(data)` (`interface/notificationFields.js`) → `errors[]`.
-3. Construit `newNotif = { id, title, body, type, audience, orderId?, isRead: [], createdAt }`
-   (`orderId` : seulement si `data.orderId`, via `notifyOrderEvent({ stored: { orderId } })`)
+3. Construit `newNotif = { id, title, body, type, audience, orderId?, route?, driverId?, clientId?, isRead: [], createdAt }`
    (`audience` = `'merchant'` si `data.audience === 'merchant'`, sinon `'client'`).
+   `orderId`, `route`, `driverId`, `clientId` (`LINK_FIELDS`) : gardés s'ils sont dans `data`
+   (`notifyOrderEvent({ stored: { orderId, route } })`), pour que la page Notifications mène au
+   bon endroit après un rechargement. `extraFcmData` ne va que dans la push et le socket.
 4. `repos.notifications.appendNotification(...)` → groupe du user, ou de la
    boutique (`target = 'all'`).
 5. Push via le dispatcher ; tokens stales supprimés de `user_push_tokens`.
@@ -223,6 +228,8 @@ Notifications antérieures (sans `audience`) : l'app retombe sur le `type`.
 | `bonus`                                 | _(à émettre par le service bonus)_ | user        | `/(tabs)/cart?section=bonus`    |
 | `order_receipt_check`                   | `receiptCheckNotify.js` (livraison sans scan) | user | `/(tabs)/notifications` (Oui / Non dans la page, `orderId` gardé dans la notification) |
 | `boutique_broadcast`                    | `broadcastFanout.js`               | audience de la boutique | `/(tabs)?shop=<nom>` (le home ouvre sa recherche) |
+| `missed_call`                           | `callEvents.js` ([calls.md](./calls.md)) | personne appelée | commande (`orderId` et `route` gardés dans la notification) |
+| `chat_message`                          | `chatEvents.js` ([chat-livreur-client.md](./chat-livreur-client.md)) | destinataire | la conversation (`orderId`, `driverId`, `clientId` gardés). Push à chaque message ; **une** ligne enregistrée par conversation non lue, sans le texte |
 
 **Convention query param** : `route` précis calculé côté backend dans `buildTransitionNotif()` / `rankQueue`. Le frontend consomme via `useLocalSearchParams()` dans `app/(tabs)/cart.tsx` pour basculer sur la bonne section.
 

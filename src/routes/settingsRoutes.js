@@ -183,6 +183,9 @@ route.get('', firebaseAuth, getSettingsController);
  *             # deployment (settings_deployment)
  *             - platform_min_app_version
  *             - platform_latest_app_version
+ *             - cancel_request_min_app_version
+ *             - payout_number_whatsapp_min_app_version
+ *             - socket_auth_min_app_version
  *             - apple_review_mode
  *             - apple_version_review_mode
  *             # app (settings_app, migration 072)
@@ -213,7 +216,8 @@ route.get('', firebaseAuth, getSettingsController);
  *                 description: >-
  *                   Type attendu selon la clé. Booléen pour `delivery_free_mode`
  *                   et `apple_review_mode` ; version `"x.y.z"` pour
- *                   `platform_min_app_version` et `platform_latest_app_version` ;
+ *                   `platform_min_app_version`, `platform_latest_app_version` et
+ *                   toutes les clés `*_min_app_version` ;
  *                   chaîne libre (vide autorisée) pour `apple_version_review_mode`
  *                   et `test_volume_image_url` ; tableau de versions `"x.y.z"`
  *                   (vide autorisé) pour `test_app_version` ; tableau d'uid

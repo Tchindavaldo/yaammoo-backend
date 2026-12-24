@@ -4,8 +4,31 @@
 
 - **Serveur** : `BACKEND/src/socket.js` — singleton `getIO()` retourne l'instance Socket.io
 - **Init** : `BACKEND/src/server.js` crée le `http.Server` et wrappe Socket.io dessus
-- **Rooms** : chaque utilisateur (client, marchand **ou livreur**) rejoint sa propre room via `socket.on('join_user', userId => socket.join(userId))`. Le marchand utilise le même `userId` que son compte user (stocké dans `fastfoods.userId`), et le livreur sa room `uid` (= `driverId`) — **pas de room dédiée ni de `join_driver`**. Les events de délégation (`driverOrderAssigned`, `driverOrderUpdated`) sont émis vers `io.to(driverId)`.
-- **Présence** : `join_user` ouvre aussi une ligne `analytics_connections`, fermée au `disconnect` (statistiques admin, voir [analytics.md](./analytics.md)).
+- **Rooms** : chaque utilisateur (client, marchand **ou livreur**) a sa room, nommée par son `userId`, rejointe par `join_user` ou `prove_user` (`services/socket/accountHandler.js`). Le marchand utilise le même `userId` que son compte user (stocké dans `fastfoods.userId`), et le livreur sa room `uid` (= `driverId`) — **pas de room dédiée ni de `join_driver`**. Les events de délégation (`driverOrderAssigned`, `driverOrderUpdated`) sont émis vers `io.to(driverId)`.
+- **Présence** : rejoindre un compte ouvre aussi une ligne `analytics_connections`, fermée au `disconnect` (statistiques admin, voir [analytics.md](./analytics.md)).
+- **Event reçu d'une app** : toujours `listen(socket, event, handler)` (`services/socket/listen.js`), jamais `socket.on`. ⚠️ Une erreur non captée dans un event arrête le serveur pour tout le monde (vécu : `isReadNotification` sans contenu).
+
+---
+
+## Compte prouvé (`prove_user`)
+
+`join_user` croit l'app sur parole : un tiers qui connaît l'id d'un compte peut suivre sa
+room. `prove_user` porte le jeton Firebase, que le serveur vérifie.
+
+| Event reçu | Contenu | Effet |
+| ---------- | ------- | ----- |
+| `join_user` | `userId` | Rejoint la room du compte, sans preuve. Refusé pour un autre compte que celui déjà prouvé, et refusé à tous une fois la preuve exigée |
+| `prove_user` | `{ token }` (`interface/socketFields.js`), réponse `{ success }` | Rejoint la room si besoin, quitte celle de tout autre compte, et signale un appel qui sonne en ce moment (`callIncoming`) |
+| `isReadNotification` | `{ userId, notificationId, notificationIdGroup }` | Marque une notification lue ; ignoré sans preuve. Aucune version de l'app ne l'envoie (elle passe par `PUT /notification/markAsRead`) |
+
+- **Réservé aux téléphones prouvés** : `chatMessage`, `callIncoming`, `callUpdated`, émis par
+  `emitToProven` (`services/socket/provenSockets.js`). Les autres events partent à la room.
+- **L'app** envoie la preuve une fois l'accueil affiché, en arrière-plan, puis à chaque
+  connexion : jamais pendant le splash.
+- **Exiger la preuve pour tout** (R11) : `settings_deployment.socket_auth_min_app_version`
+  (1.2.1, migration 113) = première version qui l'envoie. Dès que `platform_min_app_version`
+  l'atteint, `join_user` sans preuve n'ouvre plus rien. Avant, rien ne change pour les
+  versions déjà installées. Nettoyage ce jour-là : la clé et `isProofRequired`.
 
 ---
 
@@ -18,8 +41,8 @@ Socket.io est fire-and-forget : un event émis pendant que l'utilisateur est hor
   1. Persiste l'event dans `outbox_events` (`delivered_at = null`).
   2. Émet avec l'**ACK natif Socket.io** (`io.to(userId).timeout(...).emit(event, body, cb)`).
   3. Si le client appelle le callback → `delivered_at` renseigné. Sinon (hors ligne) → reste à rejouer.
-- **Rejeu** : au `join_user`, `replayUndelivered(io, userId)` ré-émet les events non délivrés
-  (cf. `src/socket.js`).
+- **Rejeu** : quand un téléphone rejoint le compte (`join_user` / `prove_user`),
+  `replayUndelivered(io, userId)` ré-émet les events non délivrés (`accountHandler.js`).
 - **Dédoublonnage côté front** : chaque payload porte `__eventId` (+ `__replay: true` au rejeu).
   Le front **doit appeler le callback ACK** reçu en 2ᵉ argument du handler, et ignorer un
   `__eventId` déjà traité (le live et le rejeu peuvent se chevaucher).
@@ -123,6 +146,29 @@ valeur, le client relit l'état par `GET /driver/tracking/:orderId`. Détail :
 | ----------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | `driverLocationUpdated` | `userId` de chaque client ayant une commande `delivering` du livreur | `{ data: { driverId, latitude, longitude, accuracy, speed, heading, capturedAt, orderIds[] } }` |
 
+### Appels vocaux livreur <-> client
+
+Émis par `services/call/callEvents.js`, **fire-and-forget**, vers les seuls téléphones qui
+ont **prouvé leur compte** : les téléphones relisent l'état par `POST /call/:callId/sync`.
+⚠️ Exception à R24 : `callIncoming` n'est qu'un signal, les identifiants d'appel ne passent
+que par la push ou une requête authentifiée. Détail : [calls.md](./calls.md).
+
+| Event          | Destination                   | Payload                                                                                                                                     |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `callIncoming` | `userId` de l'appelé          | `{ data: { callId, orderId } }` → l'app Android appelle `GET /call/incoming`. Émis au lancement de l'appel, et à un téléphone qui se connecte pendant qu'il sonne (`services/call/incomingCall.service.js`) |
+| `callUpdated`  | `userId` appelant ET appelé   | `{ data: { callId, orderId, status, endReason, remoteRinging, answeredDeviceId, acceptedAt, endedAt, durationSeconds } }`                       |
+
+### Chat livreur <-> client
+
+Émis par `services/chat/chatEvents.js`, **fire-and-forget**, vers les seuls téléphones qui
+ont **prouvé leur compte** : l'app relit la conversation ouverte à la reconnexion. Un message
+resté non lu laisse aussi une ligne dans la page Notifications (`newNotification`, type
+`chat_message`). Détail : [chat-livreur-client.md](./chat-livreur-client.md).
+
+| Event         | Destination                    | Payload                                                                                                                                                    |
+| ------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatMessage` | `userId` livreur ET client     | `{ data: { driverId, clientId, message: { id, orderId, author, kind, text, audioUrl, durationMs, localId, createdAt }, unread } }` (`unread` 0 pour l'auteur) |
+
 ### Notes / Avis (ratings)
 
 Émis depuis `services/rating/*` (reliableEmit). La moyenne va au store du front sans refetch.
@@ -203,7 +249,7 @@ Détails feature : [ratings.md](./ratings.md).
   les users (`broadcastBonusActivation`). Émis uniquement sur un **changement réel**
   de `active` via `PATCH /bonus/:id` (un PATCH qui renvoie la même valeur ne diffuse rien).
   ⚠️ La room `app:<appId>` mentionnée ailleurs n'existe pas côté serveur : aucun
-  `socket.join` ne la crée (cf. `socket.js`).
+  `socket.join` ne la crée (cf. `services/socket/accountHandler.js`).
 - `bonus.stats_updated` fait **seule autorité sur les soldes** : `bonus.claimed` n'en
   porte pas, pour éviter deux sources contradictoires.
 - `bonus.armed` / `bonus.disarmed` : deux events **distincts**, émis par

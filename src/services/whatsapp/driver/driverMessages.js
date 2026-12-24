@@ -45,6 +45,9 @@ exports.card = (order, shopName, amount) => {
 
 exports.QR_LINE = QR_LINE;
 
+/** Lien vers la page d'appel de l'app (driverCallLink.js). */
+exports.callLine = (order, url) => `Appeler le client de la commande n°${msg.ref(order)} par internet, sans crédit d'appel : ${url}`;
+
 /** Message de bienvenue d'un livreur ajouté par la boutique. */
 exports.welcome = (shopName, payoutReady) =>
   [

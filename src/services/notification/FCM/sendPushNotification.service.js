@@ -18,8 +18,10 @@ const { soundFor } = require('../helpers/notificationSound');
  *
  * `sender` (optionnel, `helpers/shopSender.js`) : boutique expéditrice
  * `{ id, name, imageUrl }`. L'app affiche alors son logo en avatar.
+ *
+ * `threadId` (optionnel, iOS) : les notifications du même fil sont empilées ensemble.
  */
-const sendPushNotification = async ({ token, tokens, apnsTokens, title, body, data = {}, imageUrl, sender }) => {
+const sendPushNotification = async ({ token, tokens, apnsTokens, title, body, data = {}, imageUrl, sender, threadId }) => {
   // === Branche legacy: 1 token unique ===
   if (token && !tokens && !apnsTokens) {
     return sendSingleToken({ token, title, body, data, imageUrl, sender });
@@ -32,7 +34,7 @@ const sendPushNotification = async ({ token, tokens, apnsTokens, title, body, da
 
   // === APNs (iOS direct) ===
   if (apnsList.length > 0) {
-    results.apns = await sendApnsPush({ tokens: apnsList, title, body, data, imageUrl, sender });
+    results.apns = await sendApnsPush({ tokens: apnsList, title, body, data, imageUrl, sender, threadId });
     if (results.apns.tokensToDelete) {
       results.tokensToDelete.push(...results.apns.tokensToDelete);
     }

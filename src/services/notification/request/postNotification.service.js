@@ -13,6 +13,10 @@ const { getIO } = require('../../../socket');
 const { validateNotificationData } = require('../../../utils/validator/validateNotificationData');
 const sendPushNotification = require('../FCM/sendPushNotification.service');
 
+/** Où mène la notification, gardé avec elle : la page Notifications l'ouvre aussi après un rechargement. */
+const LINK_FIELDS = ['orderId', 'route', 'driverId', 'clientId'];
+const linkOf = data => Object.fromEntries(LINK_FIELDS.filter(field => data[field]).map(field => [field, data[field]]));
+
 exports.postNotificationService = async dataGet => {
   try {
     // `sender` : boutique expéditrice (helpers/shopSender.js), logo en avatar.
@@ -59,8 +63,7 @@ exports.postNotificationService = async dataGet => {
       body: data.body,
       type: data.type,
       audience: data.audience === 'merchant' ? 'merchant' : 'client',
-      // Commande visée (ex. order_receipt_check : Oui / Non dans la page Notifications).
-      ...(data.orderId ? { orderId: String(data.orderId) } : {}),
+      ...linkOf(data),
       isRead: [],
       createdAt: new Date().toISOString(),
     };

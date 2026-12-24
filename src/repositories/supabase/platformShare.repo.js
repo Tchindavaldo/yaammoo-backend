@@ -8,8 +8,11 @@
 //                       plateforme n'en garde rien)
 //   fraisSms[réseau]  = Σ transactions `sms_fee` (coût Bird refacturé au marchand)
 //   versé[réseau]     = Σ transactions `platform_transfer` (marge versée à une
-//                       boutique par un admin)
-//   gagné[réseau]     = marge + fraisSms − versé
+//                       boutique par un admin, ou supplément d'un marchand relais)
+//   coursesGardées[réseau] = Σ extra_data.platformKept des `driver_credit` : part
+//                       de la course gardée sur une boutique relais (le livreur
+//                       touche relay_driver_share_percent %, migration 110)
+//   gagné[réseau]     = marge + fraisSms + coursesGardées − versé
 //   retiré[réseau]    = Σ transactions `platform_withdrawal` (retraits admin
 //                       confirmés, POST /wallet/admin/platform-withdraw)
 //   enCours[réseau]   = retraits admin envoyés, verdict pas encore reçu
@@ -92,6 +95,17 @@ async function sumTypeByNetwork(type) {
   return out;
 }
 
+/** Part de course gardée par la plateforme sur les boutiques relais, par réseau. */
+async function keptCourseByNetwork() {
+  const out = zero();
+  const rows = await fetchAll(() => supabase.from('transactions').select('network, extra_data').eq('type', 'driver_credit').in('aggregator', WALLET_AGGREGATORS).not('extra_data->platformKept', 'is', null).order('id'));
+  for (const r of rows) {
+    const key = toBalanceKey(r.network);
+    if (key) out[key] += Number(r.extra_data?.platformKept) || 0;
+  }
+  return out;
+}
+
 /** Σ des soldes positifs des portefeuilles, par réseau. */
 async function walletsOwedByNetwork() {
   const rows = await fetchAll(() => supabase.from('transactions').select('user_id, type, amount, network').in('type', WALLET_TYPES).in('aggregator', WALLET_AGGREGATORS).order('id'));
@@ -125,20 +139,22 @@ async function pendingWithdrawalsByNetwork() {
 }
 
 exports.getPlatformShare = async () => {
-  const [{ margin, excludedCancelled }, smsFees, transferred, withdrawn, pending, walletsOwed] = await Promise.all([
+  const [{ margin, excludedCancelled }, smsFees, transferred, withdrawn, pending, walletsOwed, keptCourses] = await Promise.all([
     marginByNetwork(),
     sumTypeByNetwork('sms_fee'),
     sumTypeByNetwork('platform_transfer'),
     sumTypeByNetwork('platform_withdrawal'),
     pendingWithdrawalsByNetwork(),
     walletsOwedByNetwork(),
+    keptCourseByNetwork(),
   ]);
   const byNetwork = {};
   for (const key of ['orange', 'mtn']) {
-    const earned = margin[key] + smsFees[key] - transferred[key];
+    const earned = margin[key] + smsFees[key] + keptCourses[key] - transferred[key];
     byNetwork[key] = {
       margin: margin[key],
       smsFees: smsFees[key],
+      keptCourses: keptCourses[key],
       transferred: transferred[key],
       earned,
       withdrawn: withdrawn[key],

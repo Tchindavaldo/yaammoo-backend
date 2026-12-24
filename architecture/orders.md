@@ -79,12 +79,24 @@ concerné. Le format HH:MM est validé pour tous dès qu'une heure est présente
 Zéro impact : course (`deliveryGroupKey` → `null` en retrait), `total` (pas de
 `delivery.prix`), DB (colonne JSONB — pas de migration).
 
+### Livraison — numéro et lieu obligatoires
+
+Décision du 24/12/2026, pour une commande livrée (`delivery.status === true`) :
+`delivery.phone` est **obligatoire**, ainsi que le lieu : `delivery.note` (description)
+**ou** `delivery.location` (adresse) **avec** `voiceNoteUri` (note vocale). Adresse seule ou
+note vocale seule : refusé.
+
+Contrôle : `validateDeliveryContact()` (`utils/validator/validateDeliveryContact.js`), dans
+`postTransaction.service` **avant tout paiement** (400, message affichable). Jamais dans
+`validateOrder`, qui tourne aussi après l'encaissement (un refus = client payé sans commande)
+et à l'ajout au panier (informations pas encore demandées).
+
 ### Téléphone de contact — requis en retrait
 
 `delivery.phone` est **requis pour une commande en retrait** (`delivery.status !== true`) :
 le marchand doit pouvoir joindre le client quand la commande est prête à récupérer.
-Validé dans `validateOrder.js` (champ déclaré optionnel dans `orderFields.js` car
-sans objet en livraison, où c'est `userData.phoneNumber` qui est exigé).
+Validé dans `validateOrder.js`. En livraison, il est contrôlé avant le paiement (section
+précédente).
 
 ### Bonus livraison offerte
 
@@ -450,7 +462,7 @@ le frontend : le fastFood délègue une commande à un livreur, qui la fait ensu
 - **Avance livreur** (`driverAdvanceStatus`) : autorisée uniquement si `order.status` ∈
   `finished`|`delivering` (sinon **409**), et si `order.driverId === driverId` (sinon **403**).
   Le statut est décidé par la **même machine à états** que le reste — jamais posé en dur.
-  Boutique WhatsApp : `delivering -> delivered` refusé ici, seul le QR du client valide
+  Boutique WhatsApp ou relais (`relayShop`) : `delivering -> delivered` refusé ici, seul le QR du client valide
   (« Validation de livraison par QR code »).
 - `getDriverOrders(driverId)` → `repos.orders.getByDriver()` → `GET /order/driver/:driverId`.
 - **Socket livreur** : le livreur est un user ; `driverId` = son uid. Il reçoit ses events sur

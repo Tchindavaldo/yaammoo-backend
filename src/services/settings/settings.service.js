@@ -327,14 +327,44 @@ async function getHiddenFastfoodIds() {
   return new Set((Array.isArray(raw) ? raw : []).map(v => String(v ?? '').trim()).filter(Boolean));
 }
 
-/** Plats disponibles minimum pour paraître au home (migration 105). 0 = aucun. Ne lève jamais. */
+/** Plats disponibles minimum pour paraître au home (migration 105, 0 depuis la 108). 0 = aucun. Ne lève jamais. */
 async function getHomeMinAvailableMenus() {
   try {
     const s = await getSettings();
     const v = Number(s[KEYS.HOME_MIN_AVAILABLE_MENUS]);
-    return Number.isInteger(v) && v >= 0 ? v : 3;
+    return Number.isInteger(v) && v >= 0 ? v : 0;
   } catch {
-    return 3;
+    return 0;
+  }
+}
+
+/**
+ * Réglages des boutiques relais (migration 108). Ne lève jamais.
+ * `loginCodePhone` : numéro tel que saisi (normalisé par l'appelant), '' = aucun.
+ */
+async function getRelaySettings() {
+  try {
+    const s = await getSettings();
+    const lead = Number(s[KEYS.RELAY_DEFAULT_LEAD_MINUTES]);
+    const stock = Number(s[KEYS.RELAY_DEFAULT_STOCK]);
+    const int = (key, def, min = 1) => {
+      const v = Number(s[key]);
+      return Number.isInteger(v) && v >= min ? v : def;
+    };
+    const share = Number(s[KEYS.RELAY_DRIVER_SHARE_PERCENT]);
+    return {
+      loginCodePhone: typeof s[KEYS.RELAY_LOGIN_CODE_PHONE] === 'string' ? s[KEYS.RELAY_LOGIN_CODE_PHONE].trim() : '',
+      defaultLeadMinutes: Number.isInteger(lead) && lead >= 0 ? lead : 20,
+      defaultStock: Number.isInteger(stock) && stock > 0 ? stock : 20,
+      // Part du livreur relais : 0 à 100 ; invalide = 60 (décision du 22/12/2026).
+      driverSharePercent: Number.isFinite(share) && share >= 0 && share <= 100 ? share : 60,
+      reminderMinutes: int(KEYS.RELAY_REMINDER_MINUTES, 5),
+      switchMinutes: int(KEYS.RELAY_SWITCH_MINUTES, 10),
+      cancelMinutes: int(KEYS.RELAY_CANCEL_MINUTES, 15),
+      followupMinutes: int(KEYS.RELAY_FOLLOWUP_MINUTES, 10),
+    };
+  } catch {
+    return { loginCodePhone: '', defaultLeadMinutes: 20, defaultStock: 20, driverSharePercent: 60, reminderMinutes: 5, switchMinutes: 10, cancelMinutes: 15, followupMinutes: 10 };
   }
 }
 
@@ -423,6 +453,7 @@ module.exports = {
   getClientSettings,
   getHiddenFastfoodIds,
   getHomeMinAvailableMenus,
+  getRelaySettings,
   getImageTrashRetentionDays,
   getWhatsappTimeoutMs,
   getAppVersionGate,

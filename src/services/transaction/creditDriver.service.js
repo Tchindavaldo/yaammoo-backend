@@ -70,10 +70,28 @@ exports.creditDriverForOrder = async ({ order }) => {
     if (!isPlatformDelivered(fastfood)) return null;
   }
 
-  const amount = Math.max(0, Number(settlement?.driverAmount) || 0);
+  const courseDue = Math.max(0, Number(settlement?.driverAmount) || 0);
   // 0 = cette commande ne porte pas la course (partagée avec une autre du
   // panier), ou la boutique est livrée par le fastfood.
-  if (amount <= 0) return null;
+  if (courseDue <= 0) return null;
+
+  // Boutique RELAIS (décision du 22/12/2026, migration 110) : le livreur touche
+  // `relay_driver_share_percent` % de la course (60), arrondi à l'unité inférieure ;
+  // le reste (`platformKept`) reste à la plateforme et est compté dans sa part
+  // (platformShare.repo). Toute autre boutique : la course entière, inchangé.
+  let amount = courseDue;
+  let platformKept = 0;
+  const shop = await repos.fastfoods.getById(order?.fastFoodId).catch(() => null);
+  if (shop?.relayShop === true) {
+    const { getRelaySettings } = require('../settings/settings.service');
+    const { driverSharePercent } = await getRelaySettings();
+    amount = Math.floor((courseDue * driverSharePercent) / 100);
+    platformKept = courseDue - amount;
+    if (amount <= 0) {
+      console.warn(`${logPrefix} boutique relais : part livreur nulle (${driverSharePercent} %) → rien versé`);
+      return null;
+    }
+  }
 
   // Idempotence : le versement ne doit pas se rejouer si la transition
   // `delivered` est émise deux fois.
@@ -112,6 +130,8 @@ exports.creditDriverForOrder = async ({ order }) => {
     fastFoodId: order?.fastFoodId || null,
     relatedOrderId: order?.id || null,
     grossAmount: amount,
+    // Boutique relais : course due et part gardée par la plateforme (extra_data).
+    ...(platformKept > 0 ? { courseDue, platformKept } : {}),
   });
 
   if (!countsInWallet(payment?.aggregator) || !payment?.network) return tx;

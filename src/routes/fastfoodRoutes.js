@@ -10,6 +10,7 @@ const { patchFastFoodDeliveryController, patchAllFastFoodsDeliveryController } =
 const { deleteFastfoodsController, restoreFastfoodController, listDeletedFastfoodsController, purgeDeletedFastfoodsController } = require('../controllers/fastfood/deleteFastfood.controller');
 const { getMerchantStatsController } = require('../controllers/fastfood/getMerchantStats');
 const { patchWhatsappOrdersController, putShopPayoutNumberController } = require('../controllers/whatsapp/merchantShop.controller');
+const { createRelayShopController, listRelayShopsController } = require('../controllers/relay/relayShop.controller');
 const firebaseAuth = require('../middlewares/authMiddleware');
 const adminGuard = require('../middlewares/adminMiddleware');
 const { requireFastfoodPermission, authorize, selfFromBody } = require('../middlewares/staffPermissionMiddleware');
@@ -278,6 +279,10 @@ route.patch('/:fastFoodId/delivery', firebaseAuth, adminGuard, patchFastFoodDeli
 route.patch('/:fastFoodId/whatsapp-orders', firebaseAuth, adminGuard, patchWhatsappOrdersController);
 
 route.put('/:fastFoodId/payout-number', firebaseAuth, adminGuard, putShopPayoutNumberController);
+
+// Boutiques relais (admin, migration 108). Doc Swagger : routes/docs/fastfoodRoutes.docs.js.
+route.post('/admin/relay', firebaseAuth, adminGuard, createRelayShopController);
+route.get('/admin/relay', firebaseAuth, adminGuard, listRelayShopsController);
 
 route.get('/:fastFoodId/delivery-stats', firebaseAuth, getFastFoodDeliveryStatsController);
 

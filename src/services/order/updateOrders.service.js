@@ -31,6 +31,7 @@ const { cancelRefusal, cancelPaidOrder } = require('./orderCancel.service');
 const { assignNumbers } = require('./orderNumber.service');
 const { notifyNewOrders } = require('../whatsapp/merchantOrders.service');
 const { requiresCancelRequest, requestCancel, cancelRequestOnTransition } = require('./cancelRequest.service');
+const { closeRelayBeforeCancel } = require('../relay/relayCancel');
 
 const buildTransitionNotif = ({ prevStatus, newStatus, order, merchantUserId }) => {
   const menuName = order.menu?.name || order.menu?.titre || 'Menu';
@@ -141,7 +142,16 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
       // attente, il le DEMANDE au marchand (WhatsApp ou app).
       if (status === 'cancelByUser' && prevStatus === 'pending' && !opts.fromCancelRequest) {
         const shop = await repos.fastfoods.getById(prevData.fastFoodId);
-        if (await requiresCancelRequest(shop)) {
+        // Boutique relais (décision du 23/12/2026) : personne dans l'app pour répondre à une
+        // demande. Avant l'envoi au marchand (heure limite pas atteinte) : annulation directe,
+        // règle client. Une fois passée au marchand : refusée (il est payé à sa confirmation).
+        if (shop?.relayShop === true) {
+          const refusal = await closeRelayBeforeCancel(id);
+          if (refusal) {
+            console.error(`[updateOrders] ❌ ABANDON id=${id} — boutique relais : commande déjà passée au marchand`);
+            return { success: false, message: refusal, code: 409, data: null };
+          }
+        } else if (await requiresCancelRequest(shop)) {
           const r = await requestCancel(prevData, shop);
           if (!r.ok) return { success: false, message: r.message, data: null };
           cancelRequested.push(r.order);
@@ -183,14 +193,15 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
         }
       }
 
-      // Boutique WhatsApp : « livrée » vient SEULEMENT du QR du client (confirmDelivery, qui
+      // Boutique WhatsApp ou relais : « livrée » vient SEULEMENT du QR du client (confirmDelivery, qui
       // vérifie que c'est bien celui qui livre et verse la part), ou de la réception confirmée
       // par le client puis libérée par le super-admin (receiptCheck.service, sans scan). Bouton d'avance de l'app,
       // livreur ou marchand : refusé (décision du 16/11/2026). Boutiques de l'app : inchangé.
       if (prevStatus === 'delivering' && newStatus === 'delivered' && !opts.viaDeliveryCode && !opts.viaClientConfirmation) {
         const shop = await repos.fastfoods.getById(prevData.fastFoodId);
-        if (shop?.whatsappOrders === true) {
-          console.error(`[updateOrders] ❌ ABANDON id=${id} — boutique WhatsApp : « livrée » seulement par le QR du client`);
+        // Boutique relais (agent relais, migration 108) : même règle, son livreur a « Scanner ».
+        if (shop?.whatsappOrders === true || shop?.relayShop === true) {
+          console.error(`[updateOrders] ❌ ABANDON id=${id} — boutique ${shop?.relayShop === true ? 'relais' : 'WhatsApp'} : « livrée » seulement par le QR du client`);
           return { success: false, message: 'Livraison à valider en scannant le QR code du client.', data: null };
         }
       }

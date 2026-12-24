@@ -23,8 +23,11 @@ const toE164 = async phone => {
   return normalizePhoneNumber(phone, defaultCountryCode);
 };
 
-/** Compte créé par numéro seul (même uid que /auth/phone : `ph_<numéro>`). */
-const createPhoneAccount = async (phone, { nom, prenom }) => {
+/**
+ * Compte créé par numéro seul (même uid que /auth/phone : `ph_<numéro>`).
+ * Aussi utilisé pour le propriétaire d'une boutique relais (services/relay/relayShop.service.js).
+ */
+const createPhoneAccount = async (phone, { nom, prenom, label = 'livreur' } = {}) => {
   const uid = `ph_${phone.replace('+', '')}`;
   try {
     await admin.auth().createUser({ uid, phoneNumber: phone });
@@ -45,7 +48,7 @@ const createPhoneAccount = async (phone, { nom, prenom }) => {
     createdAt: new Date().toISOString(),
   };
   await repos.users.createUser(user);
-  console.log(`✅ [WHATSAPP] Compte livreur créé ${uid} (${phone})`);
+  console.log(`✅ [WHATSAPP] Compte ${label} créé ${uid} (${phone})`);
   return user;
 };
 
@@ -130,6 +133,8 @@ const onFailed = async event => {
   await send({ to, type: 'template', reference: `drvwelcometpl_${shop.id}`, template: { name: 'yam_livreur_ajoute', language: 'fr', bodyParams: [shop.name || 'Yaammoo'] } }, 'Bienvenue livreur (template)');
   return true;
 };
+
+exports.createPhoneAccount = createPhoneAccount;
 
 exports.registerDriverAccountFlows = () => {
   onSendFailed(onFailed);

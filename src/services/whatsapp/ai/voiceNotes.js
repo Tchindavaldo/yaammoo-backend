@@ -1,5 +1,5 @@
-// Notes vocales WhatsApp d'une boutique, d'un livreur ou d'un super-administrateur (migration
-// 099, décisions du 18/11/2026). La note est téléchargée, sa durée contrôlée
+// Notes vocales WhatsApp d'une boutique, d'un livreur, d'un super-administrateur (migration
+// 099, décisions du 18/11/2026) ou du marchand d'une boutique relais (décision du 23/12/2026). La note est téléchargée, sa durée contrôlée
 // (`ai_audio_max_seconds`), puis transcrite par les modèles qui écoutent (`ai_audio_models`,
 // un par un, services/ai/transcribeAudio.js). Bien entendue (le modèle répond « DOUTE: non »),
 // elle part tout de suite à l'agent. En cas de doute seulement (décision du 18/11/2026),
@@ -52,8 +52,14 @@ const duration = seconds => {
   return m ? `${m} min${s ? ` ${s} s` : ''}` : `${s} s`;
 };
 
-/** Numéro d'un super-administrateur, d'une boutique WhatsApp ou d'un de ses livreurs. */
-const known = async phone => (await isAdminPhone(phone)) || (await shopsOfPhone(phone)).length > 0 || !!(await dir.driverOfPhone(phone));
+/** Marchand d'une boutique relais (alias actif) : l'agent relais lui parle comme un client. */
+const isRelayPhone = async phone => (await repos.relayShops.getByPhone(phone).catch(() => null))?.status === 'alias';
+
+/** Numéro d'un super-administrateur, d'une boutique WhatsApp, d'un de ses livreurs ou d'un marchand relais. */
+const known = async phone => (await isAdminPhone(phone)) || (await shopsOfPhone(phone)).length > 0 || !!(await dir.driverOfPhone(phone)) || (await isRelayPhone(phone));
+
+// Marchand relais : pas de boutons « Confirmer / Corriger » (il croit parler à un client).
+const RELAY_UNSURE = "Pardon, je n'ai pas bien entendu. Vous pouvez répéter ou l'écrire ?";
 
 /** Remplace « [audio] » de la ligne du journal par `tag` (+ texte). false si la ligne manque. */
 const retag = async (event, tag, text = '') => {
@@ -100,6 +106,10 @@ const listen = async (event, ai) => {
     const handled = await dispatchText({ event: 'message', from: event.from, messageId: event.messageId, type: 'text', text, timestamp: event.timestamp });
     if (!handled) console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : aucun agent ne l'a prise (IA coupée ?)`);
     return null;
+  }
+  if (await isRelayPhone(event.from)) {
+    await retag(event, TAG.unheard, text);
+    return sendText(event.from, RELAY_UNSURE, 'relay');
   }
   if (!(await retag(event, TAG.pending, text))) return sendText(event.from, FAILED);
   const shown = text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN - 1)}…` : text;

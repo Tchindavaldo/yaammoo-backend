@@ -69,6 +69,10 @@ const KEYS = {
   // Migration 093 : version d'app qui gère un numéro de retrait validé SANS code SMS
   // (déjà validé sur WhatsApp, réponse `verified: true`). Sous le seuil : code SMS (R11).
   PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION: 'payout_number_whatsapp_min_app_version',
+  // Migration 113 : première version d'app qui prouve son compte sur le socket (`prove_user`).
+  // Dès que `platform_min_app_version` l'atteint, la preuve est exigée de tous
+  // (services/socket/accountHandler.js).
+  SOCKET_AUTH_MIN_APP_VERSION: 'socket_auth_min_app_version',
   LATEST_APP_VERSION: 'platform_latest_app_version',
   // Agrégateur de paiement actif (migration 065) : pawapay | digikuntz.
   PAYMENT_AGGREGATOR: 'payment_aggregator',
@@ -100,6 +104,18 @@ const KEYS = {
   // Migration 105 : plats DISPONIBLES minimum pour qu'une boutique paraisse au
   // home et à la recherche (son propriétaire la voit toujours). 0 = aucun minimum.
   HOME_MIN_AVAILABLE_MENUS: 'home_min_available_menus',
+  // Migration 108 : boutiques relais. Numéro qui reçoit le code de connexion d'un compte
+  // de boutique relais (alias actif) ; délai de commande en avance par défaut (minutes).
+  RELAY_LOGIN_CODE_PHONE: 'relay_login_code_phone',
+  RELAY_DEFAULT_LEAD_MINUTES: 'relay_default_lead_minutes',
+  // Migration 109 : stock posé sur un plat créé par l'agent relais (le marchand ne le donne pas).
+  RELAY_DEFAULT_STOCK: 'relay_default_stock',
+  // Migration 110 : commandes de l'agent relais (délais en minutes) et part du livreur.
+  RELAY_DRIVER_SHARE_PERCENT: 'relay_driver_share_percent',
+  RELAY_REMINDER_MINUTES: 'relay_reminder_minutes',
+  RELAY_SWITCH_MINUTES: 'relay_switch_minutes',
+  RELAY_CANCEL_MINUTES: 'relay_cancel_minutes',
+  RELAY_FOLLOWUP_MINUTES: 'relay_followup_minutes',
   // Module WhatsApp de rauval-backend (migration 085) : délai max d'un appel.
   WHATSAPP_TIMEOUT_MS: 'whatsapp_timeout_ms',
   // Migration 087 : minutes sans réponse avant le rappel WhatsApp d'une nouvelle commande.
@@ -134,6 +150,13 @@ const KEYS = {
   // Migration 092 : minutes sans réponse du marchand WhatsApp avant que le client
   // puisse RENVOYER sa demande d'annulation (cancelRequest.service).
   CANCEL_REQUEST_RESEND_MINUTES: 'cancel_request_resend_minutes',
+  // Migration 111 : appels vocaux livreur <-> client (services/call/, architecture/calls.md).
+  CALLS_ENABLED: 'calls_enabled',
+  CALL_RING_SECONDS: 'call_ring_seconds',
+  CALL_MAX_MINUTES: 'call_max_minutes',
+  CALL_MAX_PER_ORDER: 'call_max_per_order',
+  // Secondes sans signal « ça sonne » avant de proposer l'appel par téléphone. 0 = jamais.
+  CALL_PHONE_FALLBACK_SECONDS: 'call_phone_fallback_seconds',
   // Builds de TEST (migration 051, table `settings_test` depuis la 055, tableau
   // depuis la 056) : versions d'app exactes qui reçoivent les comportements de
   // test (mode volume de `GET /fastFood/all`, paiement gratuit). [] = aucune.
@@ -205,6 +228,7 @@ const KEY_CATEGORY = {
   [KEYS.MIN_APP_VERSION]: 'deployment',
   [KEYS.CANCEL_REQUEST_MIN_APP_VERSION]: 'deployment',
   [KEYS.PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION]: 'deployment',
+  [KEYS.SOCKET_AUTH_MIN_APP_VERSION]: 'deployment',
   [KEYS.LATEST_APP_VERSION]: 'deployment',
   [KEYS.PAYMENT_AGGREGATOR]: 'deployment',
   [KEYS.APPLE_REVIEW_MODE]: 'deployment',
@@ -217,6 +241,14 @@ const KEY_CATEGORY = {
   [KEYS.PLATFORM_DELIVERY_ALL]: 'app',
   [KEYS.ORDER_AUTO_CANCEL_DAYS]: 'app',
   [KEYS.HOME_MIN_AVAILABLE_MENUS]: 'app',
+  [KEYS.RELAY_LOGIN_CODE_PHONE]: 'app',
+  [KEYS.RELAY_DEFAULT_LEAD_MINUTES]: 'app',
+  [KEYS.RELAY_DEFAULT_STOCK]: 'app',
+  [KEYS.RELAY_DRIVER_SHARE_PERCENT]: 'app',
+  [KEYS.RELAY_REMINDER_MINUTES]: 'app',
+  [KEYS.RELAY_SWITCH_MINUTES]: 'app',
+  [KEYS.RELAY_CANCEL_MINUTES]: 'app',
+  [KEYS.RELAY_FOLLOWUP_MINUTES]: 'app',
   [KEYS.WHATSAPP_TIMEOUT_MS]: 'app',
   [KEYS.WHATSAPP_REMINDER_MINUTES]: 'app',
   [KEYS.AI_MODELS]: 'app',
@@ -235,6 +267,11 @@ const KEY_CATEGORY = {
   [KEYS.AI_AUDIO_MODELS]: 'app',
   [KEYS.AI_AUDIO_MAX_SECONDS]: 'app',
   [KEYS.CANCEL_REQUEST_RESEND_MINUTES]: 'app',
+  [KEYS.CALLS_ENABLED]: 'app',
+  [KEYS.CALL_RING_SECONDS]: 'app',
+  [KEYS.CALL_MAX_MINUTES]: 'app',
+  [KEYS.CALL_MAX_PER_ORDER]: 'app',
+  [KEYS.CALL_PHONE_FALLBACK_SECONDS]: 'app',
 
   // test — build de test (sorties de `deployment` par la migration 055)
   [KEYS.TEST_APP_VERSION]: 'test',
@@ -317,6 +354,8 @@ const FALLBACKS = {
   [KEYS.CANCEL_REQUEST_MIN_APP_VERSION]: '999.0.0',
   // Clé absente : code SMS pour tous (comportement des apps actuelles).
   [KEYS.PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION]: '999.0.0',
+  // Clé absente : preuve jamais exigée, les apps publiées gardent leurs events en direct.
+  [KEYS.SOCKET_AUTH_MIN_APP_VERSION]: '999.0.0',
   [KEYS.LATEST_APP_VERSION]: '0.0.0',
   // OTP : replis PRUDENTS, dans le sens qui protège la facture Bird. Un
   // cooldown à 0 sur clé absente ouvrirait les renvois en rafale — donc 60 s.
@@ -339,8 +378,22 @@ const FALLBACKS = {
   [KEYS.PLATFORM_DELIVERY_ALL]: false,
   // Une semaine (décision du 14/11/2026).
   [KEYS.ORDER_AUTO_CANCEL_DAYS]: 7,
-  // Décision du 23/11/2026 : une boutique paraît au home avec 3 plats disponibles.
-  [KEYS.HOME_MIN_AVAILABLE_MENUS]: 3,
+  // Décision du 22/12/2026 (remplace le 3 du 23/11) : une boutique paraît au home dès
+  // son premier plat disponible ; une boutique sans plat reste absente (getFastFoods).
+  [KEYS.HOME_MIN_AVAILABLE_MENUS]: 0,
+  // Clé absente : personne ne reçoit le code, la connexion d'un compte relais est refusée.
+  [KEYS.RELAY_LOGIN_CODE_PHONE]: '',
+  // Décision du 22/12/2026 : 20 minutes avant l'heure du créneau.
+  [KEYS.RELAY_DEFAULT_LEAD_MINUTES]: 20,
+  // Disponibilité vérifiée à chaque commande auprès du marchand : stock large par défaut.
+  [KEYS.RELAY_DEFAULT_STOCK]: 20,
+  // Décisions du 22/12/2026 : 60 % de la course au livreur relais ; relance 5 min,
+  // bascule 10 min, remboursement 15 min, suivi toutes les 10 min.
+  [KEYS.RELAY_DRIVER_SHARE_PERCENT]: 60,
+  [KEYS.RELAY_REMINDER_MINUTES]: 5,
+  [KEYS.RELAY_SWITCH_MINUTES]: 10,
+  [KEYS.RELAY_CANCEL_MINUTES]: 15,
+  [KEYS.RELAY_FOLLOWUP_MINUTES]: 10,
   // Module WhatsApp : 15 s, comme le module lui-même.
   [KEYS.WHATSAPP_TIMEOUT_MS]: 15000,
   // Rappel d'une nouvelle commande sans réponse : 10 min (exemple du template).
@@ -364,6 +417,12 @@ const FALLBACKS = {
   [KEYS.AI_AUDIO_MODELS]: [],
   [KEYS.AI_AUDIO_MAX_SECONDS]: 0,
   [KEYS.CANCEL_REQUEST_RESEND_MINUTES]: 15,
+  // Repli fermé : migration 111 non appliquée = pas de table, donc pas d'appel.
+  [KEYS.CALLS_ENABLED]: false,
+  [KEYS.CALL_RING_SECONDS]: 30,
+  [KEYS.CALL_MAX_MINUTES]: 15,
+  [KEYS.CALL_MAX_PER_ORDER]: 20,
+  [KEYS.CALL_PHONE_FALLBACK_SECONDS]: 15,
   // Build de test : repli à « aucune ». Une clé absente ne doit JAMAIS servir
   // des données de test à une vraie app.
   [KEYS.TEST_APP_VERSION]: [],

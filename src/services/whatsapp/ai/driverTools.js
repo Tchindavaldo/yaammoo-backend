@@ -10,6 +10,7 @@ const deliveries = require('../driver/driverDeliveries.service');
 const accounts = require('../driver/driverAccounts.service');
 const msg = require('../merchantMessages');
 const text = require('../driver/driverMessages');
+const { callLines } = require('../driver/driverCallLink');
 const escalation = require('./escalationTool');
 const dir = require('../driver/driverDirectory');
 
@@ -64,7 +65,7 @@ const handlers = {
     const { found, error } = pick(ctx, list);
     if (error) return { error };
     const { started, lines } = await deliveries.startDelivery(ctx.user, found);
-    const out = [...lines, ...(started.length ? [`Commande n°${started.map(msg.ref).join(', n°')} : livraison en cours. ${text.QR_LINE}`] : [])];
+    const out = [...lines, ...(await callLines(ctx.uid, started)), ...(started.length ? [`Commande n°${started.map(msg.ref).join(', n°')} : livraison en cours. ${text.QR_LINE}`] : [])];
     if (out.length) await sendText(ctx.phone, out.join('\n\n'));
     ctx.flags.replied = true;
     await ctx.reload();
