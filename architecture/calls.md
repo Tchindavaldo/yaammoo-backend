@@ -78,6 +78,20 @@ le bouton est proposé tout de suite.
   push ni par socket.
 - Réglage à `0` : rien n'est proposé, le numéro n'est pas envoyé.
 
+### Lien WhatsApp (`services/whatsapp/driver/driverCallLink.js`)
+
+La fiche d'un livreur de boutique WhatsApp **parti en livraison** porte un lien par commande :
+`<APP_LINK_URL>/shop/<fastFoodId>?call=<orderId>`. Il ouvre l'app sur la page d'appel du
+client ; **rien ne part tout seul**, la page attend le bouton « Appeler ».
+
+- Adresse `/shop/…` : déjà associée à l'app (iPhone et Android), donc aucun changement du
+  site. Sans l'app, elle ouvre la boutique.
+- Envoyé seulement si le livreur a un téléphone dans `call_devices` (app installée et
+  connectée, avec les appels) et si les appels sont activés. Sinon la fiche part sans lien :
+  le numéro du client y figure déjà.
+- Envoyé au départ : bouton « Je pars en livraison », agent IA (`start_delivery`), et fiche
+  redemandée pendant la course.
+
 ### État (`/sync`, `/accept`, `/end`, socket `callUpdated`)
 
 `{ callId, orderId, status, endReason, remoteRinging, answeredDeviceId, acceptedAt, endedAt, durationSeconds }`
@@ -165,7 +179,7 @@ appels sont coupés : `calls_disabled`, bouton caché.
 
 Agora facture la minute **par participant** : une conversation à deux compte double. La
 durée max et le nombre d'appels par commande bornent la dépense. Tarif à jour :
-https://www.agora.io/en/pricing/agora-rtc/
+https://www.agora.io/en/pricing/voice-calling/
 
 ## Fichiers
 
@@ -184,3 +198,4 @@ https://www.agora.io/en/pricing/agora-rtc/
 | `src/services/call/callDevices.service.js`, `callSettings.service.js` | téléphones, réglages |
 | `src/repositories/supabase/calls.repo.js`, `callDevices.repo.js` | base |
 | `src/config/agora.js` | identifiants Agora |
+| `src/services/whatsapp/driver/driverCallLink.js` | lien d'appel de la fiche WhatsApp du livreur |

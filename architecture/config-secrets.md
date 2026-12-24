@@ -68,6 +68,10 @@ BIRD_API_KEY=bk_us1_xxxx...              # région et URL déduites de la clé
 AGORA_APP_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx            # envoyé aux téléphones
 AGORA_APP_CERTIFICATE=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx   # SECRET : signe les jetons et clés d'appel
 
+# Site dont les liens /shop/<id> ouvrent l'app : lien d'appel envoyé au livreur sur
+# WhatsApp. NON secret : posé dans fly.toml et fly.dev.toml. Absent : fiche sans lien.
+APP_LINK_URL=https://yaammoo.rauval.com
+
 # Module WhatsApp de rauval-backend (appli « Yaammoo ») — architecture/whatsapp.md
 # Délai des appels en base : settings_app.whatsapp_timeout_ms
 WHATSAPP_MODULE_URL=https://rauval-backend.fly.dev/whatsapp

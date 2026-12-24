@@ -284,7 +284,8 @@ Un livreur est un user rattaché à la boutique (`driver_applications` `accepted
    `yam_livraison_livreur` (boutique, n°, plats, livraison ; même bouton).
 4. **Départ** : bouton ou agent du livreur (`start_delivery`), **tout de suite**, sans
    confirmation. Seulement ses commandes, acceptées ; avance pas à pas jusqu'à « en
-   livraison ». La boutique est prévenue.
+   livraison ». La boutique est prévenue. Le message de départ porte le **lien d'appel** du
+   client s'il a l'app Yaammoo ([calls.md](./calls.md), « Lien WhatsApp »).
 5. **Remise** : le livreur scanne le QR du client, dans l'app Yaammoo
    (`POST /order/:orderId/confirm-delivery`, livreur assigné) ou avec l'appareil photo :
    WhatsApp s'ouvre avec « LIVRÉ <id> <code secret> », accepté depuis SON numéro
