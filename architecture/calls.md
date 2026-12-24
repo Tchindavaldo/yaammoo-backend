@@ -56,7 +56,7 @@ Que des **chaînes** (FCM n'accepte rien d'autre) :
 | `userId` | compte destinataire : l'app ignore l'appel si un autre compte est connecté |
 | `orderId`, `orderLabel` | commande, numéro lisible |
 | `side` | `caller` ou `callee` |
-| `peerName`, `peerRole` | personne à l'autre bout (`peerName` vide si inconnu), `driver` ou `client` |
+| `peerName`, `peerRole` | personne à l'autre bout (`peerName` vide si inconnu, et **toujours vide pour un livreur** : le client voit seulement « Votre livreur », jamais son nom ; appel manqué compris), `driver` ou `client` |
 | `provider`, `appId`, `channel`, `token`, `uid` | connexion Agora (`uid` : `1` appelant, `2` appelé) |
 | `secret` | clé d'appel, à renvoyer dans `x-call-secret` |
 | `ringSeconds`, `maxSeconds` | durées à respecter par le téléphone |

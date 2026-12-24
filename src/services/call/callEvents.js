@@ -10,7 +10,7 @@ const repos = require('../../repositories');
 const { getIO } = require('../../socket');
 const { notifyOrderEvent } = require('../notification/helpers/notifyOrderEvent');
 const { emitToProven, hasProvenSocket } = require('../socket/provenSockets');
-const { displayName, orderLabelOf } = require('./callParties');
+const { nameFor,orderLabelOf } = require('./callParties');
 
 /** Fins qui laissent à l'appelé un appel manqué (jamais décroché, et pas refusé). */
 const MISSED_REASONS = ['no_answer', 'cancelled', 'busy', 'unreachable', 'failed'];
@@ -57,7 +57,7 @@ const notifyMissedCall = async call => {
   if (!call.calleeId || call.acceptedAt || !MISSED_REASONS.includes(call.endReason)) return;
   const [[caller], order] = await Promise.all([repos.users.getUserIdentities([call.callerId].filter(Boolean)), repos.orders.getById(call.orderId)]);
   const fromDriver = call.callerRole === 'driver';
-  const who = [fromDriver ? 'Votre livreur' : 'Votre client', displayName(caller)].filter(Boolean).join(' ');
+  const who = [fromDriver ? 'Votre livreur' : 'Votre client', nameFor(call.callerRole, caller)].filter(Boolean).join(' ');
   const link = { orderId: call.orderId, route: fromDriver ? '/(tabs)/cart?section=finished' : '/account/driver-orders' };
   await notifyOrderEvent({
     targetUserId: call.calleeId,
