@@ -30,8 +30,8 @@ conversation) : une app réveillée écran verrouillé n'a ni JS ni socket.
 | Route | Garde | Rôle |
 |---|---|---|
 | `POST /call` `{ orderId, deviceId }` | Bearer | Lance l'appel → `201`, identifiants |
-| `GET /call/incoming` | Bearer | Appel qui sonne pour ce compte, ou `null` (app Android ouverte, push en retard) |
-| `POST /call/device` `{ deviceId, platform, token, appVersion }` | Bearer | Ce téléphone sait sonner → `{ enabled }` (bouton d'appel montré ou caché) |
+| `GET /call/incoming` | Bearer | Appel qui sonne pour ce compte, ou `null`. Demandé par l'app Android sur le signal `callIncoming`, jamais à l'ouverture |
+| `POST /call/device` `{ deviceId, platform, token, appVersion }` | Bearer | Ce téléphone sait sonner → `{ enabled }` (bouton d'appel montré ou caché). Une fois par compte et par adresse de push, puis une fois par semaine au plus : l'app garde la date |
 | `POST /call/device/remove` `{ deviceId }` | Bearer | Déconnexion |
 | `POST /call/:callId/sync` `{ deviceId, phase }` | `x-call-secret` | Signe de vie → état réel. `phase` : `ringing`, `connecting`, `connected` |
 | `POST /call/:callId/accept` `{ deviceId }` | `x-call-secret` | Décrocher (appelé). `409 call_ended` / `answered_elsewhere` |
@@ -119,9 +119,11 @@ dit le téléphone : « raccroché » avant la réponse devient `cancelled` ou `
 - **Clé d'appel** (`x-call-secret`) : HMAC-SHA256 du certificat Agora sur
   `callId` + côté. Non stockée, valable pour cet appel et ce côté. Elle existe parce
   qu'une push peut réveiller l'app sans JS, donc sans jeton Firebase.
-- ⚠️ **Exception à R24** : `join_user` ne vérifie pas l'identité, une room `<userId>`
-  est donc lisible par un tiers. Jeton et clé ne partent **jamais** par socket ;
-  `callIncoming` n'est qu'un signal, l'app va chercher l'appel par `GET /call/incoming`.
+- **Socket** : `callIncoming` et `callUpdated` ne partent que vers les téléphones qui ont
+  prouvé leur compte ([socket-events.md](./socket-events.md), « Compte prouvé »).
+- ⚠️ **Exception à R24** : jeton et clé ne partent **jamais** par socket, seulement par la
+  push ou une requête authentifiée. `callIncoming` n'est qu'un signal, l'app va chercher
+  l'appel par `GET /call/incoming`.
 - Changer `AGORA_APP_CERTIFICATE` invalide les appels en cours, rien d'autre.
 
 ## Sonnerie (`ringCallee.service.js`)
@@ -133,7 +135,8 @@ conditionnelle), les autres l'apprennent par l'état.
   notifications (`apnsProvider`). Règle d'Apple : une push VoIP = un écran d'appel.
   Jamais de push pour annuler : la fin passe par `/sync` et le socket.
 - **Android** : FCM **données seulement**, haute priorité (`sendCallPush`), plus le
-  socket `callIncoming` pour l'app ouverte.
+  socket `callIncoming` pour l'app ouverte. App ouverte pendant que ça sonne : le même
+  signal part dès qu'elle a prouvé son compte (`signalIncomingCall`), sans qu'elle demande.
 - **Durée** : le téléphone appelé a `call_phone_fallback_seconds` + `call_ring_seconds` pour
   commencer à sonner (réseau lent ; c'est aussi l'expiration des pushes), puis sonne
   `call_ring_seconds` à partir de ce premier signal, même arrivé tard.
@@ -142,7 +145,9 @@ conditionnelle), les autres l'apprennent par l'état.
 - `busy`, `failed`, `no_answer` d'un téléphone n'arrêtent pas les autres.
 
 **Appel manqué** : jamais décroché et pas refusé → notification `missed_call`
-(« Appel manqué ») à l'appelé, enregistrée et poussée.
+(« Appel manqué ») à l'appelé, enregistrée et poussée. Elle garde `orderId` et `route` :
+« Voir la commande » marche aussi depuis la page Notifications. L'app l'apprend donc à
+l'ouverture par la liste des notifications, sans requête pour les appels.
 
 ## Tables (migration 111)
 
@@ -189,7 +194,8 @@ https://www.agora.io/en/pricing/voice-calling/
 | `src/controllers/call/call.controller.js` | HTTP |
 | `src/middlewares/callSecretMiddleware.js` | garde `x-call-secret` |
 | `src/services/call/callRules.js` | règles pures (refus, rôles, raisons de fin) |
-| `src/services/call/startCall.service.js` | lancer, appel entrant |
+| `src/services/call/startCall.service.js` | lancer |
+| `src/services/call/incomingCall.service.js` | appel qui sonne en ce moment pour un compte (`GET /call/incoming`, signal à la connexion) |
 | `src/services/call/ringCallee.service.js` | sonnerie |
 | `src/services/call/callLifecycle.service.js` | sync, décrocher, terminer |
 | `src/services/call/callSweep.service.js` | appels morts |

@@ -104,17 +104,24 @@ const markRead = async (chatId, side, at = new Date().toISOString()) => {
   if (error) throw error;
 };
 
-/** Messages de l'AUTRE que ce côté n'a pas encore lus. */
+/** Restreint une requête aux messages de l'AUTRE que ce côté n'a pas encore lus. */
+const onlyUnread = (query, chat, side) => {
+  const q = query.eq('chat_id', chat.id).eq('author', side === 'driver' ? 'client' : 'driver');
+  return chat.readAt[side] ? q.gt('created_at', chat.readAt[side]) : q;
+};
+
+/** Nombre de messages non lus par ce côté. */
 const countUnread = async (chat, side) => {
-  let q = supabase
-    .from(MESSAGES)
-    .select('id', { count: 'exact', head: true })
-    .eq('chat_id', chat.id)
-    .eq('author', side === 'driver' ? 'client' : 'driver');
-  if (chat.readAt[side]) q = q.gt('created_at', chat.readAt[side]);
-  const { count, error } = await q;
+  const { count, error } = await onlyUnread(supabase.from(MESSAGES).select('id', { count: 'exact', head: true }), chat, side);
   if (error) throw error;
   return count || 0;
+};
+
+/** Le plus ancien message non lu par ce côté, ou `null`. */
+const oldestUnread = async (chat, side) => {
+  const { data, error } = await onlyUnread(supabase.from(MESSAGES).select('*'), chat, side).order('created_at', { ascending: true }).limit(1).maybeSingle();
+  if (error) throw error;
+  return messageFromRow(data);
 };
 
 /** Conversations d'un compte qui ont des messages non lus : `[{ driverId, clientId, unread }]`. */
@@ -124,4 +131,4 @@ const unreadByUser = async userId => {
   return (data || []).map(row => ({ driverId: row.driver_id, clientId: row.client_id, unread: Number(row.unread) }));
 };
 
-module.exports = { findByPair, openForPair, listMessages, addMessage, markRead, countUnread, unreadByUser };
+module.exports = { findByPair, openForPair, listMessages, addMessage, markRead, countUnread, oldestUnread, unreadByUser };

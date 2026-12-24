@@ -23,7 +23,7 @@ dans [support.md](./support.md).
 
 | Route | Effet | Réponse `data` |
 |---|---|---|
-| `GET /chat` | Messages non lus du compte | `[{ driverId, clientId, unread }]` (conversations avec du nouveau seulement) |
+| `GET /chat` | Messages non lus du compte, demandés quand une page de commandes s'ouvre (jamais à l'ouverture de l'app) | `[{ driverId, clientId, unread }]` (conversations avec du nouveau seulement) |
 | `GET /chat/:orderId/messages?before=` | 40 messages, du plus récent au plus ancien ; `before` = `createdAt` du plus ancien affiché | `{ driverId, clientId, side, canWrite, peer: { role, name, reachable }, messages, hasMore }` |
 | `POST /chat/:orderId/messages` | Envoie un message | 201, le message |
 | `POST /chat/:orderId/read` | Tout est lu | `{ driverId, clientId, unread: 0 }` |
@@ -56,14 +56,21 @@ même `localId` et reçoit le message déjà enregistré, sans double ni seconde
 `services/chat/chatEvents.js`, en parallèle de la réponse HTTP :
 
 1. **Socket `chatMessage`** `{ data: { driverId, clientId, message, unread } }` aux deux
-   comptes (R24 : le message lui-même). `unread` = non lus de celui qui reçoit (0 pour
-   l'auteur, dont un second téléphone peut être ouvert).
+   comptes (R24 : le message lui-même), et aux seuls téléphones qui ont prouvé leur compte
+   ([socket-events.md](./socket-events.md), « Compte prouvé »). `unread` = non lus de celui
+   qui reçoit (0 pour l'auteur, dont un second téléphone peut être ouvert).
 2. **Push** au destinataire : « Votre livreur Paul », texte ou « Note vocale (0:12) ». Type
    `chat_message`, son `message`, pile par conversation sur iPhone (`threadId`). `route` mène à une
    page existante pour une app sans chat ; une app à jour ouvre la conversation avec
-   `orderId`. **Pas enregistrée** dans la page Notifications.
+   `orderId`.
+3. **Page Notifications** : l'app la charge à l'ouverture, jamais ses conversations. Un
+   message toujours pas lu 10 s après son envoi (`NOTICE_DELAY_MS`) y laisse une ligne
+   « Nouveau message », sans seconde push. **Une seule ligne par conversation non lue** :
+   seul le plus ancien message non lu l'écrit. L'app la passe en « lu » quand la conversation
+   s'ouvre. Elle garde `orderId`, `driverId`, `clientId` et `route`, mais **pas le texte du
+   message** : `GET /notification/user` se lit sans jeton.
 
-Le socket n'est pas rejoué : l'app relit la conversation à l'ouverture et à la reconnexion.
+Le socket n'est pas rejoué : l'app relit la conversation ouverte à la reconnexion.
 
 ## Tables (migration 112)
 
@@ -80,7 +87,7 @@ Le socket n'est pas rejoué : l'app relit la conversation à l'ouverture et à l
 | `routes/chatRoutes.js`, `routes/docs/chatRoutes.docs.js` | Routes, Swagger |
 | `controllers/chat/chat.controller.js` | Entrées HTTP (enveloppe `controllers/handleRequest.js`, commune aux appels) |
 | `services/chat/chat.service.js` | Droits, lecture, envoi |
-| `services/chat/chatEvents.js` | Socket et push |
+| `services/chat/chatEvents.js` | Socket, push, ligne de la page Notifications |
 | `services/chat/chatRules.js` | Statuts ouverts, refus, aperçu, forme du message |
 | `repositories/supabase/chats.repo.js` | Tables `chats`, `chat_messages` |
 | `interface/chatFields.js`, `utils/validator/validateChat.js` | Payloads |

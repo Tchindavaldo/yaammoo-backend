@@ -6,7 +6,7 @@ Consultation **réservée à l'admin**. Migration : `061_analytics.sql`.
 
 | Donnée | Qui l'écrit | Table |
 |---|---|---|
-| Connexions (qui, quand, combien, en ligne) | backend, socket `join_user` / `disconnect` (`services/analytics/presence.service.js`) | `analytics_connections` |
+| Connexions (qui, quand, combien, en ligne) | backend, socket `join_user` / `prove_user` / `disconnect` (`services/analytics/presence.service.js`) | `analytics_connections` |
 | Sessions (ouverture de l'app, durée, appareil) | app, `POST /analytics/events` | `analytics_sessions` |
 | Événements (scroll du home, boutiques vues, entonnoir, recherches, bannières, écrans) | app, `POST /analytics/events` | `analytics_events` |
 

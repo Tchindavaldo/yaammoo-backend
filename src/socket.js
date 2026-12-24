@@ -1,11 +1,10 @@
+const accountHandler = require('./services/socket/accountHandler');
 const notificationHandler = require('./services/notification/socket/notificationHandler');
-const { replayUndelivered } = require('./utils/reliableEmit');
 const repos = require('./repositories');
 const presence = require('./services/analytics/presence.service');
 
 // src/socket.js
 let io;
-const readNotificationsBuffer = [];
 
 // Purge périodique de l'outbox (events délivrés + non délivrés > TTL).
 const OUTBOX_PURGE_INTERVAL_MS = Number(process.env.OUTBOX_PURGE_INTERVAL_MS) || 6 * 60 * 60 * 1000; // 6h
@@ -24,17 +23,9 @@ module.exports = {
     presence.closeOrphanConnections();
 
     io.on('connection', socket => {
-      socket.on('join_user', userId => {
-        if (!userId) return;
-        socket.join(userId);
-        // Statistiques : qui est connecté, quand, combien de fois.
-        presence.onJoinUser(socket, userId);
-        // Reprise : rejouer les events fiables manqués pendant la déconnexion.
-        replayUndelivered(io, userId).catch(e => console.warn('[socket] replay error:', e.message));
-      });
-
       socket.on('disconnect', () => presence.onDisconnect(socket));
 
+      accountHandler(socket, io);
       notificationHandler(socket, io);
     });
 

@@ -7,8 +7,8 @@
 //   Firebase : une push peut réveiller l'app sans que le JS (donc la session) tourne.
 //
 // La clé n'est pas stockée : elle est RECALCULÉE (HMAC signé par le certificat Agora).
-// ⚠️ Ces valeurs ne partent JAMAIS par socket : `join_user` ne vérifie pas l'identité.
-//   Elles passent par la réponse de `POST /call`, la push, ou `GET /call/incoming`.
+// ⚠️ Ces valeurs ne partent JAMAIS par socket : seulement par une requête authentifiée
+//   (`POST /call`, `GET /call/incoming`) ou par la push.
 // ============================================================================
 const crypto = require('crypto');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
