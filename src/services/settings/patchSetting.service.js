@@ -29,6 +29,10 @@ const VALUE_TYPES = {
   [KEYS.APPLE_REVIEW_MODE]: 'boolean',
   [KEYS.MIN_APP_VERSION]: 'version',
   [KEYS.LATEST_APP_VERSION]: 'version',
+  // Version à partir de laquelle une fonction existe (R11).
+  [KEYS.CANCEL_REQUEST_MIN_APP_VERSION]: 'version',
+  [KEYS.PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION]: 'version',
+  [KEYS.SOCKET_AUTH_MIN_APP_VERSION]: 'version',
   // Chaîne vide = aucune version en review : c'est la façon de désactiver le
   // bypass, elle doit rester acceptée.
   [KEYS.APPLE_VERSION_REVIEW_MODE]: 'text',

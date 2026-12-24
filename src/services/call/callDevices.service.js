@@ -1,8 +1,9 @@
 // ============================================================================
 // Téléphones qui savent sonner — `POST /call/device`, `POST /call/device/remove`
 // ============================================================================
-// L'app s'enregistre à la connexion et à chaque ouverture, et se retire à la
-// déconnexion : un compte déconnecté ne doit plus sonner sur ce téléphone.
+// L'app s'enregistre une fois par compte et par adresse de push, puis se confirme une fois
+// par semaine au plus (elle garde la date). Elle se retire à la déconnexion : un compte
+// déconnecté ne doit plus sonner sur ce téléphone.
 // ============================================================================
 const repos = require('../../repositories');
 const { refuse } = require('./callRules');

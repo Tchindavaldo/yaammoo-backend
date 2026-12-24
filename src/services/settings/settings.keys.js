@@ -69,6 +69,10 @@ const KEYS = {
   // Migration 093 : version d'app qui gère un numéro de retrait validé SANS code SMS
   // (déjà validé sur WhatsApp, réponse `verified: true`). Sous le seuil : code SMS (R11).
   PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION: 'payout_number_whatsapp_min_app_version',
+  // Migration 113 : première version d'app qui prouve son compte sur le socket (`prove_user`).
+  // Dès que `platform_min_app_version` l'atteint, la preuve est exigée de tous
+  // (services/socket/accountHandler.js).
+  SOCKET_AUTH_MIN_APP_VERSION: 'socket_auth_min_app_version',
   LATEST_APP_VERSION: 'platform_latest_app_version',
   // Agrégateur de paiement actif (migration 065) : pawapay | digikuntz.
   PAYMENT_AGGREGATOR: 'payment_aggregator',
@@ -224,6 +228,7 @@ const KEY_CATEGORY = {
   [KEYS.MIN_APP_VERSION]: 'deployment',
   [KEYS.CANCEL_REQUEST_MIN_APP_VERSION]: 'deployment',
   [KEYS.PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION]: 'deployment',
+  [KEYS.SOCKET_AUTH_MIN_APP_VERSION]: 'deployment',
   [KEYS.LATEST_APP_VERSION]: 'deployment',
   [KEYS.PAYMENT_AGGREGATOR]: 'deployment',
   [KEYS.APPLE_REVIEW_MODE]: 'deployment',
@@ -349,6 +354,8 @@ const FALLBACKS = {
   [KEYS.CANCEL_REQUEST_MIN_APP_VERSION]: '999.0.0',
   // Clé absente : code SMS pour tous (comportement des apps actuelles).
   [KEYS.PAYOUT_NUMBER_WHATSAPP_MIN_APP_VERSION]: '999.0.0',
+  // Clé absente : preuve jamais exigée, les apps publiées gardent leurs events en direct.
+  [KEYS.SOCKET_AUTH_MIN_APP_VERSION]: '999.0.0',
   [KEYS.LATEST_APP_VERSION]: '0.0.0',
   // OTP : replis PRUDENTS, dans le sens qui protège la facture Bird. Un
   // cooldown à 0 sur clé absente ouvrirait les renvois en rafale — donc 60 s.

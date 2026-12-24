@@ -76,19 +76,3 @@ exports.startCall = async (uid, { orderId, deviceId }) => {
   ringCallee({ call, devices, payload: forCallee, ttlSeconds: signalWindowSeconds(settings) }).catch(err => console.error(`[call] sonnerie ${call.id} : ${err.message}`));
   return { status: 201, data: forCaller };
 };
-
-/**
- * `GET /call/incoming` — l'appel qui sonne en ce moment pour ce compte, ou null. Sert à
- * l'app Android ouverte quand la push tarde (socket `callIncoming`, retour au premier plan).
- */
-exports.getIncomingCall = async uid => {
-  if (!uid) return refuse('unauthenticated');
-  const settings = await getCallSettings();
-  const active = settings.enabled ? await repos.calls.getActiveByUsers([uid]) : [];
-  const call = active.find(c => c.calleeId === uid && c.status === 'ringing' && !deadReason(c, settings));
-  if (!call) return { status: 200, data: null };
-
-  const [order, devices] = await Promise.all([repos.orders.getById(call.orderId), repos.callDevices.getByUser(uid)]);
-  if (!order) return { status: 200, data: null };
-  return { status: 200, data: await calleePayload({ call, order, settings, exclusive: devices.length <= 1 }) };
-};

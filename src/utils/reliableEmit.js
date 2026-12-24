@@ -10,7 +10,7 @@
 //   2. On émet avec l'ACK natif Socket.io (callback + timeout).
 //      - si le client répond (callback appelé) → on marque delivered_at.
 //      - sinon (hors ligne / timeout) → l'event reste en base, il sera rejoué
-//        au prochain join_user (cf. socket.js → replayUndelivered).
+//        quand un téléphone rejoint ce compte (accountHandler.js → replayUndelivered).
 //
 // Le payload émis embarque `__eventId` (id outbox) : le client peut dédoublonner
 // entre live et replay (même event jamais traité deux fois).

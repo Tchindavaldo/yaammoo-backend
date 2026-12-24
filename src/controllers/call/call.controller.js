@@ -9,7 +9,8 @@
 // ============================================================================
 const { handleRequest } = require('../handleRequest');
 const v = require('../../utils/validator/validateCall');
-const { startCall, getIncomingCall } = require('../../services/call/startCall.service');
+const { startCall } = require('../../services/call/startCall.service');
+const { getIncomingCall } = require('../../services/call/incomingCall.service');
 const { syncCall, acceptCall, endCall } = require('../../services/call/callLifecycle.service');
 const { registerCallDevice, removeCallDevice } = require('../../services/call/callDevices.service');
 

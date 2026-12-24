@@ -1,14 +1,15 @@
 // ============================================================================
 // callEvents — état public d'un appel, sockets et notification d'appel manqué
 // ============================================================================
-// ⚠️ Rien de secret ici : une room `<userId>` se rejoint sans preuve d'identité
-//   (socket.js, `join_user`). Jeton et clé d'appel passent par la push ou par une
-//   requête authentifiée (callCredentials.js). C'est l'exception à la règle « le
-//   socket envoie la donnée » (R24) : `callIncoming` n'est qu'un signal.
+// Ces événements ne partent que vers les téléphones qui ont prouvé leur compte
+// (provenSockets.js). Jeton Agora et clé d'appel n'y passent pas pour autant : la push ou
+// une requête authentifiée (callCredentials.js). C'est l'exception à la règle « le socket
+// envoie la donnée » (R24) : `callIncoming` n'est qu'un signal.
 // ============================================================================
 const repos = require('../../repositories');
 const { getIO } = require('../../socket');
 const { notifyOrderEvent } = require('../notification/helpers/notifyOrderEvent');
+const { emitToProven, hasProvenSocket } = require('../socket/provenSockets');
 const { displayName, orderLabelOf } = require('./callParties');
 
 /** Fins qui laissent à l'appelé un appel manqué (jamais décroché, et pas refusé). */
@@ -17,7 +18,7 @@ const MISSED_REASONS = ['no_answer', 'cancelled', 'busy', 'unreachable', 'failed
 const emitTo = (userId, event, data) => {
   if (!userId) return;
   try {
-    getIO().to(userId).emit(event, { data });
+    emitToProven(getIO(), userId, event, { data });
   } catch (err) {
     console.warn(`[call] socket ${event} : ${err.message}`);
   }
@@ -45,7 +46,7 @@ const emitCallIncoming = call => emitTo(call.calleeId, 'callIncoming', { callId:
 /** Le compte a-t-il une app ouverte, joignable tout de suite ? */
 const isOnline = userId => {
   try {
-    return (getIO().sockets.adapter.rooms.get(userId)?.size || 0) > 0;
+    return hasProvenSocket(getIO(), userId);
   } catch {
     return false;
   }
@@ -57,13 +58,15 @@ const notifyMissedCall = async call => {
   const [[caller], order] = await Promise.all([repos.users.getUserIdentities([call.callerId].filter(Boolean)), repos.orders.getById(call.orderId)]);
   const fromDriver = call.callerRole === 'driver';
   const who = [fromDriver ? 'Votre livreur' : 'Votre client', displayName(caller)].filter(Boolean).join(' ');
+  const link = { orderId: call.orderId, route: fromDriver ? '/(tabs)/cart?section=finished' : '/account/driver-orders' };
   await notifyOrderEvent({
     targetUserId: call.calleeId,
     type: 'missed_call',
     title: 'Appel manqué',
     body: `${who} a essayé de vous appeler (commande ${orderLabelOf(order || { id: call.orderId })}).`,
-    orderId: call.orderId,
-    route: fromDriver ? '/(tabs)/cart?section=finished' : '/account/driver-orders',
+    ...link,
+    // Gardé aussi dans la page Notifications : « Voir la commande » y marche après un rechargement.
+    stored: link,
   });
 };
 

@@ -1,8 +1,8 @@
 // ============================================================================
 // presence — Connexions socket des utilisateurs (migration 061)
 // ============================================================================
-// Appelé par socket.js : `join_user` ouvre une ligne `analytics_connections`, la
-// déconnexion du socket la ferme. Une ligne ouverte = utilisateur en ligne.
+// `join_user` ou `prove_user` (accountHandler.js) ouvre une ligne `analytics_connections`,
+// la déconnexion du socket la ferme. Une ligne ouverte = utilisateur en ligne.
 // `serverId` identifie la machine : au démarrage, ses lignes restées ouvertes
 // (crash, redéploiement) sont fermées.
 // ============================================================================
@@ -16,7 +16,7 @@ const warn = (what, e) => console.warn(`[presence] ${what}:`, e.message);
 exports.closeOrphanConnections = () => repos.userConnections.closeOrphans(SERVER_ID).catch(e => warn('closeOrphans', e));
 
 /**
- * À appeler sur `join_user`. Une connexion par (socket, userId).
+ * À appeler quand un socket rejoint un compte. Une connexion par (socket, userId).
  * L'app passe `appVersion` / `platform` dans la query du handshake.
  */
 exports.onJoinUser = async (socket, userId) => {
