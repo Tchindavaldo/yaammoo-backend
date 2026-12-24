@@ -79,18 +79,23 @@ concerné. Le format HH:MM est validé pour tous dès qu'une heure est présente
 Zéro impact : course (`deliveryGroupKey` → `null` en retrait), `total` (pas de
 `delivery.prix`), DB (colonne JSONB — pas de migration).
 
-### Adresse de livraison — facultative
+### Livraison — numéro et description obligatoires, adresse facultative
 
-`delivery.location` n'est **jamais** exigée, même livrée (décision du 24/12/2026) : le client
-peut donner seulement une description (`note`) ou une note vocale (`voiceNoteUri`). Avant, le
-serveur refusait ces commandes que l'app laissait passer : commande jamais créée.
+Décision du 24/12/2026, pour une commande livrée (`delivery.status === true`) :
+`delivery.phone` et `delivery.note` (description du lieu) sont **obligatoires** ;
+`delivery.location` et `voiceNoteUri` sont facultatives.
+
+Contrôle : `validateDeliveryContact()` (`utils/validator/validateDeliveryContact.js`), dans
+`postTransaction.service` **avant tout paiement** (400, message affichable). Jamais dans
+`validateOrder`, qui tourne aussi après l'encaissement (un refus = client payé sans commande)
+et à l'ajout au panier (informations pas encore demandées).
 
 ### Téléphone de contact — requis en retrait
 
 `delivery.phone` est **requis pour une commande en retrait** (`delivery.status !== true`) :
 le marchand doit pouvoir joindre le client quand la commande est prête à récupérer.
-Validé dans `validateOrder.js` (champ déclaré optionnel dans `orderFields.js` car
-sans objet en livraison, où c'est `userData.phoneNumber` qui est exigé).
+Validé dans `validateOrder.js`. En livraison, il est contrôlé avant le paiement (section
+précédente).
 
 ### Bonus livraison offerte
 
