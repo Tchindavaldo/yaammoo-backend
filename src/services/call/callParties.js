@@ -13,6 +13,12 @@ const displayName = identity =>
     .filter(Boolean)
     .join(' ');
 
+/**
+ * Nom montré pendant l'appel. Le client voit seulement « Votre livreur », jamais son nom
+ * (décision du 24/12/2026) : le nom part vide. Le livreur voit le nom du client.
+ */
+const nameFor = (role, identity) => (role === 'driver' ? '' : displayName(identity));
+
 /** Même repli que les autres messages quand la commande n'a pas encore de numéro lisible. */
 const orderLabelOf = order => order.orderNumber || String(order.id).slice(-6).toUpperCase();
 
@@ -37,7 +43,7 @@ const calleeOf = async ({ order, calleeId, callerRole, settings }) => {
   const role = callerRole === 'driver' ? 'client' : 'driver';
   const [[identity], { defaultCountryCode }] = await Promise.all([repos.users.getUserIdentities([calleeId]), getOtpSettings()]);
   const phone = settings.phoneFallbackSeconds > 0 ? phoneOf({ order, role, identity, countryCode: defaultCountryCode }) : '';
-  return { name: displayName(identity), role, phone };
+  return { name: nameFor(role, identity), role, phone };
 };
 
 /** Ce que reçoit l'appelant : lui seul a le numéro de l'autre (repli par téléphone). */
@@ -49,8 +55,8 @@ const callerPayload = ({ call, order, callee, settings, exclusive }) => callPayl
  */
 const calleePayload = async ({ call, order, settings, exclusive }) => {
   const [identity] = await repos.users.getUserIdentities([call.callerId]);
-  const peer = { name: displayName(identity), role: call.callerRole };
+  const peer = { name: nameFor(call.callerRole, identity), role: call.callerRole };
   return callPayload({ call, side: 'callee', userId: call.calleeId, peer, orderLabel: orderLabelOf(order), settings, exclusive });
 };
 
-module.exports = { displayName, orderLabelOf, calleeOf, callerPayload, calleePayload };
+module.exports = { nameFor,orderLabelOf, calleeOf, callerPayload, calleePayload };
