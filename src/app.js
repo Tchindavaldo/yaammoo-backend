@@ -68,6 +68,7 @@ app.use('/legal', legalRoutes);
 app.use('/cities', citiesRoutes);
 app.use('/driver', driverRoutes);
 app.use('/call', require('./routes/callRoutes'));
+app.use('/chat', require('./routes/chatRoutes'));
 app.use('/rating', ratingRoutes);
 app.use('/settings', settingsRoutes);
 app.use('/banner', bannersRoutes);

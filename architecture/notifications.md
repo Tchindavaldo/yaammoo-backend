@@ -150,7 +150,7 @@ dans l'app (plugin `expo-notifications` → `sounds`), un canal Android
 |---|---|
 | `order` | `order_new`, `order_status`, `order_delivering`, `driver_application` |
 | `alert` | `order_cancel_by_user`, `order_cancel_by_merchant`, `pricing_alert`, `driver_removed` |
-| `message` | `Support`, `missed_call` (appel manqué, [calls.md](./calls.md)) |
+| `message` | `Support`, `missed_call` (appel manqué, [calls.md](./calls.md)), `chat_message` ([chat-livreur-client.md](./chat-livreur-client.md)) |
 | `success` (défaut) | tout le reste : paiement réussi, rang, bonus, annonces boutique, retraits |
 
 - **App sans les fichiers** (version d'avant) : iOS joue le son système ;

@@ -135,6 +135,15 @@ d'identité). Détail : [calls.md](./calls.md).
 | `callIncoming` | `userId` de l'appelé          | `{ data: { callId, orderId } }` → l'app Android appelle `GET /call/incoming`                                                                  |
 | `callUpdated`  | `userId` appelant ET appelé   | `{ data: { callId, orderId, status, endReason, remoteRinging, answeredDeviceId, acceptedAt, endedAt, durationSeconds } }`                       |
 
+### Chat livreur <-> client
+
+Émis par `services/chat/chatEvents.js`, **fire-and-forget** : l'app relit la conversation à
+l'ouverture et à la reconnexion. Détail : [chat-livreur-client.md](./chat-livreur-client.md).
+
+| Event         | Destination                    | Payload                                                                                                                                                    |
+| ------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatMessage` | `userId` livreur ET client     | `{ data: { driverId, clientId, message: { id, orderId, author, kind, text, audioUrl, durationMs, localId, createdAt }, unread } }` (`unread` 0 pour l'auteur) |
+
 ### Notes / Avis (ratings)
 
 Émis depuis `services/rating/*` (reliableEmit). La moyenne va au store du front sans refetch.

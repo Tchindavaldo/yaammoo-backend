@@ -443,6 +443,7 @@ const options = {
     // Absents jusqu'ici : leurs endpoints n'apparaissaient pas dans /api-docs.
     './src/routes/driverRoutes.js',
     './src/routes/docs/callRoutes.docs.js',
+    './src/routes/docs/chatRoutes.docs.js',
     './src/routes/ratingRoutes.js',
     './src/routes/walletRoutes.js',
     './src/routes/settingsRoutes.js',

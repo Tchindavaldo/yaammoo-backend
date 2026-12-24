@@ -7,6 +7,8 @@
 // ============================================================================
 const { v4: uuidv4 } = require('uuid');
 
+const publicUrl = path => `${process.env.SUPABASE_URL}/storage/v1/object/public/${process.env.SUPABASE_BUCKET || 'public'}/${path}`;
+
 /**
  * @param {Object} file   fichier multer (memoryStorage : buffer + mimetype)
  * @param {string} folder dossier de destination dans le bucket (ex. 'bonusProofs')
@@ -43,5 +45,11 @@ exports.uploadFileToSupabase = async (file, folder) => {
     throw new Error(`Échec de l'upload Supabase: ${response.statusText}`);
   }
 
-  return `${supabaseUrl}/storage/v1/object/public/${bucketName}/${fileName}`;
+  return publicUrl(fileName);
+};
+
+/** Cette adresse est-elle un fichier déposé chez nous, directement dans ce dossier ? */
+exports.isStoredFile = (url, folder) => {
+  const base = publicUrl(`${folder}/`);
+  return typeof url === 'string' && url.startsWith(base) && /^[\w.-]+$/.test(url.slice(base.length));
 };

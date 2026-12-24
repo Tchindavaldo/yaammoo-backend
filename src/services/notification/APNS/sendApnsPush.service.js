@@ -6,7 +6,7 @@ const apn = require('@parse/node-apn');
 const { soundFor } = require('../helpers/notificationSound');
 const { getProvider, bundleId, failureReason } = require('./apnsProvider');
 
-const sendApnsPush = async ({ tokens, title, body, data = {}, imageUrl, sender }) => {
+const sendApnsPush = async ({ tokens, title, body, data = {}, imageUrl, sender, threadId }) => {
   const targets = (tokens || []).filter(t => t && typeof t === 'string');
   if (targets.length === 0) {
     return { success: false, message: 'No APNs tokens' };
@@ -23,6 +23,8 @@ const sendApnsPush = async ({ tokens, title, body, data = {}, imageUrl, sender }
     ...(sender ? { senderId: sender.id, senderName: sender.name, senderImageUrl: sender.imageUrl } : {}),
   };
   notification.contentAvailable = true;
+  // Notifications de même `threadId` : rangées par iOS dans une seule pile.
+  if (threadId) notification.threadId = threadId;
   // Image ou boutique expéditrice : `mutable-content` laisse la Notification
   // Service Extension de l'app télécharger l'image et le logo (avatar de la
   // notification). Sans extension, iOS affiche le texte.

@@ -17,6 +17,7 @@ const SOUND_BY_TYPE = {
   pricing_alert: 'alert',
   driver_removed: 'alert',
   missed_call: 'message',
+  chat_message: 'message',
   Support: 'message',
 };
 
