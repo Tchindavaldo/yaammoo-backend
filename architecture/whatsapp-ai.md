@@ -56,7 +56,8 @@ Lecture : `settings.service.getAiSettings()` (IA coupée si `ai_models` est vide
    cours les plus récentes **vue marchand** et leur nombre total, propositions en attente),
    puis l'historique (`in` = user,
    `out` = assistant, horodatés, fusionnés par rôle). Boucle modèle → outils (6 tours max),
-   puis la réponse finale part en message libre (`author: 'ai'`). Si OpenRouter échoue,
+   puis la réponse finale part en message libre (`author: 'ai'`). Si OpenRouter échoue
+   (ou ne répond rien), l'appel est refait une fois ; au second échec,
    le marchand reçoit un message de repli qui l'oriente vers les boutons.
 
 ## Outils (`ai/agentTools.js`)
@@ -163,7 +164,10 @@ Outils admin : `recruit_invite`, `recruit_list`, `recruit_conversation` (ce que 
 
 **Ajout d'une vidéo par le super-administrateur** : il envoie la vidéo sur WhatsApp à l'agent admin
 (`admin/installVideoUpload.js`, `onMedia`) ; elle est téléchargée du module, rangée dans le storage
-Supabase (dossier `installVideos`) et le journal porte `[video https://…]`. L'agent demande ce qu'elle
+Supabase (dossier `installVideos`) et le journal porte `[video https://…]` (`[document https://…]` si envoyée en fichier).
+**Chaque** vidéo est rangée dès son arrivée, une après l'autre (`queueVideo`), hors de la file de l'agent qui, elle, ne
+répond qu'au dernier message (corrigé le 24/12/2026 : 5 vidéos envoyées d'affilée, 2 rangées). L'agent attend la fin des
+rangements (`waitVideos`) ; un message qui cite une vidéo pas encore rangée reçoit son adresse après coup (`completeQuote`). L'agent demande ce qu'elle
 montre si besoin puis `save_install_video` (`url` exacte du storage, `key` snake_case, `title`,
 `description`, `sort`) : upsert dans `wa_install_videos`, même clé = remplacement, sans confirmation.
 `set_install_video_active` active / désactive une vidéo. Journal : auteur `recruit`.

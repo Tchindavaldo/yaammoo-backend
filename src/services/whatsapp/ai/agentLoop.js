@@ -8,6 +8,18 @@ const { sendText } = require('../merchantChannel');
 const MAX_ROUNDS = 6;
 
 /**
+ * Un appel au modèle, refait UNE fois s'il échoue (délai dépassé, erreur OpenRouter) ou ne
+ * répond rien : sans effet de bord, les outils ne tournent qu'après.
+ */
+const ask = async params => {
+  const first = await chat(params);
+  if (first.ok && (first.message.tool_calls?.length || String(first.message.content || '').trim())) return first;
+  console.warn(`⚠️ [AI] nouvel essai du modèle (${first.error || 'réponse vide'})`);
+  const second = await chat(params);
+  return second.ok ? second : first;
+};
+
+/**
  * Fait répondre le modèle à `messages` (système + historique) avec les outils `tools`
  * ({ definitions, run(ctx, name, args) }). Un outil qui a déjà écrit à l'interlocuteur pose
  * `ctx.flags.replied` : le message de repli n'est alors pas envoyé.
@@ -15,7 +27,7 @@ const MAX_ROUNDS = 6;
 exports.converse = async ({ event, ctx, messages, tools, ai, fallback }) => {
   if (messages[messages.length - 1]?.role !== 'user') messages.push({ role: 'user', content: event.text || `[${event.type}]` });
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
-    const r = await chat({ models: ai.models, messages, tools: tools.definitions, timeoutMs: ai.timeoutMs });
+    const r = await ask({ models: ai.models, messages, tools: tools.definitions, timeoutMs: ai.timeoutMs });
     if (!r.ok) {
       if (!ctx.flags.replied) await sendText(event.from, fallback);
       return;
