@@ -79,6 +79,12 @@ concerné. Le format HH:MM est validé pour tous dès qu'une heure est présente
 Zéro impact : course (`deliveryGroupKey` → `null` en retrait), `total` (pas de
 `delivery.prix`), DB (colonne JSONB — pas de migration).
 
+### Adresse de livraison — facultative
+
+`delivery.location` n'est **jamais** exigée, même livrée (décision du 24/12/2026) : le client
+peut donner seulement une description (`note`) ou une note vocale (`voiceNoteUri`). Avant, le
+serveur refusait ces commandes que l'app laissait passer : commande jamais créée.
+
 ### Téléphone de contact — requis en retrait
 
 `delivery.phone` est **requis pour une commande en retrait** (`delivery.status !== true`) :
