@@ -54,7 +54,7 @@ exports.postTransactionService = async (data, req) => {
       return { success: false, httpStatus: 400, message: expressError };
     }
 
-    // Livraison : numéro de contact + description ou note vocale (décision du 24/12/2026).
+    // Livraison : numéro + description, ou adresse avec note vocale (décision du 24/12/2026).
     const contactError = validateDeliveryContact(items);
     if (contactError) {
       log.warn(`${logPrefix} ❌ Livraison incomplète: ${contactError}`);

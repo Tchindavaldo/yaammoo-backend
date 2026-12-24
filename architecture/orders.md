@@ -79,11 +79,12 @@ concerné. Le format HH:MM est validé pour tous dès qu'une heure est présente
 Zéro impact : course (`deliveryGroupKey` → `null` en retrait), `total` (pas de
 `delivery.prix`), DB (colonne JSONB — pas de migration).
 
-### Livraison — numéro, et description ou note vocale, obligatoires
+### Livraison — numéro et lieu obligatoires
 
 Décision du 24/12/2026, pour une commande livrée (`delivery.status === true`) :
-`delivery.phone` est **obligatoire**, ainsi que `delivery.note` (description du lieu) **ou**
-`voiceNoteUri` (note vocale). `delivery.location` est facultative et ne suffit jamais seule.
+`delivery.phone` est **obligatoire**, ainsi que le lieu : `delivery.note` (description)
+**ou** `delivery.location` (adresse) **avec** `voiceNoteUri` (note vocale). Adresse seule ou
+note vocale seule : refusé.
 
 Contrôle : `validateDeliveryContact()` (`utils/validator/validateDeliveryContact.js`), dans
 `postTransaction.service` **avant tout paiement** (400, message affichable). Jamais dans

@@ -128,8 +128,8 @@ exports.validateOrder = (data, checkRequired = true, formatErrors = true) => {
       });
     }
 
-    // `delivery.location` est FACULTATIVE (décision du 24/12/2026). Le numéro et la
-    // description (ou note vocale), obligatoires, sont contrôlés AVANT le paiement par
+    // `delivery.location` n'est pas exigée ici (décision du 24/12/2026). Le numéro et le
+    // lieu (description, ou adresse + note vocale) sont contrôlés AVANT le paiement par
     // `validateDeliveryContact` : refuser ici laisserait un client payé sans commande.
 
     // Vérifier que le numéro de téléphone est fourni lorsque la livraison est activée
