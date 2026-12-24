@@ -61,6 +61,13 @@ exports.getLightByDriverAndStatus = async (driverId, status) => {
   return (data || []).map(r => ({ id: r.id, userId: r.user_id }));
 };
 
+/** Ce livreur a-t-il une commande de ce client à l'un de ces statuts ? (chat livreur <-> client) */
+exports.existsForDriverAndClient = async (driverId, userId, statuses) => {
+  const { data, error } = await alive(supabase.from(TABLE).select('id').eq('driver_id', driverId).eq('user_id', userId).in('status', statuses)).limit(1);
+  if (error) throw error;
+  return (data || []).length > 0;
+};
+
 /**
  * Query flexible (équivalent du repo Firestore).
  */

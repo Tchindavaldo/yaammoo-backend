@@ -29,6 +29,12 @@ const options = {
           scheme: 'bearer',
           bearerFormat: 'JWT',
         },
+        callSecret: {
+          type: 'apiKey',
+          in: 'header',
+          name: 'x-call-secret',
+          description: "Clé d'un appel, reçue avec lui. Propre à l'appel et au côté (appelant ou appelé).",
+        },
       },
       schemas: {
         User: {
@@ -436,6 +442,8 @@ const options = {
     './src/routes/smsRoutes.js',
     // Absents jusqu'ici : leurs endpoints n'apparaissaient pas dans /api-docs.
     './src/routes/driverRoutes.js',
+    './src/routes/docs/callRoutes.docs.js',
+    './src/routes/docs/chatRoutes.docs.js',
     './src/routes/ratingRoutes.js',
     './src/routes/walletRoutes.js',
     './src/routes/settingsRoutes.js',

@@ -22,6 +22,7 @@ Gestion centralisée configuration, variables d'environnement, secrets (clés AP
 | `whatsapp.js`          | Module WhatsApp : URL, clé API, secret     |
 | `openrouter.js`        | OpenRouter (agent IA WhatsApp) : URL, clé  |
 | `deliveryCode.js`      | Secret des codes de livraison (QR)         |
+| `agora.js`             | Appels vocaux : identifiants du projet Agora |
 
 ### `.env` (gitignoré)
 
@@ -60,6 +61,16 @@ SETTINGS_CACHE_TTL_MS=30000
 BIRD_API_KEY=bk_us1_xxxx...              # région et URL déduites de la clé
 # BIRD_REGION=us1                        # optionnel, surcharge la région déduite
 # BIRD_API_URL=https://us1.platform.bird.com  # optionnel, si Bird change de domaine
+
+# Agora — voix des appels livreur <-> client (console Agora > projet, 32 caractères
+# hexadécimaux chacun). Absents : appels coupés, bouton caché. Réglages en base :
+# settings_app, clés `call*`. Voir architecture/calls.md
+AGORA_APP_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx            # envoyé aux téléphones
+AGORA_APP_CERTIFICATE=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx   # SECRET : signe les jetons et clés d'appel
+
+# Site dont les liens /shop/<id> ouvrent l'app : lien d'appel envoyé au livreur sur
+# WhatsApp. NON secret : posé dans fly.toml et fly.dev.toml. Absent : fiche sans lien.
+APP_LINK_URL=https://yaammoo.rauval.com
 
 # Module WhatsApp de rauval-backend (appli « Yaammoo ») — architecture/whatsapp.md
 # Délai des appels en base : settings_app.whatsapp_timeout_ms
