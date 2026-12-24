@@ -86,7 +86,7 @@ client ; **rien ne part tout seul**, la page attend le bouton « Appeler ».
 
 - Adresse `/shop/…` : déjà associée à l'app (iPhone et Android), donc aucun changement du
   site. Sans l'app, elle ouvre la boutique.
-- Envoyé seulement si le livreur a un téléphone dans `call_devices` (app installée et
+- Envoyé seulement si le livreur a un téléphone dans `user_call_devices` (app installée et
   connectée, avec les appels) et si les appels sont activés. Sinon la fiche part sans lien :
   le numéro du client y figure déjà.
 - Envoyé au départ : bouton « Je pars en livraison », agent IA (`start_delivery`), et fiche

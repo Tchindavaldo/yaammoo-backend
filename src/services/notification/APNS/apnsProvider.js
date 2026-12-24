@@ -41,7 +41,7 @@ exports.getProvider = () => {
 };
 
 /** Identifiant de l'app iOS, cible (`topic`) des pushes. */
-exports.bundleId = () => process.env.APNS_BUNDLE_ID || 'com.yaammoo.app';
+exports.bundleId = () => process.env.APNS_BUNDLE_ID || 'com.rauval.yaammoo';
 
 /** Raison d'échec renvoyée par Apple pour un appareil. */
 exports.failureReason = fail => fail.response?.reason || fail.error?.message || 'unknown';
