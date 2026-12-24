@@ -121,7 +121,8 @@ exports.OrderFields = {
       phone: { type: 'string', required: false },
       voiceNoteUri: { type: 'string', required: false },
       record: { type: 'string', required: false },
-      // Description du lieu. REQUISE au paiement en livraison (validateDeliveryContact.js).
+      // Description du lieu. En livraison, `note` OU `voiceNoteUri` REQUISE au paiement
+      // (validateDeliveryContact.js).
       note: { type: 'string', required: false },
     },
   },

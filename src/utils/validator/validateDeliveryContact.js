@@ -1,9 +1,10 @@
 // ============================================================================
-// validateDeliveryContact — Numéro et description obligatoires en livraison
+// validateDeliveryContact — Numéro + description OU note vocale en livraison
 // ============================================================================
 // Décision du 24/12/2026 : une commande LIVRÉE porte un numéro de contact
-// (`delivery.phone`) et une description du lieu (`delivery.note`). L'adresse
-// (`delivery.location`) et la note vocale restent facultatives.
+// (`delivery.phone`) et de quoi trouver le lieu : une description (`delivery.note`)
+// OU une note vocale (`delivery.voiceNoteUri`). L'adresse (`delivery.location`)
+// est facultative et ne suffit jamais seule.
 //
 // Contrôlé AVANT le paiement seulement, jamais dans `validateOrder` : celui-ci
 // tourne aussi APRÈS l'encaissement (création de la commande), où un refus
@@ -27,7 +28,7 @@ function validateDeliveryContact(items) {
     if (!delivery || delivery.status !== true) continue;
 
     if (isBlank(delivery.phone)) return 'Indiquez un numéro de contact pour la livraison.';
-    if (isBlank(delivery.note)) return 'Décrivez le lieu de livraison (ex : porte bleue, 2ème étage).';
+    if (isBlank(delivery.note) && isBlank(delivery.voiceNoteUri)) return 'Ajoutez une description ou une note vocale du lieu de livraison.';
   }
 
   return null;
