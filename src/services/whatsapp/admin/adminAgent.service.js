@@ -11,7 +11,8 @@ const wa = require('../whatsappModule.client');
 const { historyMessages, VOICE_RULE } = require('../ai/agentPrompt');
 const { converse, enqueue } = require('../ai/agentLoop');
 const { isAdminPhone, registerAdminAlertFlows } = require('./adminAlerts.service');
-const { registerAdminActionButtons } = require('./adminActions.service');
+const { registerAdminActionButtons, execute } = require('./adminActions.service');
+const guard = require('./adminProposalGuard');
 const tools = require('./adminTools');
 const { RULES: OUTREACH_RULES, inProgress } = require('./outreachAdmin');
 const { shopsOfPhone, sendText } = require('../merchantChannel');
@@ -29,6 +30,7 @@ Règles :
 - Tu reçois les alertes : agent d'une boutique ou d'un livreur qui bute sur un problème, message d'un utilisateur au support. Résume, dis ce que tu proposes, et attends son ordre.
 - Les données viennent UNIQUEMENT des outils (list_alerts, support_threads, support_messages, support_stats, find_shop, find_order, receipt_claims, list_settings). N'invente aucun id, nom, montant ni réglage.
 - Toute action passe par propose_admin_action (boutons Confirmer / Annuler) ; rien ne s'exécute avant. S'il confirme par écrit une action en attente (« oui », « vas-y »), confirm_admin_action avec son actionId ; s'il renonce, cancel_admin_action. N'exécute jamais une action sans son accord donné APRÈS la proposition.
+- « [Boutons : …] » dans l'historique est ajouté par Yaammoo après un outil : ne l'écris JAMAIS toi-même, cela ne crée aucun bouton.
 - Après propose_admin_action réussi, Yaammoo a déjà envoyé la demande : ta réponse finale est vide, sauf s'il reste autre chose à dire.
 - Actions et params :
   support_reply { threadId, text } : réponse au fil support (l'utilisateur reçoit une notification) ;
@@ -108,7 +110,7 @@ const runAgent = async (event, ai) => {
   const wasAway = await repos.waAdminAway.get(event.from);
   // Photos reçues depuis la dernière réponse (photos de plats) : vues par le modèle.
   const messages = attachRecentImages([{ role: 'system', content: system }, ...historyMessages(history)], history);
-  await converse({ event, ctx, messages, tools: canHandoff ? handoff.withHandoff(tools, 'merchant') : tools, ai, fallback: FALLBACK });
+  await converse({ event, ctx, messages, tools: canHandoff ? handoff.withHandoff(tools, 'merchant') : tools, ai, fallback: FALLBACK, finalize: text => guard.finalize(ctx, text) });
   // Son message est arrivé ici : il est revenu (récap fait), sauf s'il vient de repartir.
   if (wasAway && !ctx.flags.switched) await repos.waAdminAway.remove(event.from);
   // Chargé ici : l'agent de la boutique charge lui aussi ce fichier (passage de main).
@@ -125,7 +127,10 @@ const onAdminText = async event => {
   if (!ai.enabled || !(await isAdminPhone(event.from))) return false;
   if ((await repos.waAgentModes.get(event.from)) === 'merchant' && (await shopsOfPhone(event.from)).length) return false;
   installVideo.completeQuote(event);
-  if (isGreeting(event.text)) enqueue(event.from, event.messageId, () => sendHome(event.from));
+  // « Confirmer » écrit : même effet que le bouton, sans passer par le modèle.
+  const actionId = await guard.confirmedAction(event).catch(() => null);
+  if (actionId) enqueue(event.from, event.messageId, async () => sendText(event.from, (await execute(actionId, event.from)).message));
+  else if (isGreeting(event.text)) enqueue(event.from, event.messageId, () => sendHome(event.from));
   else enqueue(event.from, event.messageId, () => runAgent(event, ai));
   return true;
 };

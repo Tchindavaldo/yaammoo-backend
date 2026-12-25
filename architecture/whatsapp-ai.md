@@ -203,7 +203,12 @@ Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp
    `support_threads`, `support_messages`, `support_stats` par catégorie, `find_shop`,
    `find_order` sur toutes les boutiques, `list_settings`) et **super-actions toujours
    confirmées** (`propose_admin_action` -> boutons `<id>:adm_yes|adm_no`, table
-   `wa_admin_actions`, close avant d'agir, 24 h max) :
+   `wa_admin_actions`, close avant d'agir, 24 h max). Garde-fous (`admin/adminProposalGuard.js`,
+   25/12/2026) : une proposition ÉCRITE par le modèle (« [Boutons : Confirmer / Annuler] »,
+   « souhaitez-vous que je l'envoie ? ») n'est jamais envoyée telle quelle : elle devient une
+   vraie demande à boutons (restaurant et texte certains) ou le modèle recommence ;
+   « Confirmer » écrit exécute l'action du message cité, ou la seule en attente, sans passer
+   par le modèle. Boutons écrits à la main : refusés pour tous les agents (`ai/agentLoop.js`) :
 
 | Action | Exécution |
 |---|---|
