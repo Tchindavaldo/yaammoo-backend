@@ -115,6 +115,8 @@ const KEYS = {
   RELAY_DEFAULT_LEAD_MINUTES: 'relay_default_lead_minutes',
   // Migration 109 : stock posé sur un plat créé par l'agent relais (le marchand ne le donne pas).
   RELAY_DEFAULT_STOCK: 'relay_default_stock',
+  // Migration 122 : emballage ajouté aux plats d'une boutique relais qui n'en propose pas (F, 0 = aucun).
+  RELAY_PACKAGING_PRICE: 'relay_packaging_price',
   // Migration 110 : commandes de l'agent relais (délais en minutes) et part du livreur.
   RELAY_DRIVER_SHARE_PERCENT: 'relay_driver_share_percent',
   RELAY_REMINDER_MINUTES: 'relay_reminder_minutes',
@@ -259,6 +261,7 @@ const KEY_CATEGORY = {
   [KEYS.RELAY_LOGIN_CODE_PHONE]: 'app',
   [KEYS.RELAY_DEFAULT_LEAD_MINUTES]: 'app',
   [KEYS.RELAY_DEFAULT_STOCK]: 'app',
+  [KEYS.RELAY_PACKAGING_PRICE]: 'app',
   [KEYS.RELAY_DRIVER_SHARE_PERCENT]: 'app',
   [KEYS.RELAY_REMINDER_MINUTES]: 'app',
   [KEYS.RELAY_SWITCH_MINUTES]: 'app',
@@ -410,6 +413,7 @@ const FALLBACKS = {
   [KEYS.RELAY_DEFAULT_LEAD_MINUTES]: 20,
   // Disponibilité vérifiée à chaque commande auprès du marchand : stock large par défaut.
   [KEYS.RELAY_DEFAULT_STOCK]: 20,
+  [KEYS.RELAY_PACKAGING_PRICE]: 200,
   // Décisions du 22/12/2026 : 60 % de la course au livreur relais ; relance 5 min,
   // bascule 10 min, remboursement 15 min, suivi toutes les 10 min.
   [KEYS.RELAY_DRIVER_SHARE_PERCENT]: 60,

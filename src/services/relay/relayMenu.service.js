@@ -20,6 +20,7 @@ const repos = require('../../repositories');
 const { send } = require('../whatsapp/merchantChannel');
 const { onSendFailed } = require('../whatsapp/webhookEvents.service');
 const { getRelaySettings } = require('../settings/settings.service');
+const { DEFAULT_NAME, isPackaging, shopPackaging } = require('./packaging');
 const { typeOf, sortLine, categoryOf, perSize, extraAppliesTo, countText } = require('./menuSorting');
 
 // Erreur Meta « message hors fenêtre de 24 h » : seul un template passe.
@@ -108,7 +109,7 @@ exports.checkPlats = async (relay, plats) => {
   const list = [];
   const already = [];
   for (const d of Array.isArray(plats) ? plats : []) {
-    const nom = String(d?.nom || '').trim().slice(0, 80);
+    const nom = /^(les )?emballages?$/i.test(String(d?.nom || '').trim()) ? DEFAULT_NAME : String(d?.nom || '').trim().slice(0, 80);
     const type = typeOf(d);
     const prix = (Array.isArray(d?.prix) ? d.prix : []).filter(p => Number.isInteger(p?.prix));
     if (!nom) errors.push('Un plat sans nom.');
@@ -161,7 +162,7 @@ const withExtras = (current, extras, category) => {
  * @returns {Promise<{ ok, crees, echecs, resume } | { error }>} `crees` = noms, `resume` = « 24 plat(s), … »
  */
 exports.createMenus = async relay => {
-  const list = Array.isArray(relay.pendingMenu) ? relay.pendingMenu : [];
+  const list = Array.isArray(relay.pendingMenu) ? [...relay.pendingMenu] : [];
   if (!list.length) return { error: 'Aucune liste en attente : relis le menu du marchand et propose-le d’abord.' };
   // Close AVANT d'agir : un second « oui » ne recrée rien.
   await repos.relayShops.setMenuState(relay.fastFoodId, { menuState: 'menu_created', pendingMenu: null });
@@ -170,6 +171,9 @@ exports.createMenus = async relay => {
   const { defaultMenuImage } = require('../whatsapp/ai/menuActions');
   const [image, { defaultStock }, fastFood] = await Promise.all([defaultMenuImage(), getRelaySettings(), repos.fastfoods.getById(relay.fastFoodId)]);
   const existing = await repos.menus.getByFastFood(relay.fastFoodId);
+  // Plats ajoutés plus tard : l'emballage déjà connu de la boutique les suit.
+  const known = existing.map(m => shopPackaging(m.extra)).find(Boolean);
+  if (known && !list.some(d => isPackaging(d.nom))) list.push({ nom: known.name, type: 'extra', prix: [{ prix: Number(known.prix) }] });
   const [dishes, drinks, extras] = ['plat', 'boisson', 'extra'].map(t => list.filter(d => typeOf(d) === t));
   const done = [];
   const failed = [];

@@ -51,6 +51,7 @@ exports.definitions = [
     ['commande', 'numeroPaiement']
   ),
   fn('commande_prix', "Le marchand annonce un prix plus cher pour le plat d'une commande.", { commande, prixUnitaire: { type: 'integer', description: 'Nouveau prix d’UNE portion, en FCFA' } }, ['commande', 'prixUnitaire']),
+  fn('commande_emballage', "Le marchand demande un prix pour l'emballage d'une commande, en plus des plats.", { commande, prixEmballage: { type: 'integer', description: "Prix de l'emballage pour TOUTE la commande, en FCFA" } }, ['commande', 'prixEmballage']),
   fn('commande_indisponible', "Le marchand dit que le plat d'une commande n'est pas disponible.", { commande }, ['commande']),
   fn('commande_prete', 'Le marchand dit que la commande est prête : notre livreur va passer la récupérer.', { commande }, ['commande']),
   fn(
@@ -76,6 +77,7 @@ const handlers = {
   },
   commande_disponible: (ctx, { commande: ref, numeroPaiement }) => relayOrders.confirmAvailable(ctx.phone, ref, numeroPaiement),
   commande_prix: (ctx, { commande: ref, prixUnitaire }) => relayOrders.reportPrice(ctx.phone, ref, prixUnitaire),
+  commande_emballage: (ctx, { commande: ref, prixEmballage }) => require('./relayPackaging.service').reportPackaging(ctx.phone, ref, prixEmballage),
   commande_indisponible: (ctx, { commande: ref }) => relayOrders.reportUnavailable(ctx.phone, ref),
   commande_prete: (ctx, { commande: ref }) => relayOrders.markReady(ctx.phone, ref),
   alert_admin: async (ctx, { resume }) => {

@@ -38,6 +38,7 @@
 // donne 25,71). Le prix réel est servi tel quel depuis la base.
 // ============================================================================
 
+const { withAutoPackaging } = require('../relay/packaging');
 const { grossUpForPaymentFees, paymentFeePercentOf } = require('./paymentFees');
 const { toNumber } = require('../../utils/toNumber');
 // Lecture des zones (périodique / express) : sortie dans `deliveryZones.js` (R3).
@@ -406,7 +407,13 @@ function applyDisplayPricing(fastfood, pricing, raw = false) {
   if (raw) return { ...fastfood, pricing: meta };
 
   const opts = { surcharge, pricing, rounding, marginByBrut: !zoneInPrice, platformDelivered };
-  const menus = Array.isArray(fastfood.menus) ? fastfood.menus.map(m => applyDisplayPricingToMenu(m, opts)) : fastfood.menus;
+  // Boutique relais : un emballage coché d'avance sur chaque plat, celui de la boutique ou celui de
+  // la plateforme (`rawPrice: 0`, relay-shops.md « Emballage »).
+  const view = m => {
+    const priced = applyDisplayPricingToMenu(m, opts);
+    return platformDelivered && !zoneInPrice && priced ? { ...priced, extra: withAutoPackaging(priced.extra, pricing?.relayPackagingPrice) } : priced;
+  };
+  const menus = Array.isArray(fastfood.menus) ? fastfood.menus.map(view) : fastfood.menus;
 
   // Régime PLATEFORME uniquement : les zones express portent leurs frais. En
   // régime fastfood, la course est facturée au tarif réel et ses frais sont déjà
