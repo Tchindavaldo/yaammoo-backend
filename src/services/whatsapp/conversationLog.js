@@ -17,8 +17,9 @@ const TEMPLATE_LABEL = {
   yam_livreur_ajoute: 'Livreur ajouté par la boutique (boutique)',
   yam_menu_du_jour: 'Menu du jour à confirmer (boutique ; bouton Voir mon menu)',
   yam_marchand_invitation: 'Invitation à créer sa boutique (prénom)',
-  yam_alerte_admin: "Alerte aux administrateurs (qui, problème ; bouton Voir)",
+  yam_alerte_admin: 'Alerte aux administrateurs (qui, problème ; bouton Voir)',
   yam_relais_menu_jour: 'Bonjour, quel est le menu du jour ?',
+  yam_demarchage_retrait: "Bonjour au nom de l'assistant de Yaammoo : notre livreur peut-il venir récupérer une commande sur place, et dans quelle ville et quel quartier est le restaurant ?",
 };
 
 /** Texte lisible d'un message envoyé (corps du module WhatsApp). */
@@ -68,7 +69,7 @@ const add = async row => {
 /** Message envoyé à une boutique. `author` : 'system' (flux automatiques) ou 'ai'. */
 exports.logOutbound = (body, { author = 'system', messageId = null } = {}) => add({ phone: body.to, direction: 'out', author, kind: body.type, body: outboundText(body), messageId });
 
-/** Message reçu : journalisé seulement s'il vient d'un super-administrateur, du numéro d'une boutique WhatsApp, d'un de ses livreurs, d'un marchand approché ou d'un marchand relais. */
+/** Message reçu : journalisé seulement s'il vient d'un super-administrateur, du numéro d'une boutique WhatsApp, d'un de ses livreurs, d'un marchand approché, d'un marchand relais ou d'un restaurant démarché. */
 exports.logInbound = async event => {
   let author = null;
   try {
@@ -83,6 +84,8 @@ exports.logInbound = async event => {
     else if (await repos.waRecruits.get(event.from)) author = 'recruit';
     // Marchand d'une boutique relais (agent relais, migration 109).
     else if (await repos.relayShops.getByPhone(event.from).catch(() => null)) author = 'relay';
+    // Restaurant démarché (migration 115), même arrêté : l'administrateur voit ce qu'il écrit.
+    else if (await repos.waOutreach.get(event.from).catch(() => null)) author = 'outreach';
   } catch (e) {
     return console.error(`❌ [WHATSAPP] journal de conversation (${event.from}) : ${e.message}`);
   }

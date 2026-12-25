@@ -1,0 +1,87 @@
+# Démarchage des restaurants par WhatsApp (migration 115)
+
+Le super-administrateur donne l'ordre à l'agent admin ; un **agent à part** (`services/whatsapp/outreach/`)
+écrit aux restaurants qui ne connaissent pas Yaammoo. Décisions du 25/12/2026 : rien n'est
+automatique ; chaque message d'un restaurant est transmis à l'administrateur avec des réponses
+proposées, et rien ne repart sans sa validation (mode `manual`, défaut depuis la migration 117) ;
+pas de limite d'envois par jour.
+
+**Pourquoi un agent à part** : l'agent admin ne parle qu'à l'administrateur, comme pour l'agent des
+boutiques et l'agent relais. L'agent de recrutement (migration 106) commence par une invitation à
+vendre sur l'app : il n'intervient ici qu'après l'accord du restaurant.
+
+## Règles tenues par le code (pas seulement par les consignes du modèle)
+
+| Règle | Où |
+|---|---|
+| Aucun premier message sans ordre ; liste complète envoyée AVANT les boutons Confirmer / Annuler | `outreachAdmin.actions.outreach_send` (`detail`), `adminActions.propose` |
+| Un seul premier message par restaurant (nouvel essai seulement s'il n'a pas été livré), réservé en base avant l'envoi | `waOutreach.claimFirstSend` |
+| Plafond par jour (heure de Douala), relu avant chaque envoi | `outreach_daily_cap` (1000 = sans limite en pratique ; 0 = coupé ; clé absente = 0) |
+| Aucune réponse sans validation (mode `manual`), notes vocales et boutons compris ; texte exact montré avant Confirmer | `outreachAgent.reportWithDrafts`, `outreachDraft.service`, `voiceNotes.listen`, `outreach_reply` |
+| Modèle non approuvé sur le numéro d'envoi : rien n'est proposé | `outreach.planSend` |
+| L'application n'est expliquée qu'à un restaurant intéressé : proposition et explication sont des textes fixes ; un accord écrit doit citer un message réellement reçu ; un texte du modèle ou dicté qui en parle avant est refusé | `outreachTools.present_app`, `outreachTexts.isPitch`, `outreachAgent.finalize`, `outreach_reply` |
+| La première réponse dit qui écrit et comment arrêter | `outreachAgent.finalize` |
+| STOP ou refus : plus aucun message, sans accusé, même pour les autres agents | `outreachAgent.onStop`, `merchantChannel.send` |
+| Menu et logo : accord daté avec sa preuve, exigé pour `relay_create` | `menu_consent_at`, `logo_consent_at`, `media_consent_proof`, `adminActions.outreachBlock` |
+
+## Réponses proposées (mode `manual`)
+
+`outreachDraft.draft` lit la conversation et propose 2 ou 3 réponses (texte exact, ou message fixe :
+`application`, `presentation`, `essai`, `menu_logo`), sans rien envoyer ; elles suivent le message du
+restaurant dans le compte rendu. L'administrateur en choisit une, la corrige ou dicte la sienne ;
+l'agent admin montre le texte exact puis les boutons (`outreach_reply`). L'adresse et la récupération
+sont enregistrées au passage. Accord écrit : `outreach_reply { question: "presentation", accord }`, ou
+`outreach_consent` (menu, logo), avec ses mots exacts retrouvés dans un message reçu. Modèle
+indisponible : le message est transmis sans proposition.
+
+## Déroulé
+
+Étapes visées par les propositions en mode `manual`, suivies seul par l'agent en mode `auto` (en
+`manual`, l'agent de recrutement ne prend jamais la main).
+
+1. Liste : `outreach_add` (agent admin) ou import SQL. Rien n'est envoyé.
+2. `outreach_send` : ouverture `retrait` par défaut (`yam_demarchage_retrait`) : salutation, notre
+   livreur peut-il récupérer une commande sur place (`save_pickup`), et dans quelle ville et quel
+   quartier (`save_location`), sans insister. Ouverture `menu` (`yam_relais_menu_jour`) sur demande.
+3. Au bout de combien de temps une commande est prête (`save_prep_time`, `prep_time`, migration 118).
+4. Application proposée (texte fixe, boutons). Intéressé : explication fixe, « Voulez-vous l'essayer ? ».
+   Oui : statut `app` (en `auto`, l'agent de recrutement prend la suite : vidéos, création de la boutique).
+5. Pas intéressé, option de secours : son accord pour son nom, son logo et son menu avec les prix ;
+   commandes transmises sur WhatsApp, récupérées par notre livreur. Oui : accord daté (`relay_ok`),
+   on demande le menu et le logo ; l'administrateur crée la boutique avec `relay_create`. Non : arrêt.
+
+`outreachTexts.nextStep` calcule la prochaine étape : donnée au modèle et affichée dans le compte
+rendu. L'administrateur peut la sauter ou discuter librement.
+
+Statuts : `to_contact`, `contacted`, `talking`, `app`, `relay_ok`, `failed`, `stopped`.
+
+## Pilotage par l'administrateur (`admin/outreachAdmin.js`)
+
+Lecture et réglage : `outreach_list`, `outreach_conversation`, `outreach_templates`, `outreach_add`,
+`outreach_guide` (mode auto ou manuel, consigne). Confirmées : `outreach_send`, `outreach_reply`
+(réponse choisie ou dictée, ou message fixe), `outreach_consent`, `outreach_reopen` (seulement si le
+restaurant a réécrit après son arrêt). Mode `auto` (l'agent répond seul à UN restaurant) : seulement
+s'il le demande clairement.
+
+Compte rendu (`outreach.report`) : tous les messages échangés depuis le dernier (`reported_at`), à
+l'administrateur qui a lancé l'envoi. Sa fenêtre de 24 h fermée : alerte `yam_alerte_admin`.
+
+## Aiguillage
+
+STOP et numéros arrêtés avant tous les agents de marchands ; conversation après l'agent relais, avant
+l'agent de recrutement. Notes vocales : comme un marchand relais (pas de boutons de confirmation).
+
+## Numéro d'envoi
+
+`outreach_sender` = `main` : le numéro de Yaammoo de l'environnement. Des signalements peuvent faire
+baisser la qualité de ce numéro, voire le bloquer : commandes des boutiques WhatsApp et codes de
+connexion ([auth-phone.md](./auth-phone.md)) partiraient du même. `dedicated` : un numéro à part, une
+autre appli du module (un numéro par appli) dont le relais pointe vers `/whatsapp/webhook`, avec les
+secrets `WHATSAPP_OUTREACH_API_KEY` et `WHATSAPP_OUTREACH_WEBHOOK_SECRET`. Le numéro qui a écrit en
+premier à un restaurant (`channel`) garde toute sa conversation. Les modèles sont propres à chaque numéro.
+
+## Modèles
+
+`node scripts/submit-outreach-template.js status` : numéro d'envoi et état (lecture seule). Sans
+argument : liste d'abord, puis soumet seulement les modèles absents (`yam_demarchage_retrait`,
+`yam_relais_menu_jour`, et `yam_relais_commande` pour les commandes qui suivent).

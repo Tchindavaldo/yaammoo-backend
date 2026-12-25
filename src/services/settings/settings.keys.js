@@ -84,6 +84,11 @@ const KEYS = {
   OTP_EXPIRES_IN_SECONDS: 'otp_expires_in_seconds',
   OTP_DEFAULT_COUNTRY_CODE: 'otp_default_country_code',
   OTP_BIRD_TIMEOUT_MS: 'otp_bird_timeout_ms',
+  // Migration 114 : code de connexion envoyé depuis le numéro WhatsApp de Yaammoo, Bird en secours.
+  OTP_WHATSAPP_OWN_NUMBER: 'otp_whatsapp_own_number',
+  OTP_WHATSAPP_TEMPLATE: 'otp_whatsapp_template',
+  // Migration 116 : renvois depuis ce numéro avant de passer à Bird.
+  OTP_WHATSAPP_MAX_RESENDS: 'otp_whatsapp_max_resends',
   // Suppression admin de boutiques (migration 048). La rétention décide du délai
   // pendant lequel une suppression reste annulable : il doit pouvoir s'allonger
   // à chaud, typiquement pour sauver une boutique dont les 30 jours expirent.
@@ -116,6 +121,9 @@ const KEYS = {
   RELAY_SWITCH_MINUTES: 'relay_switch_minutes',
   RELAY_CANCEL_MINUTES: 'relay_cancel_minutes',
   RELAY_FOLLOWUP_MINUTES: 'relay_followup_minutes',
+  // Migration 115 : démarchage WhatsApp. Premiers messages par jour ; numéro d'envoi.
+  OUTREACH_DAILY_CAP: 'outreach_daily_cap',
+  OUTREACH_SENDER: 'outreach_sender',
   // Module WhatsApp de rauval-backend (migration 085) : délai max d'un appel.
   WHATSAPP_TIMEOUT_MS: 'whatsapp_timeout_ms',
   // Migration 087 : minutes sans réponse avant le rappel WhatsApp d'une nouvelle commande.
@@ -192,6 +200,9 @@ const KEY_CATEGORY = {
   [KEYS.OTP_EXPIRES_IN_SECONDS]: 'auth',
   [KEYS.OTP_DEFAULT_COUNTRY_CODE]: 'auth',
   [KEYS.OTP_BIRD_TIMEOUT_MS]: 'auth',
+  [KEYS.OTP_WHATSAPP_OWN_NUMBER]: 'auth',
+  [KEYS.OTP_WHATSAPP_TEMPLATE]: 'auth',
+  [KEYS.OTP_WHATSAPP_MAX_RESENDS]: 'auth',
 
   // pricing — composition des prix et marges
   [KEYS.PLATFORM_MARGIN]: 'pricing',
@@ -249,6 +260,8 @@ const KEY_CATEGORY = {
   [KEYS.RELAY_SWITCH_MINUTES]: 'app',
   [KEYS.RELAY_CANCEL_MINUTES]: 'app',
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 'app',
+  [KEYS.OUTREACH_DAILY_CAP]: 'app',
+  [KEYS.OUTREACH_SENDER]: 'app',
   [KEYS.WHATSAPP_TIMEOUT_MS]: 'app',
   [KEYS.WHATSAPP_REMINDER_MINUTES]: 'app',
   [KEYS.AI_MODELS]: 'app',
@@ -364,6 +377,10 @@ const FALLBACKS = {
   [KEYS.OTP_EXPIRES_IN_SECONDS]: 600,
   [KEYS.OTP_DEFAULT_COUNTRY_CODE]: '237',
   [KEYS.OTP_BIRD_TIMEOUT_MS]: 15000,
+  // Clé absente : tout par Bird (modèle Meta pas forcément approuvé).
+  [KEYS.OTP_WHATSAPP_OWN_NUMBER]: false,
+  [KEYS.OTP_WHATSAPP_TEMPLATE]: 'yam_code_connexion',
+  [KEYS.OTP_WHATSAPP_MAX_RESENDS]: 5,
   // Rétention : le repli va dans le sens qui PROTÈGE la donnée. Une clé absente
   // ou illisible ne doit jamais raccourcir le délai — elle l'allonge (90 j).
   // Purger trop tôt est irréversible ; purger trop tard ne coûte que du stockage.
@@ -394,6 +411,9 @@ const FALLBACKS = {
   [KEYS.RELAY_SWITCH_MINUTES]: 10,
   [KEYS.RELAY_CANCEL_MINUTES]: 15,
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 10,
+  // Clé absente : aucun démarchage ne part.
+  [KEYS.OUTREACH_DAILY_CAP]: 0,
+  [KEYS.OUTREACH_SENDER]: 'main',
   // Module WhatsApp : 15 s, comme le module lui-même.
   [KEYS.WHATSAPP_TIMEOUT_MS]: 15000,
   // Rappel d'une nouvelle commande sans réponse : 10 min (exemple du template).

@@ -1,0 +1,71 @@
+// Textes FIXES du démarchage WhatsApp (migration 115) : modèles du premier message, questions
+// d'accord, présentation de l'application, et contrôles de texte (STOP, présentation
+// commerciale). Le modèle IA ne rédige jamais ces textes : ils portent l'accord du restaurant.
+// Doc : architecture/whatsapp-outreach.md.
+const relayMenu = require('../../relay/relayMenu.service');
+
+/** Modèles Meta du premier message, par ouverture (scripts/submit-outreach-template.js). */
+exports.OPENINGS = {
+  retrait: {
+    template: 'yam_demarchage_retrait',
+    text: "Bonjour, ici l'assistant de Yaammoo. Si nous passons une commande chez vous, est-ce que notre livreur peut venir la récupérer sur place ? Si oui, vous êtes dans quelle ville et quel quartier ? Répondez STOP pour ne plus recevoir de message.",
+  },
+  menu: { template: relayMenu.TEMPLATE, text: relayMenu.FIRST_MESSAGE },
+};
+exports.DEFAULT_OPENING = 'retrait';
+
+exports.INTRO = "Ici l'assistant de Yaammoo, un service qui commande des repas pour ses clients.";
+exports.STOP_LINE = 'Répondez STOP pour ne plus recevoir de message.';
+/** Première réponse à un restaurant : dit qui écrit et comment arrêter. */
+exports.firstReply = text => `${/yaammoo/i.test(text) ? '' : `${exports.INTRO}\n`}${text}\n\n${exports.STOP_LINE}`;
+
+exports.APP_QUESTION = 'Nous avons une application, Yaammoo, où nous intégrons des restaurants et où les clients passent leurs commandes. Seriez-vous intéressé pour y ajouter le vôtre ?';
+exports.APP_PRESENTATION =
+  "Merci. Voici comment ça se passe : vous installez l'application, vous y mettez votre menu avec vos prix, et vous y recevez les commandes. Vous gérez vous-même vos plats, vos commandes et vos livreurs.\n\nVoulez-vous l'essayer ? Je vous guide pas à pas.";
+/** Option de secours : l'application ne l'intéresse pas. */
+exports.MEDIA_QUESTION =
+  "Pas de souci. Il y a une autre possibilité, sans rien installer : seriez-vous d'accord que nous utilisions votre nom, votre logo et votre menu avec les prix dans notre application ? Dès qu'un client commande, nous vous transmettons la commande ici, sur WhatsApp, et notre livreur passe la récupérer pour la livrer au client.";
+exports.MEDIA_THANKS = "Merci, c'est noté. Pouvez-vous m'envoyer votre menu avec les prix, et une photo de votre logo ?";
+exports.APP_NEXT = 'Parfait. Avez-vous un téléphone Android ou un iPhone ?';
+
+/** Messages fixes que l'administrateur peut faire envoyer (outreach_reply { question }) : ce que c'est, et le texte. */
+exports.QUESTIONS = {
+  application: { label: "proposer l'application", text: exports.APP_QUESTION },
+  presentation: { label: "expliquer comment marche l'application", text: exports.APP_PRESENTATION },
+  essai: { label: "l'aider à installer l'application", text: exports.APP_NEXT },
+  menu_logo: { label: 'option de secours : son accord pour son nom, son logo et son menu', text: exports.MEDIA_QUESTION },
+};
+
+/**
+ * Prochaine étape du déroulé guidé, d'après ce qui est déjà su : récupération sur place (et où),
+ * délai de préparation, application, puis option de secours. null = plus rien à demander.
+ */
+exports.nextStep = c => {
+  if (c.menuConsentAt || c.logoConsentAt) return 'demander son menu avec les prix et une photo de son logo';
+  if (c.status === 'app') return "l'aider à installer l'application";
+  if (c.mediaAskedAt) return 'attendre son accord pour son nom, son logo et son menu';
+  if (c.appPresentedAt) return "l'aider à installer l'application ; s'il n'est pas intéressé, option de secours (question menu_logo)";
+  if (c.appConsentAt) return "expliquer comment marche l'application (question presentation)";
+  if (c.appAskedAt) return "attendre sa réponse sur l'application ; s'il n'est pas intéressé, option de secours (question menu_logo)";
+  if (c.pickupOk === null || c.pickupOk === undefined) return 'savoir si notre livreur peut récupérer une commande sur place, et dans quel quartier';
+  if (c.pickupOk && !c.prepTime) return 'demander au bout de combien de temps une commande est prête';
+  return "proposer l'application (question application)";
+};
+
+const norm = s =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+exports.norm = norm;
+
+const STOP_RE =
+  /^(stop( .{0,40})?|arret(e|er|ez)( tout| de .*| moi| svp| merci)?|desabonn\w*( .*)?|desinscri\w*( .*)?|ne (me |m )?(contactez|contacte|ecrivez|ecris|derangez) plus.*|(merci de )?ne plus (me |m )?(contacter|ecrire|deranger).*|laissez moi( tranquille)?)$/;
+/** Demande nette d'arrêt : traitée par le code, sans passer par le modèle. */
+exports.isStop = text => STOP_RE.test(norm(text));
+
+const PITCH_RE = /\b(appli|applis|application|applications|app|telecharg\w*|inscri\w*|installer|installez|play ?store|app ?store|plus de clients|nouveaux clients|plus de ventes|vos ventes|visibilite|partenaires?|partenariat)\b/;
+/** Le texte parle-t-il de l'application ou d'une offre ? Interdit avant l'accord du restaurant. */
+exports.isPitch = text => PITCH_RE.test(norm(text));

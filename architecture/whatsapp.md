@@ -2,8 +2,9 @@
 
 Yaammoo n'appelle pas Meta directement : il passe par le **module WhatsApp de
 rauval-backend** (`rauval-backend/architecture/whatsapp.md`), où il est l'appli
-« Yaammoo ». Le numéro rattaché est +237 698 087 460 en attendant un numéro dédié :
-changer de numéro se fait dans le module, sans toucher au code de Yaammoo.
+« Yaammoo ». Prod et test ont chacun leur numéro (séparés le 19/12/2026) : prod = +1 555-762-4938
+(appli « Yaammoo »), test = +237 698 087 460 (appli « Rauval », clé « Yaammoo test »). Changer de
+numéro se fait dans le module, sans toucher au code de Yaammoo ; les templates sont propres à chaque numéro.
 
 Le client final n'est pas concerné : il passe toujours par l'app. WhatsApp sert
 de passerelle avec les marchands qui ne veulent pas de l'app.
@@ -15,6 +16,7 @@ de passerelle avec les marchands qui ne veulent pas de l'app.
 | `WHATSAPP_MODULE_URL` | base de l'API du module, `https://rauval-backend.fly.dev/whatsapp` |
 | `WHATSAPP_API_KEY` | clé `x-api-key` de l'appli Yaammoo (montrée une seule fois à la création) |
 | `WHATSAPP_WEBHOOK_SECRET` | secret de relais : vérifie la signature des événements reçus |
+| `WHATSAPP_OUTREACH_API_KEY`, `WHATSAPP_OUTREACH_WEBHOOK_SECRET` | facultatifs : numéro à part du démarchage ([whatsapp-outreach.md](./whatsapp-outreach.md)) |
 
 Réglages en base : `settings_app.whatsapp_timeout_ms` (15000 par défaut, migration 085),
 `settings_app.whatsapp_reminder_minutes` (10 par défaut, 0 = pas de rappel, migration 087).
@@ -31,6 +33,8 @@ celui qui a écrit en dernier à ce contact. Même secret de signature pour les 
 |---|---|
 | `sendMessage(body)` | `POST /messages` : `{ to, type, reference?, replyTo?, text \| template \| interactive \| image … }` |
 | `markRead(messageId, typing)` | `POST /messages/:id/read` |
+
+`sensitive: true` : contenu non archivé par le module (code de connexion, [auth-phone.md](./auth-phone.md)).
 
 Ne lève jamais : `{ ok, status, data }`, échec journalisé. Hors fenêtre de 24 h
 (aucun message du marchand depuis 24 h), seul un template approuvé passe.

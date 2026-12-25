@@ -8,11 +8,13 @@ const actions = require('./adminActions.service');
 const msg = require('../merchantMessages');
 const recruit = require('./recruit.service');
 const installVideo = require('./installVideoUpload');
+const outreachAdmin = require('./outreachAdmin');
 
 const when = iso => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Douala', dateStyle: 'short', timeStyle: 'short' }) : null);
 const cut = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
 
 exports.definitions = [
+  ...outreachAdmin.definitions,
   fn('list_alerts', 'Alertes ouvertes (boutiques, livreurs, support), plus récentes d’abord.'),
   fn('close_alert', 'Ferme une alerte traitée.', { alertId: { type: 'string' } }, ['alertId']),
   fn('support_threads', 'Fils du support de la plateforme (messages des utilisateurs à Yaammoo).', {
@@ -69,6 +71,7 @@ const pnorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const realPhotos = (menu, provisional) => [menu.coverImage, ...(menu.images || [])].filter((u, i, a) => u && u !== provisional && a.indexOf(u) === i);
 
 const handlers = {
+  ...outreachAdmin.handlers,
   shop_menus: async (ctx, { fastFoodId }) => {
     const shop = await repos.fastfoods.getById(fastFoodId).catch(() => null);
     if (!shop) return { error: 'Boutique introuvable (find_shop).' };

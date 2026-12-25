@@ -19,7 +19,9 @@ exports.imagesIn = body => [...String(body || '').matchAll(IMAGE_RE)].map(m => m
 
 /** Télécharge la photo, la range dans le storage et complète la ligne du journal. Ne lève jamais. */
 const store = async event => {
-  const dl = await wa.downloadMedia(event.media?.id);
+  // Chargé ici : merchantChannel charge des fichiers qui chargent celui-ci.
+  const { channel } = await require('../merchantChannel').outreachOf(event.from);
+  const dl = await wa.downloadMedia(event.media?.id, null, channel);
   if (!dl.ok || !String(dl.mimeType).startsWith('image/') || dl.buffer.length > MAX_BYTES) {
     console.warn(`⚠️ [AI] photo ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé`);
     return null;

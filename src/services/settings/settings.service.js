@@ -150,6 +150,7 @@ async function getOtpSettings() {
   const cooldown = Number(s[KEYS.OTP_RESEND_COOLDOWN_SECONDS]);
   const expiresIn = Number(s[KEYS.OTP_EXPIRES_IN_SECONDS]);
   const timeout = Number(s[KEYS.OTP_BIRD_TIMEOUT_MS]);
+  const maxResends = Number(s[KEYS.OTP_WHATSAPP_MAX_RESENDS]);
   const countryCode = String(s[KEYS.OTP_DEFAULT_COUNTRY_CODE] ?? '').replace(/\D/g, '');
 
   return {
@@ -159,6 +160,11 @@ async function getOtpSettings() {
     expiresInSeconds: Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 600,
     birdTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 15000,
     defaultCountryCode: countryCode || '237',
+    // Strictement true : un réglage illisible laisse les codes chez Bird (migration 114).
+    whatsappOwnNumber: s[KEYS.OTP_WHATSAPP_OWN_NUMBER] === true,
+    whatsappTemplate: String(s[KEYS.OTP_WHATSAPP_TEMPLATE] || '').trim() || 'yam_code_connexion',
+    // 0 = Bird dès le premier renvoi (migration 116).
+    whatsappMaxResends: Number.isInteger(maxResends) && maxResends >= 0 ? maxResends : 5,
   };
 }
 
@@ -368,6 +374,20 @@ async function getRelaySettings() {
   }
 }
 
+/**
+ * Démarchage WhatsApp (migration 115). Ne lève jamais : en cas de doute, aucun envoi.
+ * `dailyCap` : premiers messages par jour (0 = coupé, 1000 = sans limite en pratique) ; `sender` : 'main' | 'dedicated'.
+ */
+async function getOutreachSettings() {
+  try {
+    const s = await getSettings();
+    const cap = Number(s[KEYS.OUTREACH_DAILY_CAP]);
+    return { dailyCap: Number.isInteger(cap) && cap >= 0 ? Math.min(cap, 1000) : 0, sender: s[KEYS.OUTREACH_SENDER] === 'dedicated' ? 'dedicated' : 'main' };
+  } catch {
+    return { dailyCap: 0, sender: 'main' };
+  }
+}
+
 /** Jours avant effacement d'une image en corbeille (migration 071). Jamais < 1. */
 async function getImageTrashRetentionDays() {
   const s = await getSettings();
@@ -454,6 +474,7 @@ module.exports = {
   getHiddenFastfoodIds,
   getHomeMinAvailableMenus,
   getRelaySettings,
+  getOutreachSettings,
   getImageTrashRetentionDays,
   getWhatsappTimeoutMs,
   getAppVersionGate,

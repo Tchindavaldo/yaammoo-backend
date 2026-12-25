@@ -38,6 +38,7 @@ const app = express();
 app.use('/whatsapp/webhook', whatsappWebhookRoutes);
 // Boutons des messages WhatsApp marchands (Accepter, Refuser, suivi des statuts).
 require('./services/whatsapp/merchantOrders.service').registerMerchantOrderButtons();
+require('./services/auth/whatsappLoginCode.service').registerLoginCodeFlow();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors({ origin: '*', methods: '*', allowedHeaders: '*', credentials: true }));
