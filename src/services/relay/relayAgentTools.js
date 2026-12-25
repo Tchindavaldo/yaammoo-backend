@@ -24,14 +24,19 @@ const prix = {
 exports.definitions = [
   fn(
     'propose_menu',
-    "Garde les plats que tu as lus dans le message ou la photo du marchand, en attendant qu'il confirme la liste. N'enregistre rien dans l'app. Après l'appel, récapitule-lui la liste (plats et prix) et demande-lui si c'est bien ça.",
+    "Garde les plats, boissons et extras que tu as lus dans le message ou la photo du marchand, en attendant qu'il confirme la liste. N'enregistre rien dans l'app. Après l'appel, récapitule-lui la liste (plats et prix) et demande-lui si c'est bien ça.",
     {
       plats: {
         type: 'array',
         items: {
           type: 'object',
-          properties: { nom: { type: 'string' }, categorie: { type: 'string', description: 'Ex. Poulet, Poisson, Boissons (si évident)' }, prix },
-          required: ['nom', 'prix'],
+          properties: {
+            nom: { type: 'string' },
+            type: { type: 'string', enum: ['plat', 'boisson', 'extra'], description: 'boisson = tout ce qui se boit ; extra = accompagnement, supplément ou sauce ajouté à un plat ; plat = le reste' },
+            categorie: { type: 'string', description: "Pour un plat : Poulet, Burger, Pizza, sinon sa famille (Poisson, Shawarma, Grillades…). Pour une boisson ou un extra : le titre de sa rubrique" },
+            prix,
+          },
+          required: ['nom', 'type', 'categorie', 'prix'],
           additionalProperties: false,
         },
       },
