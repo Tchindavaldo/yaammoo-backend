@@ -7,17 +7,15 @@ const relayMenu = require('../../relay/relayMenu.service');
 /** Modèles Meta du premier message, par ouverture (scripts/submit-outreach-template.js). */
 exports.OPENINGS = {
   retrait: {
-    template: 'yam_demarchage_retrait',
-    text: "Bonjour, ici l'assistant de Yaammoo. Si nous passons une commande chez vous, est-ce que notre livreur peut venir la récupérer sur place ? Si oui, vous êtes dans quelle ville et quel quartier ? Répondez STOP pour ne plus recevoir de message.",
+    template: 'yam_demarchage_livreur',
+    text: 'Bonjour. Si nous passons une commande chez vous, est-ce que notre livreur peut venir la récupérer sur place ? Si oui, vous êtes dans quelle ville et quel quartier ?',
   },
   menu: { template: relayMenu.TEMPLATE, text: relayMenu.FIRST_MESSAGE },
 };
 exports.DEFAULT_OPENING = 'retrait';
 
-exports.INTRO = "Ici l'assistant de Yaammoo, un service qui commande des repas pour ses clients.";
-exports.STOP_LINE = 'Répondez STOP pour ne plus recevoir de message.';
-/** Première réponse à un restaurant : dit qui écrit et comment arrêter. */
-exports.firstReply = text => `${/yaammoo/i.test(text) ? '' : `${exports.INTRO}\n`}${text}\n\n${exports.STOP_LINE}`;
+/** Mode auto seulement (aucune validation humaine) : la première réponse dit qui écrit. */
+exports.autoFirstReply = text => (/yaammoo/i.test(text) ? text : `Ici l'assistant de Yaammoo, un service qui commande des repas pour ses clients.\n${text}`);
 
 exports.APP_QUESTION = 'Nous avons une application, Yaammoo, où nous intégrons des restaurants et où les clients passent leurs commandes. Seriez-vous intéressé pour y ajouter le vôtre ?';
 exports.APP_PRESENTATION =

@@ -19,7 +19,7 @@ const TEMPLATE_LABEL = {
   yam_marchand_invitation: 'Invitation à créer sa boutique (prénom)',
   yam_alerte_admin: 'Alerte aux administrateurs (qui, problème ; bouton Voir)',
   yam_relais_menu_jour: 'Bonjour, quel est le menu du jour ?',
-  yam_demarchage_retrait: "Bonjour au nom de l'assistant de Yaammoo : notre livreur peut-il venir récupérer une commande sur place, et dans quelle ville et quel quartier est le restaurant ?",
+  yam_demarchage_livreur: 'Bonjour. Si nous passons une commande chez vous, est-ce que notre livreur peut venir la récupérer sur place ? Si oui, vous êtes dans quelle ville et quel quartier ?',
 };
 
 /** Texte lisible d'un message envoyé (corps du module WhatsApp). */

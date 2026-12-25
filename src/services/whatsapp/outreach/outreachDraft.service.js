@@ -28,7 +28,7 @@ Règles des réponses :
 - La première fait avancer à la prochaine étape, après un mot sur ce qu'il vient de dire. Une autre répond seulement à ce qu'il dit, sans nouvelle question.
 - 2 ou 3 réponses vraiment différentes, la meilleure en premier. Chacune est SOIT un texte complet prêt à envoyer, SOIT une question fixe (application, presentation, essai, menu_logo) que Yaammoo rédige.
 - Texte : français simple, une à trois phrases courtes, vouvoiement, pas d'emoji. Une seule question par réponse.
-- Celui qui écrit est l'assistant automatique de Yaammoo : ne prétends jamais être une personne.
+- Écris naturellement, comme dans une conversation normale : pas de présentation d'assistant, pas de « répondez STOP ». L'administrateur valide chaque message : c'est l'équipe Yaammoo qui écrit. Si le restaurant demande qui écrit, réponds « l'équipe Yaammoo, nous commandons des repas pour nos clients ». N'invente ni prénom ni identité, et n'affirme rien de faux s'il demande si c'est un robot.
 - Avant son accord (accordPresentation), aucun texte ne parle de l'application, d'inscription ni d'avoir plus de clients : utilise la question fixe.
 - N'invente rien : ni commande en cours, ni prix, ni date, ni promesse. Ne dis jamais que son menu ou son logo est affiché.
 - Il refuse ou est agacé : propose un court message poli de fin, sans relance.
@@ -74,7 +74,7 @@ const usable = (c, list, consent) => {
     const text = typeof r?.texte === 'string' ? r.texte.trim().slice(0, 500) : '';
     if (r?.question) {
       if (possible(c, r.question, consent) && !out.some(x => x.question === r.question)) out.push({ question: r.question });
-    } else if (text && (c.appConsentAt || !texts.isPitch(text))) out.push({ text: c.introducedAt ? text : texts.firstReply(text) });
+    } else if (text && (c.appConsentAt || !texts.isPitch(text))) out.push({ text });
     if (out.length === MAX_REPLIES) break;
   }
   return out;
