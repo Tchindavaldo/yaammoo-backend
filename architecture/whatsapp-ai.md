@@ -172,6 +172,12 @@ montre si besoin puis `save_install_video` (`url` exacte du storage, `key` snake
 `description`, `sort`) : upsert dans `wa_install_videos`, même clé = remplacement, sans confirmation.
 `set_install_video_active` active / désactive une vidéo. Journal : auteur `recruit`.
 
+## Démarchage des restaurants (migration 115)
+
+Restaurants qui ne connaissent pas Yaammoo : agent de démarchage à part, piloté par l'agent admin
+([whatsapp-outreach.md](./whatsapp-outreach.md)). `recruit_invite` est refusé pour un restaurant de
+cette liste qui n'a pas accepté qu'on lui présente l'application, ou qui a dit STOP.
+
 ## Agent relais (boutiques relais, migration 109)
 
 Agent à part pour le marchand d'une boutique relais, qui n'a ni l'app ni le mode WhatsApp :

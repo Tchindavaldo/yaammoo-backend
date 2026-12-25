@@ -92,6 +92,9 @@ Comme une boutique WhatsApp : `delivering -> delivered` sans QR est refusé
 scannant le QR du client ; l'app lui montre « Scanner » au lieu de « Terminer »
 (frontend, `driver/hooks/useShopScanOnly.ts`, lu sur `GET /fastFood/:id`).
 
+Restaurant venu du démarchage (migration 115, [whatsapp-outreach.md](./whatsapp-outreach.md)) :
+`relay_create` est refusé tant qu'il n'a pas donné son accord pour son menu, ou après un STOP.
+
 ## Agent relais : création de la boutique (migration 109)
 
 Agent WhatsApp **à part** (`services/relay/`), même boucle que les autres agents

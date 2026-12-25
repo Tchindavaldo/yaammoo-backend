@@ -16,6 +16,7 @@ de passerelle avec les marchands qui ne veulent pas de l'app.
 | `WHATSAPP_MODULE_URL` | base de l'API du module, `https://rauval-backend.fly.dev/whatsapp` |
 | `WHATSAPP_API_KEY` | clé `x-api-key` de l'appli Yaammoo (montrée une seule fois à la création) |
 | `WHATSAPP_WEBHOOK_SECRET` | secret de relais : vérifie la signature des événements reçus |
+| `WHATSAPP_OUTREACH_API_KEY`, `WHATSAPP_OUTREACH_WEBHOOK_SECRET` | facultatifs : numéro à part du démarchage ([whatsapp-outreach.md](./whatsapp-outreach.md)) |
 
 Réglages en base : `settings_app.whatsapp_timeout_ms` (15000 par défaut, migration 085),
 `settings_app.whatsapp_reminder_minutes` (10 par défaut, 0 = pas de rappel, migration 087).

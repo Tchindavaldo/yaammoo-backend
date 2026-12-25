@@ -53,13 +53,28 @@ const forgetAppOnly = () => {
   appOnly = { phones: null, at: 0 };
 };
 
+/**
+ * Restaurant démarché (migration 115) : STOP = plus aucun message, même forcé, sauf s'il a
+ * depuis une boutique WhatsApp ; sinon le numéro d'envoi (`channel`) de sa conversation.
+ */
+const outreachOf = async phone => {
+  const c = await repos.waOutreach.get(phone).catch(() => null);
+  if (!c) return { channel: 'main', stopped: false };
+  return { channel: c.channel, stopped: !!c.stoppedAt && !(await shopsOfPhone(phone)).length };
+};
+
 /** Envoi au module + journal de la conversation (`author` : 'system' ou 'ai'). */
 const send = async (body, what, author = 'system', { force = false } = {}) => {
   if (!force && (await isAppOnlyPhone(body.to).catch(() => false))) {
     console.log(`[WHATSAPP] ${what} vers ${body.to} non envoyé : mode app seule`);
     return { ok: false, status: 0, data: { message: 'mode app seule' } };
   }
-  const r = await wa.sendMessage(body);
+  const { channel, stopped } = await outreachOf(body.to);
+  if (stopped) {
+    console.log(`[WHATSAPP] ${what} vers ${body.to} non envoyé : ce restaurant a demandé STOP`);
+    return { ok: false, status: 0, data: { message: "ce restaurant a demandé l'arrêt des messages" } };
+  }
+  const r = await wa.sendMessage(body, channel);
   if (!r.ok) console.error(`❌ [WHATSAPP] ${what} vers ${body.to} : ${r.data?.message || `HTTP ${r.status}`}`);
   else await logOutbound(body, { author, messageId: r.data?.messageId || null });
   return r;
@@ -96,4 +111,4 @@ const replyRecap = async (to, orders) => {
   }
 };
 
-module.exports = { NEXT, QR_HINT, shopNumber, shopPhone, shopsOfPhone, isAppOnlyPhone, forgetAppOnly, send, sendText, sendStep, batchesOf, replyRecap };
+module.exports = { NEXT, QR_HINT, shopNumber, shopPhone, shopsOfPhone, isAppOnlyPhone, forgetAppOnly, outreachOf, send, sendText, sendStep, batchesOf, replyRecap };
