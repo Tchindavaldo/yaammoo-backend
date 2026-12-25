@@ -35,7 +35,7 @@ const { generateId } = require('../../repositories/idGen');
 const { getPricingSettings } = require('../settings/settings.service');
 const { resolveOffer } = require('../pricing/deliveryOfferResolver');
 const { resolveDeliveryBonus, consumeDeliveryBonus } = require('../bonus/applyDeliveryBonus.service');
-const { toNumber, isPlatformDelivered, marginForBrut } = require('../pricing/deliveryPricing');
+const { toNumber, isPlatformDelivered, isZoneInPrice, marginForBrut } = require('../pricing/deliveryPricing');
 const { splitDeliveryAmounts } = require('../pricing/deliverySplit');
 const { paymentFeeOf } = require('../pricing/paymentFees');
 const { withdrawalFee } = require('../pricing/withdrawalFees');
@@ -315,14 +315,15 @@ exports.settleDeliveryService = async ({ orders, bonusCode, payment = null, dryR
       // 14/11/2026 : la zone MAX est fondue dans chaque plat), y compris une
       // commande qui rejoint un départ déjà payé (groupage). Seule exception :
       // dans un même panier, une seule commande porte la course.
-      // Fastfood : course versée seulement si elle a été facturée.
+      // Fastfood : course versée seulement si elle a été facturée. Boutique relais : pareil
+      // (course à part, tarif réel de la grille), mais due au livreur plateforme.
       const sameCartSibling = !amounts.courseBilled && !grouped;
       // Prix payé par le marchand (feePayer) : la course facturée ET encaissée
       // porte ses frais de paiement au marchand. Course offerte / groupage :
       // rien n'est encaissé, rien n'est retenu.
       const courseCollected = amounts.courseBilled && !orderOffer && !grouped;
       const courseFee = merchantPays(pricePayer) && courseCollected ? paymentFee_(toNumber(amounts.realPrice), pricing, payment) : 0;
-      const driverAmount = platformDelivered ? (sameCartSibling ? 0 : Math.min(amounts.realPrice, Math.max(0, net - itemsReal - marginDue))) : amounts.courseBilled ? Math.max(0, toNumber(amounts.realPrice) - courseFee) : 0;
+      const driverAmount = isZoneInPrice(prepById.get(order.id).fastfood) ? (sameCartSibling ? 0 : Math.min(amounts.realPrice, Math.max(0, net - itemsReal - marginDue))) : amounts.courseBilled ? Math.max(0, toNumber(amounts.realPrice) - courseFee) : 0;
 
       // ── 1. Le règlement : une ligne par commande, TOUJOURS ────────────────
       let settlementRow = null;

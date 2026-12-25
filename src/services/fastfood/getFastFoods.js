@@ -14,7 +14,7 @@ const repos = require('../../repositories');
 const { getMenuService } = require('../menu/getMenu.services');
 const { getArmedDeliveryOffers, pickOfferForFastFood } = require('../bonus/armBonus.service');
 const { getPricingSettings, getHiddenFastfoodIds, getHomeMinAvailableMenus } = require('../settings/settings.service');
-const { applyDisplayPricing, isPlatformDelivered } = require('../pricing/deliveryPricing');
+const { applyDisplayPricing, isZoneInPrice } = require('../pricing/deliveryPricing');
 const { withShopDrinks } = require('../menu/shopDrinks');
 const { withMenuThumbnails, withFastfoodThumbnail } = require('../images/thumbnailUrl');
 const { buildCampaignOffer } = require('../pricing/deliveryOfferResolver');
@@ -123,8 +123,8 @@ exports.getFastFoodsService = async (userId, page) => {
         // que tous les clients en profitent sans rebuild.
         priced.menus = (priced.menus || []).map(withMenuThumbnails);
         // La campagne ne vaut que chez les boutiques livrées par la plateforme ;
-        // ailleurs on retombe sur l'éventuel bonus armé du user.
-        const campaign = campaignOffer && isPlatformDelivered(fastfood) ? campaignOffer : null;
+        // (hors boutiques relais : course à part) ; ailleurs on retombe sur l'éventuel bonus armé du user.
+        const campaign = campaignOffer && isZoneInPrice(fastfood) ? campaignOffer : null;
         // Image de la boutique : WebP a dimensions identiques, comme les menus
         // et les bannieres. Elle etait jusqu'ici la seule servie brute.
         return {

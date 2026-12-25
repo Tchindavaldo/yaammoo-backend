@@ -23,6 +23,7 @@ const EDITABLE_KEYS = new Set(Object.values(KEYS));
 // 'hour'    : entier de -1 (coupé) à 23
 // 'cap'     : entier de 0 à 1000 (premiers messages de démarchage par jour)
 // 'sender'  : 'main' ou 'dedicated'
+// 'grid'    : grille de livraison des boutiques relais (services/relay/relayGrid.js)
 //
 // Toute clé absente de cette table est traitée en 'number' : c'est le cas de la
 // grande majorité des réglages (prix, frais, seuils).
@@ -69,6 +70,7 @@ const VALUE_TYPES = {
   [KEYS.AI_AUDIO_MODELS]: 'ids',
   // Migration 108 : numéro qui reçoit les codes des comptes relais ; '' = aucun.
   [KEYS.RELAY_LOGIN_CODE_PHONE]: 'text',
+  [KEYS.RELAY_DELIVERY_GRID]: 'grid',
   // Migration 115 : démarchage WhatsApp.
   [KEYS.OUTREACH_DAILY_CAP]: 'cap',
   [KEYS.OUTREACH_SENDER]: 'sender',
@@ -108,6 +110,9 @@ function validateSettingValue(key, value) {
     case 'cap':
       return Number.isInteger(value) && value >= 0 && value <= 1000 ? null : '`value` doit être un entier de 0 à 1000.';
 
+    case 'grid':
+      return require('../relay/relayGrid').validateRelayGrid(value);
+
     case 'sender':
       return ['main', 'dedicated'].includes(value) ? null : '`value` doit être "main" ou "dedicated".';
 
@@ -130,7 +135,7 @@ exports.patchSetting = async (key, value) => {
   if (typeError) return { status: 400, message: typeError };
 
   const data = await setSetting(key, value);
-  if (['pricing', 'delivery', 'withdrawal'].includes(categoryOf(key)) || key === KEYS.PLATFORM_DELIVERY_ALL || key === KEYS.HIDDEN_FASTFOOD_IDS || key === KEYS.HOME_MIN_AVAILABLE_MENUS) {
+  if (['pricing', 'delivery', 'withdrawal'].includes(categoryOf(key)) || key === KEYS.PLATFORM_DELIVERY_ALL || key === KEYS.HIDDEN_FASTFOOD_IDS || key === KEYS.HOME_MIN_AVAILABLE_MENUS || key === KEYS.RELAY_DELIVERY_GRID) {
     notifyFastfoodsChanged(null, `setting:${key}`);
   }
   return { status: 200, message: 'Réglage mis à jour.', data };

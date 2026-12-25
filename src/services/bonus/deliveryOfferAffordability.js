@@ -34,7 +34,7 @@
 // Le fondu est facturé sur CHAQUE plat quand la course reste unique : dès le
 // deuxième exemplaire, un fondu entier n'a plus aucune course en face.
 // ============================================================================
-const { toNumber, withAllFees, roundToStep, marginForBrut, isPlatformDelivered } = require('../pricing/deliveryPricing');
+const { toNumber, withAllFees, roundToStep, marginForBrut, isZoneInPrice } = require('../pricing/deliveryPricing');
 const { paymentFeePercentOf } = require('../pricing/paymentFees');
 
 /**
@@ -137,7 +137,8 @@ function checkFreeDeliveryAffordable({ fastfood, brutUnit, quantity, coursePrice
   // Fixe et non calculé : l'absorption dépend de la position du prix juste dans
   // le pas d'arrondi, donc du plat. Un seuil qui varierait d'un plat à l'autre
   // serait inexplicable au user.
-  if (isPlatformDelivered(fastfood)) {
+  // Boutique relais : course à part, calcul du régime fastfood ci-dessous.
+  if (isZoneInPrice(fastfood)) {
     const minItems = platformMinItems(pricing, reason);
     const affordable = qty >= minItems;
     return { affordable, minItems, missing: affordable ? 0 : minItems - qty, fixed: true };

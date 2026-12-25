@@ -459,10 +459,13 @@ GROUP BY 1, 2;
 
 ## Réglages qui déplacent les seuils
 
+> Marge passée de 200 / 300 à 500 / 500 le 25/12/2026 : les exemples chiffrés plus haut gardent
+> les anciennes valeurs. Boutique relais : calcul du régime `fastfood` (course à part).
+
 | Clé                               | Défaut | Effet sur le coût d'une gratuité                          |
 | --------------------------------- | -----: | --------------------------------------------------------- |
-| `fastfood_margin`                 |    200 | Monte la contribution par plat → minimum de plats plus bas |
-| `fastfood_margin_tier_2_margin`   |    300 | Idem au-dessus de 3500 de brut                            |
+| `fastfood_margin`                 |    500 | Monte la contribution par plat → minimum de plats plus bas |
+| `fastfood_margin_tier_2_margin`   |    500 | Idem au-dessus de 3500 de brut                            |
 | `price_rounding_step`             |    500 | Crée le surplus d'arrondi — deuxième source de contribution |
 | `driver_amortization_max`         |    100 | Régime plateforme : ce que le livreur absorbe au maximum  |
 | `platform_margin`                 |    100 | Marge fondue par plat, régime plateforme                  |

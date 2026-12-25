@@ -31,7 +31,7 @@
 // ⚠️ Ne s'applique qu'au paiement PLEIN (l'appelant exclut le partiel).
 // ============================================================================
 
-const { toNumber, isPlatformDelivered } = require('../../services/pricing/deliveryPricing');
+const { toNumber, isZoneInPrice } = require('../../services/pricing/deliveryPricing');
 const { getPricingSettings } = require('../../services/settings/settings.service');
 const { resolveDeliveryBonus } = require('../../services/bonus/applyDeliveryBonus.service');
 const { resolveOffer } = require('../../services/pricing/deliveryOfferResolver');
@@ -115,7 +115,8 @@ async function resolveOfferedDeliveries(orders, { userId, bonusCode }) {
     // Le régime de la boutique commande TOUT ce qui suit : la campagne globale
     // et l'armement sans code sont réservés au régime plateforme.
     const fastfood = await repos.fastfoods.getById(order.fastFoodId).catch(() => null);
-    const platformDelivered = isPlatformDelivered(fastfood);
+    // Boutique relais : course à part, donc mêmes règles que le régime fastfood.
+    const zoneInPrice = isZoneInPrice(fastfood);
 
     // ── Campagne globale : régime PLATEFORME uniquement ────────────────────
     // En plateforme, la zone est fondue dans le prix du plat : elle est déjà
@@ -125,7 +126,7 @@ async function resolveOfferedDeliveries(orders, { userId, bonusCode }) {
     // (aucun minimum de plats). Une campagne globale pouvait donc générer des
     // marges négatives en série. Elle n'y est plus appliquée.
     if (campaignOffer) {
-      if (!platformDelivered) continue;
+      if (!zoneInPrice) continue;
 
       // La campagne ne dispense PAS du minimum de plats : elle a la même
       // conséquence qu'un bonus plateforme — le livreur serait rogné sur un
@@ -154,7 +155,7 @@ async function resolveOfferedDeliveries(orders, { userId, bonusCode }) {
     // saisir et le valider via `POST /bonus/verify`, qui annonce le minimum de
     // plats avant tout paiement. Un bonus seulement armé y est ignoré : sans
     // passage par verify, le user découvrirait le refus au moment de payer.
-    if (!platformDelivered && !bonusCode) continue;
+    if (!zoneInPrice && !bonusCode) continue;
 
     if (!bonusSpent && (bonusCode || userId)) {
       const attempt = await resolveDeliveryBonus({ userId, fastFoodId: order.fastFoodId, bonusCode }).catch(() => null);

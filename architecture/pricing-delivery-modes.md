@@ -1,5 +1,8 @@
 # Tarification — qui livre : fastfood ou plateforme
 
+> **Exception, boutique relais** (`relayShop`, 25/12/2026) : livrée par la plateforme mais prix
+> composé comme en `fastfood` (`isZoneInPrice`). Voir [relay-shops.md](./relay-shops.md).
+
 Régime de livraison d'une boutique (`fastfoods.deliveryBy`, migration 037), pas
 d'arrondi, et cascade de répartition dans les deux sens.
 

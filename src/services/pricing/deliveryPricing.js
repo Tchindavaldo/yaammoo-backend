@@ -140,6 +140,16 @@ function isPlatformDelivered(fastfood) {
 }
 
 /**
+ * La livraison est-elle FONDUE dans le prix du plat ? Seulement chez une boutique livrée par
+ * la plateforme qui n'est PAS une boutique relais. Boutique relais (décision du 25/12/2026) :
+ * prix composé comme une boutique qui livre elle-même (marge par palier, course à part au
+ * tarif réel), mais la course reste à la plateforme et à son livreur, jamais au restaurant.
+ */
+function isZoneInPrice(fastfood) {
+  return isPlatformDelivered(fastfood) && fastfood?.relayShop !== true;
+}
+
+/**
  * Boutique vue par le moteur de prix quand la plateforme livre : ses zones sont
  * celles de la PLATEFORME, pas celles de la boutique.
  *
@@ -350,6 +360,8 @@ function applyDisplayPricing(fastfood, pricing, raw = false) {
 
   // Livraison PLATEFORME : les zones facturées sont celles de la plateforme.
   const platformDelivered = isPlatformDelivered(fastfood);
+  // Boutique relais : livrée par la plateforme, mais prix composé comme le régime fastfood.
+  const zoneInPrice = isZoneInPrice(fastfood);
   const source = deliverySource(fastfood);
   // Régime PLATEFORME : le prix affiché se base sur le tarif PÉRIODIQUE. Un
   // client qui choisit l'express paie le supplément en connaissance de cause —
@@ -364,7 +376,7 @@ function applyDisplayPricing(fastfood, pricing, raw = false) {
   // pas qui la couvre (le surplus absorbe sa commission). Le supplément se
   // réduit donc à la MARGE, calculée par palier sur le prix brut de chaque plat
   // — d'où `marginByBrut`, qui la fait varier d'une ligne à l'autre.
-  const surcharge = platformDelivered ? displaySurcharge(source, platformMargin, PLATFORM_DISPLAY_ZONE_TYPE) : 0;
+  const surcharge = zoneInPrice ? displaySurcharge(source, platformMargin, PLATFORM_DISPLAY_ZONE_TYPE) : 0;
 
   // Le pas d'arrondi vaut désormais dans les DEUX régimes. En plateforme, la
   // course du livreur absorbe la baisse ; en fastfood, on ne descend jamais
@@ -372,14 +384,14 @@ function applyDisplayPricing(fastfood, pricing, raw = false) {
   // prise sur la course facturée à part.
   const rounding = {
     step: toNumber(pricing?.priceRoundingStep),
-    amortizationMax: platformDelivered ? toNumber(pricing?.driverAmortizationMax) : 0,
+    amortizationMax: zoneInPrice ? toNumber(pricing?.driverAmortizationMax) : 0,
   };
 
   // Renvoyé dans les deux cas : le marchand voit ainsi ce que voit le client,
   // et le front n'a rien à recalculer.
   const meta = {
     surcharge,
-    maxDeliveryPrice: maxDeliveryPrice(source, platformDelivered ? PLATFORM_DISPLAY_ZONE_TYPE : undefined),
+    maxDeliveryPrice: maxDeliveryPrice(source, zoneInPrice ? PLATFORM_DISPLAY_ZONE_TYPE : undefined),
     platformMargin,
     paymentFeePercent: feePercent,
     deliveryBy: platformDelivered ? DELIVERY_BY_PLATFORM : 'fastfood',
@@ -387,13 +399,13 @@ function applyDisplayPricing(fastfood, pricing, raw = false) {
     driverAmortizationMax: rounding.amortizationMax,
     // Régime fastfood : la marge n'est plus une constante, le front ne peut pas
     // la déduire du seul `platformMargin`. On expose donc le palier.
-    ...(platformDelivered ? {} : { fastfoodMarginTier2MinBrut: toNumber(pricing?.fastfoodMarginTier2MinBrut), fastfoodMarginTier2Margin: toNumber(pricing?.fastfoodMarginTier2Margin) }),
+    ...(zoneInPrice ? {} : { fastfoodMarginTier2MinBrut: toNumber(pricing?.fastfoodMarginTier2MinBrut), fastfoodMarginTier2Margin: toNumber(pricing?.fastfoodMarginTier2Margin) }),
     applied: !raw,
   };
 
   if (raw) return { ...fastfood, pricing: meta };
 
-  const opts = { surcharge, pricing, rounding, marginByBrut: !platformDelivered, platformDelivered };
+  const opts = { surcharge, pricing, rounding, marginByBrut: !zoneInPrice, platformDelivered };
   const menus = Array.isArray(fastfood.menus) ? fastfood.menus.map(m => applyDisplayPricingToMenu(m, opts)) : fastfood.menus;
 
   // Régime PLATEFORME uniquement : les zones express portent leurs frais. En
@@ -407,7 +419,8 @@ function applyDisplayPricing(fastfood, pricing, raw = false) {
     // le régime, et affichage et contrôle (`deliverySource`) lisent les mêmes
     // listes. Les champs `platform*` ne sont plus envoyés (aucun double prix).
     out.deliveryHours = fastfood.platformDeliveryZones || [];
-    out.expressZones = applyExpressZonePricing(fastfood.platformExpressZones, pricing);
+    // Boutique relais : express au tarif réel, ses frais sont couverts par le plat.
+    out.expressZones = zoneInPrice ? applyExpressZonePricing(fastfood.platformExpressZones, pricing) : fastfood.platformExpressZones || [];
   }
   delete out.platformDeliveryZones;
   delete out.platformExpressZones;
@@ -421,6 +434,7 @@ module.exports = {
   DELIVERY_BY_PLATFORM,
   DELIVERY_BY_VALUES,
   isPlatformDelivered,
+  isZoneInPrice,
   PLATFORM_DISPLAY_ZONE_TYPE,
   deliverySource,
   withAllFees,
