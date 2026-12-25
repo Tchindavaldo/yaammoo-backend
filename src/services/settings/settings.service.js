@@ -159,6 +159,8 @@ async function getOtpSettings() {
     expiresInSeconds: Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 600,
     birdTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 15000,
     defaultCountryCode: countryCode || '237',
+    // Strictement true : un réglage illisible laisse les codes chez Bird (migration 114).
+    whatsappOwnNumber: s[KEYS.OTP_WHATSAPP_OWN_NUMBER] === true,
   };
 }
 

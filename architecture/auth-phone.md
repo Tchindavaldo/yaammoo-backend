@@ -96,6 +96,27 @@ La session survit bien au-delà de six mois sans nouvelle saisie de code.
 
 ---
 
+## Numéro WhatsApp de Yaammoo (migration 114)
+
+`otp_whatsapp_own_number` (`settings_auth`) = `true` : le code de **connexion** est généré ici et part
+par le module WhatsApp, depuis le numéro de la clé `WHATSAPP_API_KEY` de ce backend (chaque
+environnement a le sien, [whatsapp.md](./whatsapp.md)). `false` (défaut) : tout par Bird, qui envoie
+sous sa marque « Authifly ». Code : `services/auth/whatsappLoginCode.service.js`.
+
+- **Modèle** : `yam_code_connexion`, catégorie AUTHENTICATION, texte imposé par Meta, bouton
+  « Copier le code », durée 10 min. À soumettre et faire approuver **sur chaque compte WhatsApp** avant de
+  passer le réglage à `true` : `node scripts/submit-login-code-template.js` (`status` = état, lecture seule).
+- **Stockage** : `wa_login_codes`, une ligne par numéro. Empreinte HMAC (`DELIVERY_CODE_SECRET`), jamais
+  le code. 5 essais, usage unique, durée = `otp_expires_in_seconds` plafonnée à 10 min. Le module
+  n'archive pas le contenu (`sensitive: true`).
+- **Bird en secours** (canaux du pays, comme avant), dans trois cas : envoi refusé ou module injoignable ;
+  échec signalé ensuite par Meta (ex. numéro sans WhatsApp), relance automatique une seule fois ; « renvoyer »
+  tant que le premier code est valable. Les deux codes sont alors acceptés.
+- **Toujours Bird** : `channel` imposé (numéro de retrait, WhatsApp de boutique).
+- `verificationId` vaut `wa_<uuid>` : inconnu de Bird, donc pas de `GET /auth/phone/verification/:id`.
+  Le coût est facturé par Meta et n'apparaît pas dans `bird_costs`.
+- **Revenir en arrière** : `PATCH /settings/otp_whatsapp_own_number { "value": false }`, sans redéploiement.
+
 ## Compte d'une boutique relais
 
 Tant que l'alias est actif, le code d'un numéro de marchand relais part au numéro
@@ -122,7 +143,7 @@ produit la liste.
 
 ## Le code OTP n'est jamais stocké
 
-Bird génère le code, le valide, gère son expiration et le nombre de tentatives.
+Parcours Bird (pour le numéro de Yaammoo, voir plus haut) : Bird génère le code, le valide, gère son expiration et le nombre de tentatives.
 yaammoo ne conserve que le `verification_id` — nécessaire au contrôle et à la
 lecture du coût. Aucune table ne contient de code.
 
@@ -185,6 +206,7 @@ Modifiables à chaud via `PATCH /settings/:key` (admin), sans redéploiement.
 | `otp_expires_in_seconds`      | `600`   | Durée annoncée au frontend (Bird gère l'expiration réelle) |
 | `otp_default_country_code`    | `"237"` | Indicatif ajouté aux numéros sans préfixe               |
 | `otp_bird_timeout_ms`         | `15000` | Timeout des appels HTTP vers Bird                       |
+| `otp_whatsapp_own_number`     | `false` | Code de connexion depuis le numéro WhatsApp de Yaammoo, Bird en secours |
 
 > Le **cooldown** est le levier direct sur la facture : chaque envoi est payant,
 > et sans ce verrou un « renvoyer » cliqué en rafale se facture autant de fois.
@@ -239,12 +261,15 @@ services/notification/bird/
 └── birdCost.service.js                     # journal des dépenses, récapitulatif
 
 services/auth/phoneAuth.service.js          # orchestration : cooldown, compte, custom token
+services/auth/whatsappLoginCode.service.js  # code envoyé depuis le numéro WhatsApp de Yaammoo
+scripts/submit-login-code-template.js       # modèle Meta yam_code_connexion
 controllers/auth/phoneAuth.controller.js
 routes/authRoutes.js                        # /auth/phone/*
 interface/phoneAuthFields.js                # payloads déclarés (R3)
 utils/validator/validatePhoneNumber.js      # normalizePhoneNumber, phoneToNumero, phoneVariants
 
 repositories/supabase/phoneOtp.repo.js
+repositories/supabase/waLoginCodes.repo.js
 repositories/supabase/birdCosts.repo.js
 ```
 

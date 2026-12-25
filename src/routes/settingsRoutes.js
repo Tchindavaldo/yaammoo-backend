@@ -152,6 +152,7 @@ route.get('', firebaseAuth, getSettingsController);
  *             - otp_expires_in_seconds
  *             - otp_default_country_code
  *             - otp_bird_timeout_ms
+ *             - otp_whatsapp_own_number
  *             # pricing (settings_pricing)
  *             - platform_margin
  *             - payment_fee_percent
@@ -214,8 +215,8 @@ route.get('', firebaseAuth, getSettingsController);
  *             properties:
  *               value:
  *                 description: >-
- *                   Type attendu selon la clé. Booléen pour `delivery_free_mode`
- *                   et `apple_review_mode` ; version `"x.y.z"` pour
+ *                   Type attendu selon la clé. Booléen pour `delivery_free_mode`,
+ *                   `otp_whatsapp_own_number` et `apple_review_mode` ; version `"x.y.z"` pour
  *                   `platform_min_app_version`, `platform_latest_app_version` et
  *                   toutes les clés `*_min_app_version` ;
  *                   chaîne libre (vide autorisée) pour `apple_version_review_mode`
