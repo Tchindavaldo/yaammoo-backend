@@ -15,15 +15,16 @@ const fromSupabase = row =>
         id: row.id,
         codeHash: row.code_hash,
         attempts: row.attempts,
+        resends: row.resends,
         status: row.status,
         expiresAt: row.expires_at,
         createdAt: row.created_at,
       }
     : null;
 
-/** Un nouvel envoi remplace le code précédent de ce numéro. */
-exports.save = async ({ phoneNumber, id, codeHash, expiresAt }) => {
-  const { error } = await supabase.from(TABLE).upsert({ phone_number: phoneNumber, id, code_hash: codeHash, attempts: 0, status: 'sent', expires_at: expiresAt, created_at: new Date().toISOString() }, { onConflict: 'phone_number' });
+/** Un nouvel envoi remplace le code précédent de ce numéro. `resends` = renvois d'affilée (migration 116). */
+exports.save = async ({ phoneNumber, id, codeHash, expiresAt, resends }) => {
+  const { error } = await supabase.from(TABLE).upsert({ phone_number: phoneNumber, id, code_hash: codeHash, attempts: 0, resends, status: 'sent', expires_at: expiresAt, created_at: new Date().toISOString() }, { onConflict: 'phone_number' });
   if (error) throw error;
 };
 

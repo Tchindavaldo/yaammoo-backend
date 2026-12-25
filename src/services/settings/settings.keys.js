@@ -87,6 +87,8 @@ const KEYS = {
   // Migration 114 : code de connexion envoyé depuis le numéro WhatsApp de Yaammoo, Bird en secours.
   OTP_WHATSAPP_OWN_NUMBER: 'otp_whatsapp_own_number',
   OTP_WHATSAPP_TEMPLATE: 'otp_whatsapp_template',
+  // Migration 116 : renvois depuis ce numéro avant de passer à Bird.
+  OTP_WHATSAPP_MAX_RESENDS: 'otp_whatsapp_max_resends',
   // Suppression admin de boutiques (migration 048). La rétention décide du délai
   // pendant lequel une suppression reste annulable : il doit pouvoir s'allonger
   // à chaud, typiquement pour sauver une boutique dont les 30 jours expirent.
@@ -200,6 +202,7 @@ const KEY_CATEGORY = {
   [KEYS.OTP_BIRD_TIMEOUT_MS]: 'auth',
   [KEYS.OTP_WHATSAPP_OWN_NUMBER]: 'auth',
   [KEYS.OTP_WHATSAPP_TEMPLATE]: 'auth',
+  [KEYS.OTP_WHATSAPP_MAX_RESENDS]: 'auth',
 
   // pricing — composition des prix et marges
   [KEYS.PLATFORM_MARGIN]: 'pricing',
@@ -377,6 +380,7 @@ const FALLBACKS = {
   // Clé absente : tout par Bird (modèle Meta pas forcément approuvé).
   [KEYS.OTP_WHATSAPP_OWN_NUMBER]: false,
   [KEYS.OTP_WHATSAPP_TEMPLATE]: 'yam_code_connexion',
+  [KEYS.OTP_WHATSAPP_MAX_RESENDS]: 5,
   // Rétention : le repli va dans le sens qui PROTÈGE la donnée. Une clé absente
   // ou illisible ne doit jamais raccourcir le délai — elle l'allonge (90 j).
   // Purger trop tôt est irréversible ; purger trop tard ne coûte que du stockage.

@@ -115,8 +115,12 @@ depuis un numéro à lui, affiché « Bird Verify ». Code : `services/auth/what
   le code. 5 essais, usage unique, durée = `otp_expires_in_seconds` plafonnée à 10 min. Le module
   n'archive pas le contenu (`sensitive: true`).
 - **Bird en secours** (canaux du pays, comme avant), dans trois cas : envoi refusé ou module injoignable ;
-  échec signalé ensuite par Meta (ex. numéro sans WhatsApp), relance automatique une seule fois ; « renvoyer »
-  tant que le premier code est valable. Les deux codes sont alors acceptés.
+  échec signalé ensuite par Meta (ex. numéro sans WhatsApp), relance automatique une seule fois, et les
+  renvois suivants vont chez Bird ; renvois depuis notre numéro épuisés. Le dernier code de chaque
+  expéditeur est alors accepté.
+- **« Renvoyer »** : repart de notre numéro avec un nouveau code (il remplace le précédent), jusqu'à
+  `otp_whatsapp_max_resends` renvois d'affilée (5, migration 116), puis Bird. Le compteur repart à zéro
+  à la connexion ou quand le dernier code expire.
 - **Toujours Bird** : `channel` imposé (numéro de retrait, WhatsApp de boutique).
 - `verificationId` vaut `wa_<uuid>` : inconnu de Bird, donc pas de `GET /auth/phone/verification/:id`.
   Le coût est facturé par Meta et n'apparaît pas dans `bird_costs`.
@@ -213,6 +217,7 @@ Modifiables à chaud via `PATCH /settings/:key` (admin), sans redéploiement.
 | `otp_bird_timeout_ms`         | `15000` | Timeout des appels HTTP vers Bird                       |
 | `otp_whatsapp_own_number`     | `false` | Code de connexion depuis le numéro WhatsApp de Yaammoo, Bird en secours |
 | `otp_whatsapp_template`       | `yam_code_connexion` | Modèle Meta du code de connexion, approuvé sur le compte de l'environnement |
+| `otp_whatsapp_max_resends`    | `5`     | Renvois depuis ce numéro avant de passer à Bird (0 = Bird dès le premier renvoi) |
 
 > Le **cooldown** est le levier direct sur la facture : chaque envoi est payant,
 > et sans ce verrou un « renvoyer » cliqué en rafale se facture autant de fois.
