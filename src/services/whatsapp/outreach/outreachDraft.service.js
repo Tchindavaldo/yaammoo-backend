@@ -74,7 +74,7 @@ const usable = (c, list, consent) => {
     const text = typeof r?.texte === 'string' ? r.texte.trim().slice(0, 500) : '';
     if (r?.question) {
       if (possible(c, r.question, consent) && !out.some(x => x.question === r.question)) out.push({ question: r.question });
-    } else if (text && (c.appConsentAt || !texts.isPitch(text))) out.push({ text });
+    } else if (text && (c.appConsentAt || c.mediaAskedAt || !texts.isPitch(text))) out.push({ text });
     if (out.length === MAX_REPLIES) break;
   }
   return out;

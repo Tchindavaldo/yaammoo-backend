@@ -1,29 +1,29 @@
 // Boutiques relais côté SUPER AGENT ADMIN (migrations 108-109, décision du 25/12/2026) : le
 // super-administrateur crée la boutique (relay_create), puis ses plats à partir du menu que le
-// restaurant a DÉJÀ envoyé (relay_menu), sans lui redemander « quel est le menu du jour ? ».
-// L'agent de démarchage ne fait que rapporter ; ces deux actions attendent Confirmer.
+// restaurant a DÉJÀ envoyé (relay_menu), et lui envoie le lien pour qu'il confirme (relay_confirm).
+// L'agent de démarchage ne fait que rapporter ; ces actions attendent Confirmer.
 // Fusionnées dans adminActions.service.js. Doc : architecture/relay-shops.md.
 const repos = require('../../../repositories');
-const { getAiSettings } = require('../../settings/settings.service');
-const { norm } = require('../outreach/outreachTexts');
+const { getAiSettings, getSettings, KEYS } = require('../../settings/settings.service');
+const { norm, shopReady } = require('../outreach/outreachTexts');
 const { readReceivedMenu, receivedPages, distinctive, isNameWord } = require('../../relay/receivedMenu.service');
 
 const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const contactOf = phone => repos.waOutreach.get(phone).catch(() => null);
 
-/**
- * Restaurant démarché (migration 115). STOP : jamais de boutique relais. Sans son accord écrit
- * (décision du 25/12/2026 : on ne le lui demande pas), la boutique reste possible mais sous un
- * alias qui ne le nomme pas. Renvoie la raison du refus, null si rien ne bloque.
- */
-const outreachBlock = (c, alias) => {
-  if (!c) return null;
-  if (c.stoppedAt) return `${c.name} a demandé l'arrêt des messages : pas de boutique relais.`;
-  const words = distinctive(c.name);
-  if (!c.menuConsentAt && norm(alias).split(/[^a-z0-9]+/).some(w => isNameWord(w, words))) return `${c.name} n'a pas donné son accord pour son nom : choisis un alias qui ne le contient pas.`;
-  return null;
+/** Restaurant démarché (migration 115) : après un STOP, jamais de boutique relais. Raison du refus, ou null. */
+const outreachBlock = c => (c?.stoppedAt ? `${c.name} a demandé l'arrêt des messages : pas de boutique relais.` : null);
+
+/** Le nom affiché est-il son vrai nom ? (décision du 25/12/2026 : permis, il confirme ensuite) */
+const showsRealName = (c, alias) => {
+  const words = distinctive(c?.name);
+  return norm(alias).split(/[^a-z0-9]+/).some(w => isNameWord(w, words));
 };
-const PRIVATE = "Il n'a pas donné d'accord écrit : son nom, son logo et ses propres photos ne doivent pas être affichés.";
+/** Rappel tant qu'il n'a pas donné son accord. */
+const consentNote = (c, alias) => {
+  if (!c || c.menuConsentAt) return '';
+  return showsRealName(c, alias) ? " Son vrai nom sera affiché alors qu'il n'a pas encore donné son accord : demandez-lui de confirmer dès que ses plats sont créés." : " Il n'a pas donné d'accord écrit : son nom et son logo ne sont pas affichés.";
+};
 
 const pageCount = async phone => {
   const { images, texts } = await receivedPages(phone);
@@ -51,6 +51,20 @@ const menuText = plats => {
   return [...groups].map(([k, lines]) => `${k}\n${lines.join('\n')}`).join('\n\n');
 };
 
+/** Boutique prête à être montrée au restaurant : { relay, contact, body } ou { error }. */
+const readyShop = async (relay, ref) => {
+  if (!relay || relay.status !== 'alias') return { error: `Boutique relais « ${ref || '?'} » introuvable (relay_list).` };
+  const contact = await contactOf(relay.merchantPhone);
+  if (!contact) return { error: "Ce restaurant n'est pas dans le démarchage : l'agent relais lui parle déjà." };
+  if (contact.stoppedAt) return { error: outreachBlock(contact) };
+  if (contact.menuConsentAt) return { error: `${contact.name} a déjà donné son accord.` };
+  const shop = await repos.fastfoods.getById(relay.fastFoodId).catch(() => null);
+  if (!shop || !(await repos.menus.getByFastFood(relay.fastFoodId)).length) return { error: "Sa boutique n'a pas encore de plat : crée-les d'abord (relay_menu)." };
+  if (!(await require('./adminAlerts.service').windowOpen(contact.phone))) return { error: `${contact.name} n'a pas écrit depuis 24 h : WhatsApp refuse un message libre.` };
+  const settings = await getSettings();
+  return { relay, contact, body: shopReady(shop.name, `${settings[KEYS.SHOP_LINK_BASE_URL]}${relay.fastFoodId}`) };
+};
+
 exports.actions = {
   // Création au numéro du marchand, sous un alias, livrée par la plateforme (zones données par
   // l'administrateur). Le numéro du marchand et son vrai nom restent privés.
@@ -60,20 +74,20 @@ exports.actions = {
       const c = await checkRelayShop(p);
       if (!c.success) return { error: c.message };
       const contact = await contactOf(c.phone);
-      const refused = outreachBlock(contact, c.alias);
+      const refused = outreachBlock(contact);
       if (refused) return { error: refused };
       const slots = (c.deliveryPatch.platformDeliveryZones || []).map(h => h.hour).filter(Boolean);
       const express = (c.deliveryPatch.platformExpressZones || []).map(z => z.lieu).filter(Boolean);
       const pages = await pageCount(c.phone);
       const next = pages ? `Menu déjà reçu (${pages} page${pages > 1 ? 's' : ''}) : aucun message ne lui est envoyé, demandez ensuite la création des plats.` : "L'agent relais lui écrira « Bonjour, quel est le menu du jour ? ».";
       return {
-        summary: `Créer la boutique relais « ${c.alias} » (marchand ${c.phone}${p.realName ? `, ${text(p.realName, 60)}` : ''}) : livraison plateforme${slots.length ? `, créneaux ${slots.join(' ')}` : ''}${express.length ? `, express ${express.join(', ')}` : ''}${Number.isInteger(p.orderLeadTime) ? `, délai ${p.orderLeadTime} min` : ''}. ${next}${contact && !contact.menuConsentAt ? ` ${PRIVATE}` : ''} Ensuite, l'agent relais répond seul à ses messages.`,
+        summary: `Créer la boutique relais « ${c.alias} » (marchand ${c.phone}${p.realName ? `, ${text(p.realName, 60)}` : ''}) : livraison plateforme${slots.length ? `, créneaux ${slots.join(' ')}` : ''}${express.length ? `, express ${express.join(', ')}` : ''}${Number.isInteger(p.orderLeadTime) ? `, délai ${p.orderLeadTime} min` : ''}. ${next}${consentNote(contact, c.alias)} ${contact && contact.mode === 'manual' && !contact.menuConsentAt ? "Ses réponses continuent de vous arriver ; après son accord, ou pour une commande en cours, l'agent relais lui répond seul." : "Ensuite, l'agent relais répond seul à ses messages."}`,
       };
     },
     run: async (p, admin) => {
       const { createRelayShop, checkRelayShop } = require('../../relay/relayShop.service');
       const c = await checkRelayShop(p);
-      const refused = c.success && outreachBlock(await contactOf(c.phone), c.alias);
+      const refused = c.success && outreachBlock(await contactOf(c.phone));
       if (refused) return `Échec : ${refused}`;
       // Compté avant la création : « menu déjà reçu » = aucun message au restaurant.
       const pages = c.success ? await pageCount(c.phone) : 0;
@@ -92,8 +106,10 @@ exports.actions = {
       const relay = await relayOf(p.boutique);
       if (!relay || relay.status !== 'alias') return { error: `Boutique relais « ${p.boutique || '?'} » introuvable (relay_list). La boutique se crée d'abord (relay_create).` };
       const contact = await contactOf(relay.merchantPhone);
-      if (contact?.stoppedAt) return { error: outreachBlock(contact, '') };
-      const realName = contact?.menuConsentAt ? null : relay.realName || contact?.name;
+      if (contact?.stoppedAt) return { error: outreachBlock(contact) };
+      const alias = (await repos.fastfoods.getById(relay.fastFoodId).catch(() => null))?.name || relay.merchantPhone;
+      // Boutique sous un autre nom : le sien est retiré des plats. Boutique à son vrai nom : carte telle quelle.
+      const realName = contact?.menuConsentAt || showsRealName(contact || { name: relay.realName }, alias) ? null : relay.realName || contact?.name;
       const read = Array.isArray(p.plats) && p.plats.length ? { plats: p.plats, nonLues: 0, ignorees: 0 } : await readReceivedMenu(relay.merchantPhone, { ai: await getAiSettings(), realName });
       const wanted = (Array.isArray(p.seulement) ? p.seulement : []).map(norm).filter(Boolean);
       const chosen = wanted.length ? read.plats.filter(d => wanted.some(w => norm(d.nom) === w || norm(d.categorie) === w)) : read.plats;
@@ -108,7 +124,6 @@ exports.actions = {
         erreurs.length ? `Laissés de côté : ${erreurs.join(' ')}` : '',
         dejaPresents.length ? `Déjà créés : ${dejaPresents.join(', ')}.` : '',
       ].filter(Boolean);
-      const alias = (await repos.fastfoods.getById(relay.fastFoodId).catch(() => null))?.name || relay.merchantPhone;
       return {
         detail: `Menu lu pour « ${alias} » (prix du restaurant, en FCFA) :\n\n${menuText(plats)}${notes.length ? `\n\n${notes.join('\n')}` : ''}`,
         summary: `Créer ces ${plats.length} plat(s) dans la boutique relais « ${alias} » (liste ci-dessus${doubts.length ? `, dont ${doubts.length} prix à vérifier` : ''}), avec une image provisoire : la boutique devient visible dans l'app.`,
@@ -121,12 +136,32 @@ exports.actions = {
       if ((await contactOf(relay.merchantPhone))?.stoppedAt) return "Échec : ce restaurant a demandé l'arrêt.";
       const r = await require('../../relay/relayMenu.service').createMenus({ ...relay, pendingMenu: p.plats });
       if (r.error) return `Échec : ${r.error}`;
-      return `${r.crees.length} plat(s) créé(s) sur ${p.plats.length}.${r.echecs.length ? ` Échecs : ${r.echecs.join(' ; ')}` : ''}`;
+      const c = await contactOf(relay.merchantPhone);
+      const next = c && !c.menuConsentAt ? `\nVérifiez la boutique dans l'app, puis dites « demande la confirmation à ${c.name} » : je lui enverrai le lien après votre validation.` : '';
+      return `${r.crees.length} plat(s) créé(s) sur ${p.plats.length}.${r.echecs.length ? ` Échecs : ${r.echecs.join(' ; ')}` : ''}${next}`;
+    },
+  },
+
+  // Boutique prête : lien et demande de confirmation au restaurant (texte fixe, boutons Oui / Non).
+  relay_confirm: {
+    check: async p => {
+      const x = await readyShop(await relayOf(p.boutique), p.boutique);
+      if (x.error) return x;
+      return { detail: `Message pour ${x.contact.name} (${x.contact.phone}) :\n${x.body}`, summary: `Envoyer à ${x.contact.name} le lien de sa boutique et lui demander de confirmer`, params: { fastFoodId: x.relay.fastFoodId, body: x.body } };
+    },
+    run: async (p, admin) => {
+      const x = await readyShop(await repos.relayShops.getByFastFood(p.fastFoodId));
+      if (x.error) return `Non envoyé : ${x.error}`;
+      if (x.body !== p.body) return 'Non envoyé : la boutique a changé depuis, redemandez-moi le message.';
+      if (!x.contact.sentBy) await repos.waOutreach.update(x.contact.phone, { sentBy: admin });
+      const r = await require('../outreach/outreach.service').askShop(x.contact, p.body);
+      return r.ok ? `Message envoyé à ${x.contact.name}. Je vous transmets sa réponse ; s'il refuse, sa boutique est masquée.` : `Non envoyé : ${r.error}`;
     },
   },
 };
 
 /** Consignes ajoutées au message système du super agent. */
-exports.RULES = `- Créer la boutique relais d'un restaurant démarché : c'est l'administrateur qui le décide, l'agent de démarchage ne fait que rapporter ses réponses. Son accord écrit n'est pas nécessaire ; sans lui, l'alias ne reprend pas son nom, et ni son logo ni ses propres photos ne sont affichés. Demande en UNE fois ce qui manque : alias, lieux livrés avec le prix de chacun (créneaux et / ou express), délai, horaires. Propose des alias s'il n'en a pas ; n'invente jamais un prix de livraison. realName = son vrai nom.
-- Son menu est déjà reçu (menuRecu dans demarchageEnCours) : après relay_create, relay_menu { boutique (alias ou numéro), seulement?: [rubriques ou plats à garder] } relit toutes ses photos et montre la liste avec les prix, puis les boutons. Ne recopie pas toi-même les plats. S'il corrige un plat ou un prix : relay_menu { boutique, plats: [{ nom, categorie, prix: [{ prix, description }] }] } avec les SEULS plats concernés.`;
+exports.RULES = `- Créer la boutique relais d'un restaurant démarché : c'est l'administrateur qui le décide, l'agent de démarchage ne fait que rapporter ses réponses. Ordre : relay_create, relay_menu, puis relay_confirm (lien et demande de confirmation). alias = le nom affiché aux clients : par défaut son VRAI nom (celui de la liste, sans le quartier), sauf si l'administrateur en donne un autre ; realName = son vrai nom. Demande en UNE fois ce qui manque : lieux livrés avec le prix de chacun (créneaux et / ou express), délai, horaires ; n'invente jamais un prix de livraison.
+- Son menu est déjà reçu (menuRecu dans demarchageEnCours) : après relay_create, relay_menu { boutique (alias ou numéro), seulement?: [rubriques ou plats à garder] } relit toutes ses photos et montre la liste avec les prix, puis les boutons. Ne recopie pas toi-même les plats. S'il corrige un plat ou un prix : relay_menu { boutique, plats: [{ nom, categorie, prix: [{ prix, description }] }] } avec les SEULS plats concernés.
+- « demande-lui de confirmer », « envoie-lui le lien » : relay_confirm { boutique } (texte fixe : lien, commandes sur WhatsApp, paiement Mobile Money quand il confirme la commande, notre livreur récupère). Son accord écrit : outreach_consent { restaurant, menu: true, accord }. Il refuse : sa boutique est masquée toute seule s'il clique Non ou écrit STOP ; sinon shop_visibility { hidden: true }.`;
 exports.pageCount = pageCount;

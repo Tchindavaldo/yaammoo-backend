@@ -93,8 +93,20 @@ scannant le QR du client ; l'app lui montre « Scanner » au lieu de « Terminer
 (frontend, `driver/hooks/useShopScanOnly.ts`, lu sur `GET /fastFood/:id`).
 
 Restaurant venu du démarchage (migration 115, [whatsapp-outreach.md](./whatsapp-outreach.md)) :
-`relay_create` est refusé après un STOP. Sans accord écrit (décision du 25/12/2026 : on ne le lui
-demande pas), la boutique est possible, mais l'alias ne peut pas contenir son nom.
+`relay_create` est refusé après un STOP.
+
+## Boutique au vrai nom, avant sa confirmation (décision du 25/12/2026)
+
+La boutique reste en mode relais, mais l'`alias` est d'abord le **vrai nom** du restaurant. Ordre :
+`relay_create`, `relay_menu`, puis `relay_confirm { boutique }` : message fixe
+(`outreachTexts.shopReady`) avec le lien (`settings_app.shop_link_base_url` + id, défaut dans
+`settings.keys.js`), les commandes sur WhatsApp et le paiement Mobile Money quand il confirme une
+commande ; boutons Oui / Non. Refusé sans plat créé, hors fenêtre de 24 h, ou si l'accord est déjà donné.
+
+- Tant qu'il n'a pas donné son accord (`menu_consent_at`), le démarchage garde la conversation
+  (réponses validées par l'administrateur), sauf commande en cours : `relay/relayOwner.js`.
+- Oui : accord daté, l'agent relais prend la suite. Non ou STOP : plus aucun message et boutique
+  masquée (`hidden_fastfood_ids`). ⚠️ La boutique est commandable dès ses premiers plats, avant sa réponse.
 
 ## Menu déjà reçu (décision du 25/12/2026)
 
@@ -107,7 +119,8 @@ Le super-administrateur décide ; l'agent de démarchage ne fait que rapporter
   modèles de familles différentes (`relay/receivedMenu.service.js`) : prix majoritaire, et tout
   désaccord est signalé « à vérifier ». Les plats sont contrôlés (`relayMenu.checkPlats`), la liste
   complète est montrée, puis Confirmer / Annuler. La liste montrée est exactement celle créée. Pages
-  non lues et plats écartés sont dits. Sans accord, le nom du restaurant est retiré des plats.
+  non lues et plats écartés sont dits. Boutique sous un autre nom et sans accord : le nom du
+  restaurant est retiré des plats.
 
 ## Agent relais : création de la boutique (migration 109)
 
@@ -262,6 +275,7 @@ src/services/whatsapp/ai/voiceNotes.js          notes vocales (marchand relais i
 src/services/relay/relayAgentTools.js           propose_menu, confirm_menu, alert_admin
 src/services/relay/relayMenu.service.js         premier message, liste, création des plats
 src/services/whatsapp/admin/relayAdmin.js  actions relay_create et relay_menu
+src/services/relay/relayOwner.js            agent relais ou démarchage ; masquage après refus
 src/services/relay/receivedMenu.service.js  menu déjà reçu, lu photo par photo
 src/services/whatsapp/admin/adminTools.js       relay_list, relay_conversation
 scripts/submit-relay-template.js                templates yam_relais_menu_jour, yam_relais_commande

@@ -57,7 +57,7 @@ const duration = seconds => {
 };
 
 /** Marchand d'une boutique relais (alias actif) : l'agent relais lui parle comme un client. */
-const isRelayPhone = async phone => (await repos.relayShops.getByPhone(phone).catch(() => null))?.status === 'alias';
+const isRelayPhone = async phone => !!(await require('../../relay/relayOwner').relayAgentShop(phone).catch(() => null));
 
 /** Restaurant démarché (migration 115), non arrêté : l'agent de démarchage (ou de recrutement) lui parle. */
 const isOutreachPhone = async phone => {

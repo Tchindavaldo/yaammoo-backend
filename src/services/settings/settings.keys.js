@@ -140,6 +140,8 @@ const KEYS = {
   // plats créés par l'agent en attendant la photo du marchand.
   AI_DAILY_MENU_HOUR: 'ai_daily_menu_hour',
   AI_DEFAULT_MENU_IMAGE_URL: 'ai_default_menu_image_url',
+  // Lien public d'une boutique (page qui ouvre l'app ou le store) : base + id de la boutique.
+  SHOP_LINK_BASE_URL: 'shop_link_base_url',
   // Migration 098 : numéros WhatsApp des super-administrateurs (alertes de l'agent IA,
   // messages support, agent admin). [] = personne.
   AI_ADMIN_PHONES: 'ai_admin_phones',
@@ -272,6 +274,7 @@ const KEY_CATEGORY = {
   [KEYS.AI_ORDERS_PAGE_SIZE]: 'app',
   [KEYS.AI_DAILY_MENU_HOUR]: 'app',
   [KEYS.AI_DEFAULT_MENU_IMAGE_URL]: 'app',
+  [KEYS.SHOP_LINK_BASE_URL]: 'app',
   [KEYS.AI_ADMIN_PHONES]: 'app',
   [KEYS.WA_RESERVED_PHONES]: 'app',
   [KEYS.WA_PIN_ADMIN_PHONES]: 'app',
@@ -428,6 +431,7 @@ const FALLBACKS = {
   // Clé absente : pas d'envoi quotidien (jamais de message non réglé).
   [KEYS.AI_DAILY_MENU_HOUR]: -1,
   [KEYS.AI_DEFAULT_MENU_IMAGE_URL]: '',
+  [KEYS.SHOP_LINK_BASE_URL]: 'https://yaammoo.rauval.com/shop/',
   [KEYS.AI_ADMIN_PHONES]: [],
   [KEYS.WA_RESERVED_PHONES]: [],
   [KEYS.WA_PIN_ADMIN_PHONES]: true,
