@@ -59,6 +59,7 @@ const VALUE_TYPES = {
   [KEYS.AI_ENABLED]: 'boolean',
   [KEYS.AI_DAILY_MENU_HOUR]: 'hour',
   [KEYS.AI_DEFAULT_MENU_IMAGE_URL]: 'text',
+  [KEYS.SHOP_LINK_BASE_URL]: 'text',
   [KEYS.AI_ADMIN_PHONES]: 'ids',
   [KEYS.WA_RESERVED_PHONES]: 'ids',
   [KEYS.WA_PIN_ADMIN_PHONES]: 'boolean',

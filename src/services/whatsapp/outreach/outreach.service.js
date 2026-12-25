@@ -325,6 +325,17 @@ exports.askMedia = async c => {
   return sentOr(r);
 };
 
+/** Sa boutique relais est prête : lien et demande de confirmation. Mêmes boutons que l'accord menu / logo. */
+exports.askShop = async (c, body) => {
+  if (c.menuConsentAt) return { error: 'Il a déjà donné son accord.' };
+  const r = await buttons(c.phone, body, [
+    ['ot_media_yes', "Oui, d'accord"],
+    ['ot_media_no', 'Non'],
+  ]);
+  if (r.ok) await repos.waOutreach.update(c.phone, { mediaAskedAt: nowIso(), status: 'talking' });
+  return sentOr(r);
+};
+
 /** Accord daté pour le menu et / ou le logo. */
 exports.recordMedia = async (c, { menu, logo }, evidence) => {
   const at = nowIso();
@@ -332,8 +343,14 @@ exports.recordMedia = async (c, { menu, logo }, evidence) => {
   return { ok: true };
 };
 
-/** STOP ou refus : plus aucun message, pas même un accusé. */
+/** STOP ou refus : plus aucun message, pas même un accusé ; sa boutique relais est masquée. */
 exports.stop = async (c, reason) => {
+  await require('../../relay/relayOwner')
+    .hideRelayShop(c.phone)
+    .catch(async e => {
+      console.error(`❌ [DEMARCHAGE] boutique relais de ${c.phone} non masquée : ${e.message}`);
+      await tellAdmin(c, `${label(c)} refuse, mais sa boutique n'a pas pu être masquée : dites « masque la boutique ${c.name} ».`);
+    });
   if (!c.stoppedAt) await repos.waOutreach.update(c.phone, { status: 'stopped', stoppedAt: nowIso(), stopReason: String(reason || 'STOP').slice(0, 200) });
   return { ok: true };
 };

@@ -24,6 +24,9 @@ exports.APP_PRESENTATION =
 exports.MEDIA_QUESTION =
   "Pas de souci. Il y a une autre possibilité, sans rien installer : seriez-vous d'accord que nous utilisions votre nom, votre logo et votre menu avec les prix dans notre application ? Dès qu'un client commande, nous vous transmettons la commande ici, sur WhatsApp, et notre livreur passe la récupérer pour la livrer au client.";
 exports.MEDIA_THANKS = "Merci, c'est noté. Pouvez-vous m'envoyer votre menu avec les prix, et une photo de votre logo ?";
+/** Boutique relais déjà créée à son nom : lien, fonctionnement, demande de confirmation (relay_confirm). */
+exports.shopReady = (name, link) =>
+  `Bonjour. Nous avons préparé la boutique « ${name} » dans notre application Yaammoo, avec votre menu et vos prix. Vous pouvez la voir ici :\n${link}\n\nDès qu'un client commande, nous vous transmettons la commande ici, sur WhatsApp. Quand vous la confirmez, nous vous payons directement par Mobile Money, puis notre livreur passe la récupérer. Vous n'avez rien à installer.\n\nÊtes-vous d'accord ? S'il y a une erreur, dites-le-nous et nous la corrigeons. Si vous n'êtes pas d'accord, nous retirons la boutique.`;
 exports.APP_NEXT = 'Parfait. Avez-vous un téléphone Android ou un iPhone ?';
 
 /** Délai de préparation : phrase fixe, les modèles inversaient le sens (« quand envoyez-vous le livreur ? », vécu le 25/12/2026). */

@@ -24,6 +24,7 @@ const { isAdminPhone } = require('../whatsapp/admin/adminAlerts.service');
 const tools = require('./relayAgentTools');
 const { registerRelayMenuFlows } = require('./relayMenu.service');
 const relayOrders = require('./relayOrders.service');
+const { relayAgentShop } = require('./relayOwner');
 const msg = require('../whatsapp/merchantMessages');
 
 const FALLBACK = "Désolé, je n'ai pas bien reçu votre message. Pouvez-vous le renvoyer ?";
@@ -44,6 +45,8 @@ Commandes (état ci-dessous, « commandesEnCours ») : Yaammoo lui envoie lui-m�
 - Il dit que c'est prêt : commande_prete ; notre livreur passe récupérer avec le numéro de commande.
 - Réponse sur une commande de « commandesCloses » (annulée ou passée ailleurs) : dis-lui poliment qu'elle est annulée, rien d'autre.
 - Plusieurs commandes : traite chaque numéro, un outil par commande.
+
+Si « connaitSaBoutique » est vrai : nous lui avons envoyé le lien de sa boutique dans l'application Yaammoo. Il connaît donc Yaammoo : tu peux en parler. Il demande une correction ou le retrait de sa boutique : alert_admin, et dis-lui que l'équipe s'en occupe.
 
 Toujours :
 - S'il demande qui tu es, si tu es un robot ou d'où tu viens : dis directement que tu es l'assistant de Yaammoo, qui passe des commandes pour ses clients, et propose qu'un membre de l'équipe le contacte. S'il accepte, alert_admin. Ne prétends JAMAIS être une personne.
@@ -74,7 +77,9 @@ const runAgent = async (event, ai, relay) => {
   const history = await repos.waConversations.listByPhone(event.from, { sinceIso, limit: ai.historyMax });
   const [open, closed, numbers] = await Promise.all([relayOrders.openForPhone(event.from), relayOrders.recentClosedForPhone(event.from), relayOrders.payoutNumbersOf(relay.fastFoodId)]);
   const view = ({ r, order }) => ({ commande: msg.ref(order), plats: msg.plats(order), etat: ORDER_STATE[r.state] || r.state });
+  const outreach = await repos.waOutreach.get(event.from).catch(() => null);
   const state = {
+    connaitSaBoutique: !!outreach?.mediaAskedAt,
     menu: STATE_LABEL[relay.menuState] || relay.menuState,
     listeEnAttente: relay.pendingMenu || null,
     commandesEnCours: open.map(view),
@@ -86,12 +91,11 @@ const runAgent = async (event, ai, relay) => {
   await converse({ event, ctx: { phone: event.from, relay, flags: {} }, messages, tools, ai, fallback: FALLBACK });
 };
 
-/** Boutique relais du numéro (alias actif), ou null s'il revient à un autre agent. */
+/** Boutique relais du numéro (alias actif, restaurant démarché : après sa confirmation), ou null s'il revient à un autre agent. */
 const relayOf = async phone => {
   if (await isAdminPhone(phone)) return null;
   if ((await shopsOfPhone(phone)).length) return null;
-  const relay = await repos.relayShops.getByPhone(phone).catch(() => null);
-  return relay?.status === 'alias' ? relay : null;
+  return relayAgentShop(phone);
 };
 
 const onRelayText = async event => {

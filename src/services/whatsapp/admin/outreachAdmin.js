@@ -201,7 +201,7 @@ exports.actions = {
       }
       const body = text(p.text, 1500);
       if (!body) return { error: 'text requis (le message exact), ou question.' };
-      if (!c.appConsentAt && isPitch(body)) return { error: `${c.name} n'a pas encore accepté qu'on lui présente l'application : propose d'abord outreach_reply { restaurant, question: "application" }.` };
+      if (!c.appConsentAt && !c.mediaAskedAt && isPitch(body)) return { error: `${c.name} n'a pas encore accepté qu'on lui présente l'application : propose d'abord outreach_reply { restaurant, question: "application" }.` };
       return { detail: `Message pour ${c.name} (${c.phone}) :\n${body}`, summary: `Envoyer ce message à ${c.name}`, params: { phone: c.phone, text: body } };
     },
     run: async (p, admin) => {
