@@ -210,7 +210,10 @@ platformMargin = net − itemsReal − driverAmount   (résidu, ≥ 0 : contrôl
 - **Boutique relais** (migrations 108-110, [relay-shops.md](./relay-shops.md)) : son crédit
   de la commande part sur le numéro du marchand **dès qu'il confirme la disponibilité**
   (`relayPayout.service`), pas au scan. Prix plus cher accepté : supplément pris sur la
-  marge de CETTE commande seulement (`platform_transfer`, jamais au-delà). Boutique de
+  marge de CETTE commande seulement (`platform_transfer`, jamais au-delà). **Emballage** coché
+  d'avance : au prix de la boutique, versé au restaurant ; sinon `relay_packaging_price`
+  (`settings_app`, 200) avec `rawPrice: 0`, donc dans la marge, où est pris le prix
+  d'emballage que le restaurant annoncerait ensuite. Boutique de
   remplacement : crédit déplacé (`merchant_debit` sur l'une, `merchant_credit` du même
   montant sur l'autre) ; moins chère, l'écart reste sur le portefeuille relais. Livreur :
   `relay_driver_share_percent` % de `driver_amount` (60, ⌊⌋), le reste

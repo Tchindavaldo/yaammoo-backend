@@ -51,12 +51,12 @@ exports.isNameWord = isNameWord;
 
 const PROMPT = `Lis cette page du menu d'un restaurant du Cameroun et réponds SEULEMENT par un objet JSON :
 {"plats":[{"nom":"...","type":"plat","categorie":"...","groupe":"Poulet","prix":[{"prix":4500,"description":"Petit"}]}]}
-- type : "boisson" pour tout ce qui se boit (eau, soda, jus, bière, thé, bubble tea, café, milkshake), "extra" pour ce qui s'ajoute à un plat (accompagnement, portion de frites ou de plantain seule, supplément, sauce), "plat" pour le reste (combos et desserts compris).
+- type : "boisson" pour tout ce qui se boit (eau, soda, jus, bière, thé, bubble tea, café, milkshake), "extra" pour ce qui s'ajoute à un plat (accompagnement, portion de frites ou de plantain seule, supplément, sauce, emballage, gamelle), "plat" pour le reste (combos et desserts compris).
 - groupe : l'aliment principal du plat, "Poulet", "Burger", "Pizza" ou "Autre" (lis sa composition ; un combo avec un burger = Burger).
 - Un élément par ligne de la carte, dans l'ordre, avec le titre de sa rubrique en categorie. Prix en FCFA, nombre entier.
 - Plusieurs colonnes de prix (Small / Big, Sandwich / Plate, 6 pièces / 12 pièces, 0,33 l / 1 l) : un prix par colonne remplie, description = titre de la colonne juste au-dessus du prix. Une case vide n'est pas un prix. Un seul prix : pas de description, sauf une quantité écrite à côté (« 3 pièces »).
 - Garde le nom écrit sur la carte. N'invente ni plat ni prix : prix illisible ou absent, laisse le plat de côté.
-- Laisse de côté un plat barré et l'emballage.
+- Un emballage ou une gamelle avec un prix, même écrit en bas de page, est un élément de type "extra". Laisse de côté un plat barré.
 - Ce n'est pas un menu avec des prix : {"plats":[]}.`;
 
 /** Objet JSON d'une réponse du modèle (blocs de code tolérés), null si illisible. */

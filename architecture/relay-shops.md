@@ -94,6 +94,7 @@ son heure limite : une commande arrivée après ne serait jamais transmise.
 |---|---|---|
 | `relay_login_code_phone` | `""` | numéro qui reçoit les codes des comptes relais ; saisi en base, jamais dans le dépôt ; `""` = connexion refusée |
 | `relay_default_stock` | `20` | stock d'un plat créé par l'agent relais (migration 109) |
+| `relay_packaging_price` | `200` | emballage ajouté aux plats d'une boutique qui n'en propose pas, gardé par la plateforme (migration 122, 0 = aucun) |
 | `relay_driver_share_percent` | `60` | part de la course du livreur relais (migration 110) |
 | `relay_reminder_minutes` / `relay_switch_minutes` / `relay_cancel_minutes` / `relay_followup_minutes` | `5` / `10` / `15` / `10` | délais de l'agent relais (migration 110) |
 | `relay_default_lead_minutes` | `20` | délai de commande en avance d'une boutique relais sans délai propre |
@@ -150,7 +151,7 @@ de frites créées comme plats chez la première boutique). Chaque ligne a un `t
 | `extra` | accompagnement, supplément, sauce | `menus.extra` de chaque plat (« Suppléments pizza » : pizzas seulement) |
 
 - Type : rubrique claire, puis nom, puis avis majoritaire des modèles (`sortLine`). Le type donné par
-  l'administrateur (`relay_menu { plats: [{ nom, type, … }] }`) l'emporte. Emballage : laissé de côté.
+  l'administrateur (`relay_menu { plats: [{ nom, type, … }] }`) l'emporte. Emballage ou gamelle avec un prix : extra (voir « Emballage »).
 - Catégorie (`categoryOf`) : `Poulet`, `Burger` ou `Pizza` (valeurs exactes des onglets du home), sinon
   la rubrique sans « Nos » (« Shawarmas ») ; rubrique vague (« Menus composés ») : aliment principal lu.
 - Boisson ou extra à plusieurs tailles : une entrée par taille (« Coca (1 l) »).
@@ -217,7 +218,7 @@ commande). Code : `services/relay/relayOrders.service.js`, job `utils/relayOrder
    « commande annulée » (l'agent voit les commandes closes).
 4. **Boutique de remplacement** (`findAlternative`) : boutique relais au menu créé, même
    zone et même créneau (ou zone express), même plat (même taille), écart de prix brut ×
-   quantité ≤ marge de la commande, sans extras ni boissons. **Bascule** : reprise
+   quantité (emballage compris) ≤ marge de la commande, sans autres extras ni boissons. **Bascule** : reprise
    `merchant_debit` sur la première boutique et `merchant_credit` du même montant sur la
    seconde (même réseau, `reason: relay_switch`), commande rattachée à la nouvelle boutique
    et à son plat (`relaySwitchedFrom`), nouvelle demande (tentative 2, `price_delta` = écart).
@@ -264,6 +265,26 @@ demande la boutique et le plat si besoin (`find_shop`, `shop_menus`), puis
 photos, la photo provisoire est remplacée) ou `remplacer`, 3 photos au plus. Seules les
 photos reçues de cet administrateur ces 3 derniers jours sont acceptées. Vaut pour toute
 boutique, relais ou non.
+
+## Emballage (décision du 25/12/2026, migration 122)
+
+`services/relay/packaging.js`. Chaque plat d'une boutique relais porte un **emballage** dans ses
+extras, `auto: true` : l'app le coche d'avance (le client peut le décocher). Compté une fois par
+commande, comme tout extra, quelle que soit la quantité.
+
+| La boutique | Extra affiché | Pour le restaurant |
+|---|---|---|
+| propose un emballage (carte, liste donnée) | le sien, à son prix habillé des frais | son prix, avec ses plats |
+| n'en propose pas | `relay_packaging_price` (200 F, 0 = aucun), ajouté **à la lecture**, `rawPrice: 0` | 0 F, et rien ne lui en est dit (`forShop`) : tout va à la plateforme (moins les frais de paiement) |
+
+- **Réserve** : le restaurant annonce un prix d'emballage pendant une commande ->
+  `commande_emballage` (`relayPackaging.service`) : pris sur la marge de cette commande (qui
+  contient les 200 F), versé avec son paiement ; hors marge : autre boutique ou annulation, comme
+  un prix plus cher. Son prix est ensuite posé sur ses plats : la prochaine commande le facture.
+- Prix et emballage annoncés sont **cumulés** face à la marge, et figés en `rawPrice` sur la
+  commande : répétés, ils ne comptent qu'une fois.
+- Reconnu par son nom (`isPackaging` : emballage, gamelle, barquette, sac plastique).
+- **Remplacement** : l'emballage ne bloque plus la bascule ; l'écart de prix en tient compte.
 
 ## Notes vocales du marchand relais (décision du 23/12/2026)
 

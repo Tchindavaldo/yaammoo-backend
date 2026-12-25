@@ -8,6 +8,7 @@ const { getAiSettings, getSettings, KEYS } = require('../../settings/settings.se
 const { norm, shopReady } = require('../outreach/outreachTexts');
 const { readReceivedMenu, receivedPages, distinctive, isNameWord } = require('../../relay/receivedMenu.service');
 const { typeOf, countText } = require('../../relay/menuSorting');
+const { isPackaging } = require('../../relay/packaging');
 
 const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const contactOf = phone => repos.waOutreach.get(phone).catch(() => null);
@@ -159,12 +160,15 @@ exports.actions = {
       const wanted = (Array.isArray(p.seulement) ? p.seulement : []).map(norm).filter(Boolean);
       const chosen = wanted.length ? read.plats.filter(d => wanted.some(w => norm(d.nom) === w || norm(d.categorie) === w || norm(`${typeOf(d)}s`) === w)) : read.plats;
       if (!chosen.length) return { error: wanted.length ? `Rien ne correspond à ${p.seulement.join(', ')}. Rubriques lues : ${[...new Set(read.plats.map(d => d.categorie).filter(Boolean))].join(', ') || 'aucune'}.` : "Aucun menu avec des prix trouvé dans ses messages des 14 derniers jours." };
+      // Le prix d'emballage lu sur la carte est gardé même si seules des rubriques sont demandées.
+      if (wanted.length) chosen.push(...read.plats.filter(d => isPackaging(d.nom) && !chosen.includes(d)));
       const { plats, dejaPresents, erreurs } = await require('../../relay/relayMenu.service').checkPlats(relay, chosen);
       if (!plats.length) return { error: dejaPresents.length ? 'Tout est déjà dans la boutique.' : `Aucun plat utilisable : ${erreurs.slice(0, 10).join(' ')}` };
       const doubts = plats.filter(d => chosen.some(x => x.doute && norm(x.nom).startsWith(norm(d.nom)))).map(d => d.nom);
       const lost = read.nonLues + read.ignorees;
       const notes = [
         doubts.length ? `Prix à vérifier sur la photo (lecture incertaine) : ${doubts.join(', ')}.` : '',
+        plats.some(d => typeOf(d) === 'plat') && !plats.some(d => isPackaging(d.nom)) ? "Aucun prix d'emballage sur la carte." : '',
         lost ? `Attention : ${lost} page(s) du menu non lue(s).` : '',
         erreurs.length ? `Laissés de côté : ${erreurs.join(' ')}` : '',
         dejaPresents.length ? `Déjà créés : ${dejaPresents.join(', ')}.` : '',

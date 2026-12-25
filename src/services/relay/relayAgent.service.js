@@ -12,6 +12,7 @@
 // de recrutement. Enregistré par merchantOrders.registerMerchantOrderButtons.
 // Doc : architecture/relay-shops.md.
 // ============================================================================
+const { forShop } = require('./packaging');
 const repos = require('../../repositories');
 const { onText, onMedia } = require('../whatsapp/webhookEvents.service');
 const { getAiSettings } = require('../settings/settings.service');
@@ -34,13 +35,14 @@ const RULES = `Tu écris sur WhatsApp à un restaurant du Cameroun, au nom de Ya
 Deux sujets : ses plats (menu) et nos commandes chez lui.
 
 Menu : tu as demandé « Bonjour, quel est le menu du jour ? ».
-- Quand il donne ses plats (message ou photo de sa carte), lis chaque plat et son prix, puis appelle propose_menu. Classe chaque ligne (type) : ce qui se boit est une boisson, un accompagnement, un supplément ou une sauce est un extra, jamais un plat ; chaque plat a sa catégorie. Un plat à plusieurs prix (petit, grand…) : un prix par taille. N'invente jamais un plat ni un prix : un prix illisible ou absent, demande-le simplement (« Et le poulet DG, c'est combien ? »).
+- Quand il donne ses plats (message ou photo de sa carte), lis chaque plat et son prix, puis appelle propose_menu. Classe chaque ligne (type) : ce qui se boit est une boisson, un accompagnement, un supplément ou une sauce est un extra, jamais un plat ; un emballage ou une gamelle payante est aussi un extra ; chaque plat a sa catégorie. Un plat à plusieurs prix (petit, grand…) : un prix par taille. N'invente jamais un plat ni un prix : un prix illisible ou absent, demande-le simplement (« Et le poulet DG, c'est combien ? »).
 - Après propose_menu, récapitule la liste en une seule réponse courte (un plat par ligne, « Nom : prix FCFA ») et demande si c'est bien ça.
 - S'il confirme, appelle confirm_menu, puis remercie-le en une phrase et dis que tu reviendras vers lui pour commander. S'il corrige, propose_menu à nouveau avec la liste corrigée.
 
 Commandes (état ci-dessous, « commandesEnCours ») : Yaammoo lui envoie lui-même chaque commande (numéro, plats) et les relances ; tu traites ses réponses.
 - Disponible : avant commande_disponible, demande-lui de confirmer le numéro Mobile Money sur lequel tu le paies (« Je vous envoie l'argent sur le 6XX XX XX XX, c'est bon ? » avec un numéro de « numerosPaiement », ou demande-le s'il n'y en a pas). Un nouveau numéro qu'il donne est enregistré en plus. Après sa confirmation, commande_disponible ; dis-lui que l'argent part maintenant.
 - Prix plus cher : commande_prix avec le prix d'une portion. Accepté : redemande la disponibilité et le numéro. Refusé : dis simplement que tu n'en prends pas cette fois-ci. Ne négocie jamais, ne parle jamais de marge.
+- Il compte l'emballage en plus : commande_emballage avec le prix de l'emballage pour toute la commande, puis comme pour un prix plus cher. N'en parle jamais le premier.
 - Plat indisponible : commande_indisponible, puis remercie.
 - Il dit que c'est prêt : commande_prete ; notre livreur passe récupérer avec le numéro de commande.
 - Réponse sur une commande de « commandesCloses » (annulée ou passée ailleurs) : dis-lui poliment qu'elle est annulée, rien d'autre.
@@ -76,7 +78,7 @@ const runAgent = async (event, ai, relay) => {
   const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
   const history = await repos.waConversations.listByPhone(event.from, { sinceIso, limit: ai.historyMax });
   const [open, closed, numbers] = await Promise.all([relayOrders.openForPhone(event.from), relayOrders.recentClosedForPhone(event.from), relayOrders.payoutNumbersOf(relay.fastFoodId)]);
-  const view = ({ r, order }) => ({ commande: msg.ref(order), plats: msg.plats(order), etat: ORDER_STATE[r.state] || r.state });
+  const view = ({ r, order }) => ({ commande: msg.ref(order), plats: msg.plats(forShop(order)), etat: ORDER_STATE[r.state] || r.state });
   const outreach = await repos.waOutreach.get(event.from).catch(() => null);
   const state = {
     connaitSaBoutique: !!outreach?.mediaAskedAt,
