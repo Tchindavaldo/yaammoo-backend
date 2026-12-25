@@ -6,6 +6,8 @@ const { sendText } = require('../merchantChannel');
 
 // Tours modèle -> outils au plus par message reçu (garde-fou contre une boucle).
 const MAX_ROUNDS = 6;
+// Boutons recopiés du journal (« [Boutons : Confirmer / Annuler] ») : du texte, sans aucun effet.
+const FAKE_BUTTONS_RE = /\[\s*boutons?\s*:/i;
 
 /**
  * Un appel au modèle, refait UNE fois s'il échoue (délai dépassé, erreur OpenRouter) ou ne
@@ -37,18 +39,20 @@ exports.converse = async ({ event, ctx, messages, tools, ai, fallback, finalize 
     const calls = r.message.tool_calls || [];
     if (!calls.length) {
       // Le modèle recopie parfois le format de l'historique « [18/11 21:33] » : retiré.
-      const text = String(r.message.content || '').replace(/^\s*(\[\d{1,2}\/\d{1,2}(\/\d{2,4})?,? \d{1,2}[:h]\d{2}\]\s*)+/, '').trim();
-      if (text && finalize) {
-        const f = await finalize(text);
+      const text = String(r.message.content || '')
+        .replace(/^\s*(\[\d{1,2}\/\d{1,2}(\/\d{2,4})?,? \d{1,2}[:h]\d{2}\]\s*)+/, '')
+        .trim();
+      if (text) {
+        let f = finalize ? await finalize(text) : { text };
         if (f.drop) return;
+        if (!f.error && FAKE_BUTTONS_RE.test(f.text)) f = { error: "Message non envoyé : tu as écrit des boutons à la main, ils n'existent pas. Pour une action à confirmer, appelle l'outil qui la propose ; sinon réécris sans boutons." };
         if (f.error) {
           console.warn(`⚠️ [AI] ${event.from} : réponse refusée, à réécrire`);
           messages.push({ role: 'assistant', content: text }, { role: 'user', content: `(consigne de Yaammoo, pas de l'interlocuteur) ${f.error}` });
           continue;
         }
         await sendText(event.from, f.text, 'ai');
-      } else if (text) await sendText(event.from, text, 'ai');
-      else if (!ctx.flags.replied) {
+      } else if (!ctx.flags.replied) {
         // Réponse vide du modèle : jamais de silence, message de repli (vécu le 18/11/2026).
         console.warn(`⚠️ [AI] ${event.from} : réponse vide (${r.model}), repli envoyé`);
         await sendText(event.from, fallback);
