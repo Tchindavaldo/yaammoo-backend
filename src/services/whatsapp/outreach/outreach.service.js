@@ -206,6 +206,7 @@ const parts = text => {
   }
   return [...out, rest];
 };
+exports.parts = parts;
 
 /** À l'administrateur qui a lancé le démarchage ; hors fenêtre de 24 h : alerte par modèle. */
 const tellAdmin = async (c, text) => {

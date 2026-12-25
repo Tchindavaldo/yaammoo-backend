@@ -12,7 +12,7 @@
 //    l'image provisoire et le stock `relay_default_stock`. Un plat déjà présent est gardé
 //    tel quel (les menus ne sont jamais supprimés). Le super-administrateur est prévenu
 //    (photos à ajouter par lui).
-// Utilisé par relayAgentTools.js et l'action admin `relay_create`.
+// Utilisé par relayAgentTools.js et les actions admin `relay_create` et `relay_menu`.
 // Doc : architecture/relay-shops.md.
 // ============================================================================
 const repos = require('../../repositories');
@@ -82,12 +82,12 @@ const norm = s =>
 const menuName = m => m.name || m.nom || m.titre || '';
 
 /**
- * Contrôle et garde les plats lus en attente de la confirmation du marchand.
+ * Contrôle des plats lus, sans rien écrire (aussi utilisé par l'action admin `relay_menu`).
  * @param {object} relay ligne relay_shops
  * @param {Array<{ nom, categorie?, prix: Array<{ prix, description? }> }>} plats
- * @returns {Promise<{ ok, plats, dejaPresents } | { error, details? }>}
+ * @returns {Promise<{ plats, dejaPresents: string[], erreurs: string[] }>}
  */
-exports.proposeMenu = async (relay, plats) => {
+exports.checkPlats = async (relay, plats) => {
   const { validateMenuPrices } = require('../pricing/menuPriceGuard');
   const { getFastFoodService } = require('../fastfood/getFastFood');
   const { getPricingSettings } = require('../settings/settings.service');
@@ -109,6 +109,15 @@ exports.proposeMenu = async (relay, plats) => {
       else list.push({ nom, ...(d.categorie ? { categorie: String(d.categorie).trim().slice(0, 40) } : {}), prix: clean });
     }
   }
+  return { plats: list, dejaPresents: already, erreurs: errors };
+};
+
+/**
+ * Contrôle et garde les plats lus en attente de la confirmation du marchand.
+ * @returns {Promise<{ ok, plats, dejaPresents } | { error, details? }>}
+ */
+exports.proposeMenu = async (relay, plats) => {
+  const { plats: list, dejaPresents: already, erreurs: errors } = await exports.checkPlats(relay, plats);
   if (errors.length) return { error: 'Liste non retenue.', details: errors };
   if (!list.length) return { error: already.length ? 'Tous ces plats existent déjà.' : 'Aucun plat lisible.', dejaPresents: already };
   await repos.relayShops.setMenuState(relay.fastFoodId, { menuState: 'menu_proposed', pendingMenu: list });
