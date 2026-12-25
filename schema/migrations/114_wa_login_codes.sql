@@ -9,8 +9,10 @@
 --  - wa_login_codes : une ligne par numéro, le dernier code envoyé. Seule une empreinte
 --    (HMAC, clé serveur) est gardée, jamais le code. La ligne est supprimée à la connexion.
 --  - otp_whatsapp_own_number (settings_auth) : false = tout par Bird, comme avant. À passer
---    à true APRÈS l'approbation du modèle `yam_code_connexion` par Meta sur le compte
+--    à true APRÈS l'approbation du modèle par Meta sur le compte
 --    WhatsApp de cet environnement (scripts/submit-login-code-template.js).
+--  - otp_whatsapp_template (settings_auth) : nom du modèle Meta utilisé, pour reprendre un
+--    modèle d'authentification déjà approuvé sur le compte au lieu d'en soumettre un.
 -- Idempotente.
 -- ============================================================================
 
@@ -27,5 +29,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS wa_login_codes_id_key ON wa_login_codes (id);
 ALTER TABLE wa_login_codes ENABLE ROW LEVEL SECURITY;
 
 INSERT INTO settings_auth (key, value, description) VALUES
-  ('otp_whatsapp_own_number', 'false'::jsonb, 'true = le code de connexion part du numéro WhatsApp de Yaammoo (modèle yam_code_connexion approuvé par Meta), Bird en secours. false = tout par Bird.')
+  ('otp_whatsapp_own_number', 'false'::jsonb, 'true = le code de connexion part du numéro WhatsApp de Yaammoo (modèle otp_whatsapp_template approuvé par Meta), Bird en secours. false = tout par Bird.'),
+  ('otp_whatsapp_template', '"yam_code_connexion"'::jsonb, 'Modèle Meta (catégorie AUTHENTICATION, français, un bouton) du code de connexion, approuvé sur le compte WhatsApp de cet environnement.')
 ON CONFLICT (key) DO NOTHING;

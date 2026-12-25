@@ -161,6 +161,7 @@ async function getOtpSettings() {
     defaultCountryCode: countryCode || '237',
     // Strictement true : un réglage illisible laisse les codes chez Bird (migration 114).
     whatsappOwnNumber: s[KEYS.OTP_WHATSAPP_OWN_NUMBER] === true,
+    whatsappTemplate: String(s[KEYS.OTP_WHATSAPP_TEMPLATE] || '').trim() || 'yam_code_connexion',
   };
 }
 

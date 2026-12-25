@@ -103,9 +103,14 @@ par le module WhatsApp, depuis le numéro de la clé `WHATSAPP_API_KEY` de ce ba
 environnement a le sien, [whatsapp.md](./whatsapp.md)). `false` (défaut) : tout par Bird, qui envoie
 depuis un numéro à lui, affiché « Bird Verify ». Code : `services/auth/whatsappLoginCode.service.js`.
 
-- **Modèle** : `yam_code_connexion`, catégorie AUTHENTICATION, texte imposé par Meta, bouton
-  « Copier le code », durée 10 min. À soumettre et faire approuver **sur chaque compte WhatsApp** avant de
-  passer le réglage à `true` : `node scripts/submit-login-code-template.js` (`status` = état, lecture seule).
+- **Modèle** : réglage `otp_whatsapp_template`, catégorie AUTHENTICATION, français, un bouton « Copier le
+  code ». Meta impose le texte, sans nom de marque : tout modèle de ce type **déjà approuvé sur le compte
+  WhatsApp de l'environnement** convient. Une approbation ne vaut que pour son compte.
+  - Test (compte Rauval) : `qezaly_code`, approuvé pour Qezaly (qezaly-backend, PR 17 du 24/12/2026).
+    Son texte annonce 15 min, le code en vit 10.
+  - Défaut : `yam_code_connexion` (10 min), à soumettre là où aucun modèle ne convient.
+  - `node scripts/submit-login-code-template.js` liste les modèles du compte (lecture seule) ; avec
+    `submit`, il soumet `yam_code_connexion`, sauf si un modèle approuvé convient déjà.
 - **Stockage** : `wa_login_codes`, une ligne par numéro. Empreinte HMAC (`DELIVERY_CODE_SECRET`), jamais
   le code. 5 essais, usage unique, durée = `otp_expires_in_seconds` plafonnée à 10 min. Le module
   n'archive pas le contenu (`sensitive: true`).
@@ -207,6 +212,7 @@ Modifiables à chaud via `PATCH /settings/:key` (admin), sans redéploiement.
 | `otp_default_country_code`    | `"237"` | Indicatif ajouté aux numéros sans préfixe               |
 | `otp_bird_timeout_ms`         | `15000` | Timeout des appels HTTP vers Bird                       |
 | `otp_whatsapp_own_number`     | `false` | Code de connexion depuis le numéro WhatsApp de Yaammoo, Bird en secours |
+| `otp_whatsapp_template`       | `yam_code_connexion` | Modèle Meta du code de connexion, approuvé sur le compte de l'environnement |
 
 > Le **cooldown** est le levier direct sur la facture : chaque envoi est payant,
 > et sans ce verrou un « renvoyer » cliqué en rafale se facture autant de fois.
@@ -262,7 +268,7 @@ services/notification/bird/
 
 services/auth/phoneAuth.service.js          # orchestration : cooldown, compte, custom token
 services/auth/whatsappLoginCode.service.js  # code envoyé depuis le numéro WhatsApp de Yaammoo
-scripts/submit-login-code-template.js       # modèle Meta yam_code_connexion
+scripts/submit-login-code-template.js       # liste les modèles Meta du compte, soumet yam_code_connexion
 controllers/auth/phoneAuth.controller.js
 routes/authRoutes.js                        # /auth/phone/*
 interface/phoneAuthFields.js                # payloads déclarés (R3)

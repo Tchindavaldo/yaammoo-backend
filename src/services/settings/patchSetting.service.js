@@ -48,6 +48,7 @@ const VALUE_TYPES = {
   [KEYS.TEST_VOLUME_IMAGE_URL]: 'text',
   [KEYS.OTP_DEFAULT_COUNTRY_CODE]: 'digits',
   [KEYS.OTP_WHATSAPP_OWN_NUMBER]: 'boolean',
+  [KEYS.OTP_WHATSAPP_TEMPLATE]: 'text',
   // Interrupteur global « tout livré par la plateforme » (migration 074).
   [KEYS.PLATFORM_DELIVERY_ALL]: 'boolean',
   // Boutiques masquées (tableau d'ID) : [] = aucune.
