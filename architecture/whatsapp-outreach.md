@@ -75,7 +75,13 @@ restaurant a réécrit après son arrêt). Mode `auto` (l'agent répond seul à 
 s'il le demande clairement.
 
 Compte rendu (`outreach.report`) : tous les messages échangés depuis le dernier (`reported_at`), à
-l'administrateur qui a lancé l'envoi. Sa fenêtre de 24 h fermée : alerte `yam_alerte_admin`.
+l'administrateur qui a lancé l'envoi, mot pour mot (texte long : plusieurs messages). Sa fenêtre de
+24 h fermée : alerte `yam_alerte_admin`.
+
+Fichiers (`outreachForward.forward`, avant tous les agents) : photo, note vocale, vidéo, document,
+autocollant et position d'un restaurant sont renvoyés tels quels à cet administrateur, avec le nom du
+restaurant ; la transcription d'une note vocale suit dans le compte rendu. Fenêtre de 24 h fermée :
+WhatsApp refuse les fichiers, seule l'alerte part. Échec : il en est prévenu.
 
 ## Aiguillage
 

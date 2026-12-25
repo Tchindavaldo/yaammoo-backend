@@ -43,6 +43,16 @@ exports.normalizePhoneNumber = (phoneNumber, countryCode) => {
 };
 
 /**
+ * Numéro camerounais d'avant 2014 (8 chiffres) remis au format actuel (9 chiffres) : 6 devant
+ * un mobile, 2 devant un fixe. WhatsApp donne encore l'ancien format pour les comptes créés à
+ * l'époque : sans cela, leur message n'est rattaché à aucun contact. Tout autre numéro est inchangé.
+ *
+ * @param {string} e164
+ * @returns {string}
+ */
+exports.modernCameroonPhone = e164 => String(e164).replace(/^\+237(\d{8})$/, (_, local) => `+237${/^[23]/.test(local) ? '2' : '6'}${local}`);
+
+/**
  * Convertit un numéro E.164 en entier, pour la colonne `users.numero` (BIGINT).
  * Le '+' n'est pas conservé : "+237698087460" -> 237698087460.
  *

@@ -38,11 +38,12 @@ exports.defaultReply = c => {
   return { question: 'application' };
 };
 
+const READABLE = { image: '[photo]', video: '[vidéo]', document: '[document]', audio: '[note vocale]', voice: '[note vocale]', sticker: '[autocollant]', location: '[position]', contacts: '[contact]', reaction: '[réaction]' };
 /** Ligne du journal lisible par une personne : sans message cité, sans adresse d'image ni identifiant. */
 exports.readable = body =>
   String(body || '')
     .replace(/^\(en réponse à : [^)]*\)\s*/, '')
-    .replace(/\[(image|video|document)( https?:[^\]]*)?\]/g, (m, kind) => ({ image: '[photo]', video: '[vidéo]', document: '[document]' })[kind])
+    .replace(/\[(image|video|document|audio|voice|sticker|location|contacts|reaction)( https?:[^\]]*)?\]/g, (m, kind) => READABLE[kind])
     .replace(/ \(\+\d+:ot_\w+\)$/, '')
     .trim();
 

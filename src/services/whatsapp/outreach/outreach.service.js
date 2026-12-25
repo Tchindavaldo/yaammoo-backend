@@ -193,10 +193,26 @@ exports.registerFailedFlow = () => onSendFailed(onFailed);
 
 // ── Compte rendu ────────────────────────────────────────────────────────────
 
+const MAX_TEXT = 3900; // 4096 caractères au plus par message WhatsApp
+/** Texte long en plusieurs messages, coupé à une fin de ligne si possible : rien n'est perdu. */
+const parts = text => {
+  const out = [];
+  let rest = text;
+  while (rest.length > MAX_TEXT) {
+    const nl = rest.lastIndexOf('\n', MAX_TEXT);
+    const at = nl > MAX_TEXT / 2 ? nl : MAX_TEXT;
+    out.push(rest.slice(0, at));
+    rest = rest.slice(at).trimStart();
+  }
+  return [...out, rest];
+};
+
 /** À l'administrateur qui a lancé le démarchage ; hors fenêtre de 24 h : alerte par modèle. */
 const tellAdmin = async (c, text) => {
   if (c.sentBy && (await isAdminPhone(c.sentBy)) && (await windowOpen(c.sentBy))) {
-    const r = await sendText(c.sentBy, text.slice(0, 4000));
+    const [start, ...next] = parts(text);
+    const r = await sendText(c.sentBy, start);
+    for (const p of r.ok ? next : []) await sendText(c.sentBy, p);
     if (r.ok) return;
   }
   const [first, ...rest] = text.split('\n');
@@ -238,11 +254,10 @@ exports.report = async (phone, drafts = null) => {
     const since = c.reportedAt || c.firstSentAt || c.createdAt;
     const rows = (await repos.waConversations.listByPhone(phone, { sinceIso: since, limit: 40 })).filter(m => new Date(m.createdAt) > new Date(since));
     if (!rows.some(m => m.direction === 'in')) return;
+    // Messages transmis mot pour mot, jamais raccourcis (décision du 25/12/2026).
     // Le premier message (modèle) n'est pas répété : l'administrateur l'a lui-même envoyé.
-    const lines = rows.filter(m => m.direction === 'in' || m.kind !== 'template').map(m => `${m.direction === 'in' ? c.name : 'Nous'} : ${cut(texts.readable(m.body), 700)}`);
+    const lines = rows.filter(m => m.direction === 'in' || m.kind !== 'template').map(m => `${m.direction === 'in' ? c.name : 'Nous'} : ${texts.readable(m.body)}`);
     const wait = !c.stoppedAt && c.mode === 'manual' ? draftText(c, drafts) : '';
-    // Conversation longue : ses derniers messages d'abord, les propositions ne sont jamais coupées.
-    while (lines.length > 1 && lines.join('\n').length > 1200) lines.shift();
     await tellAdmin(c, `${label(c)} a répondu.\n\n${lines.join('\n')}\n\nPoint : ${progress(c)}.${c.stoppedAt ? '' : `\nProchaine étape : ${texts.nextStep(c).replace(/ \(question \w+\)/g, '')}.`}\nNuméro : ${phone}${wait}`);
     await repos.waOutreach.update(phone, { reportedAt: rows[rows.length - 1].createdAt });
   } catch (e) {
