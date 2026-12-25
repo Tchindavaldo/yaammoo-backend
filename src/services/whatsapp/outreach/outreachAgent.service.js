@@ -68,7 +68,7 @@ const contactOf = async (phone, { stopped = false } = {}) => {
 
 /**
  * Dernier contrôle avant l'envoi d'un texte du modèle : pas de présentation commerciale sans
- * accord ; la première réponse dit qui écrit et comment arrêter.
+ * accord ; la première réponse dit qui écrit (mode auto).
  */
 const finalize = async (phone, text) => {
   const c = await repos.waOutreach.get(phone);
@@ -76,7 +76,7 @@ const finalize = async (phone, text) => {
   if (!c.appConsentAt && texts.isPitch(text)) return { error: "Message non envoyé : tu parles de l'application ou d'une offre sans son accord. Réécris sans cela ; pour demander l'accord, appelle ask_app_permission." };
   if (c.introducedAt) return { text };
   await repos.waOutreach.update(phone, { introducedAt: new Date().toISOString() });
-  return { text: texts.firstReply(text) };
+  return { text: texts.autoFirstReply(text) };
 };
 
 /** Mode manuel : rien n'est répondu ; compte rendu avec les réponses proposées à l'administrateur. */
