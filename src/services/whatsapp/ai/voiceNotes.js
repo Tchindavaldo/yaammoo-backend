@@ -75,27 +75,36 @@ const retag = async (event, tag, text = '') => {
   return true;
 };
 
+/** Restaurant démarché dont chaque réponse est validée par l'administrateur (mode manuel). */
+const isManualOutreach = async phone => {
+  const c = await repos.waOutreach.get(phone).catch(() => null);
+  return c?.mode === 'manual' && !c.stoppedAt && !(await isAdminPhone(phone)) && !(await shopsOfPhone(phone)).length && !(await dir.driverOfPhone(phone)) && !(await isRelayPhone(phone));
+};
+
 /** Écoute la note : durée, transcription, puis « J'ai compris : … » avec Confirmer / Corriger. */
 const listen = async (event, ai) => {
   const { channel } = await outreachOf(event.from);
-  await wa.markRead(event.messageId, true, channel).catch(() => {});
-  if (!ai.audioModels.length || !ai.audioMaxSeconds) return sendText(event.from, WRITE);
+  // Mode manuel du démarchage : jamais de réponse automatique, l'administrateur est prévenu à la place.
+  const manual = await isManualOutreach(event.from);
+  const reply = body => (manual ? require('../outreach/outreachAgent.service').reportWithDrafts(event.from, ai) : sendText(event.from, body));
+  if (!manual) await wa.markRead(event.messageId, true, channel).catch(() => {});
+  if (!ai.audioModels.length || !ai.audioMaxSeconds) return reply(WRITE);
   const dl = await wa.downloadMedia(event.media?.id, null, channel);
   if (!dl.ok || !String(dl.mimeType).startsWith('audio/')) {
     console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé (${dl.mimeType})`);
-    return sendText(event.from, FAILED);
+    return reply(FAILED);
   }
   const exact = oggOpusSeconds(dl.buffer);
   const tooLong = dl.buffer.length > MAX_BYTES || (exact != null ? exact > ai.audioMaxSeconds : dl.buffer.length > ai.audioMaxSeconds * BYTES_PER_SECOND_MAX);
   if (tooLong) {
     await retag(event, TAG.long);
     const what = exact != null ? `dure ${duration(exact)}` : 'est trop longue';
-    return sendText(event.from, `Votre note vocale ${what} : j'écoute au plus ${duration(ai.audioMaxSeconds)}. Envoyez-en une plus courte, ou écrivez votre message.`);
+    return reply(`Votre note vocale ${what} : j'écoute au plus ${duration(ai.audioMaxSeconds)}. Envoyez-en une plus courte, ou écrivez votre message.`);
   }
   const r = await transcribeAudio({ models: ai.audioModels, buffer: dl.buffer, mimeType: dl.mimeType, prompt: PROMPT, timeoutMs: ai.timeoutMs });
   if (!r.ok) {
     console.error(`❌ [AI] note vocale ${event.messageId} de ${event.from} : ${r.error}`);
-    return sendText(event.from, FAILED);
+    return reply(FAILED);
   }
   // Dernière ligne « DOUTE: oui|non » (absente = doute) : confirmation seulement en cas de doute.
   const doubtLine = r.text.match(/DOUTE\s*:\s*(oui|non)\s*$/i);
@@ -103,13 +112,13 @@ const listen = async (event, ai) => {
   const text = (doubtLine ? r.text.slice(0, doubtLine.index) : r.text).replace(/\s+/g, ' ').trim();
   if (!text || /^\[?inaudible\]?\.?$/i.test(text)) {
     await retag(event, TAG.unheard);
-    return sendText(event.from, UNHEARD);
+    return reply(UNHEARD);
   }
   const unsure = doubt || /\[inaudible\]/i.test(text);
   console.log(`[AI] note vocale ${event.messageId} de ${event.from} transcrite par ${r.model} (${exact != null ? `${exact.toFixed(1)} s` : 'durée inconnue'}, ${unsure ? 'doute : confirmation' : 'sûre'})`);
   // Bien entendue : traitée tout de suite par l'agent, comme un message écrit.
   if (!unsure) {
-    if (!(await retag(event, TAG.done, text))) return sendText(event.from, FAILED);
+    if (!(await retag(event, TAG.done, text))) return reply(FAILED);
     const handled = await dispatchText({ event: 'message', from: event.from, messageId: event.messageId, type: 'text', text, timestamp: event.timestamp });
     if (!handled) console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : aucun agent ne l'a prise (IA coupée ?)`);
     return null;
@@ -117,6 +126,7 @@ const listen = async (event, ai) => {
   const outreach = !(await shopsOfPhone(event.from)).length && !(await isAdminPhone(event.from)) && !(await dir.driverOfPhone(event.from)) && (await isOutreachPhone(event.from));
   if ((await isRelayPhone(event.from)) || outreach) {
     await retag(event, TAG.unheard, text);
+    if (manual) return reply();
     const r = await sendText(event.from, RELAY_UNSURE, outreach ? 'ai' : 'relay');
     if (outreach) await require('../outreach/outreach.service').report(event.from);
     return r;

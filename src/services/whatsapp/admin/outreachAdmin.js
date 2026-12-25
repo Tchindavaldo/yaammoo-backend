@@ -8,7 +8,7 @@ const { fn } = require('../ai/agentLoop');
 const { sendText } = require('../merchantChannel');
 const { windowOpen } = require('./adminAlerts.service');
 const outreach = require('../outreach/outreach.service');
-const { isPitch, norm } = require('../outreach/outreachTexts');
+const { isPitch, norm, QUESTIONS } = require('../outreach/outreachTexts');
 
 const when = iso => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Douala', dateStyle: 'short', timeStyle: 'short' }) : null);
 const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
@@ -70,7 +70,7 @@ exports.definitions = [
   ),
   fn(
     'outreach_guide',
-    "Règle l'agent de démarchage pour UN restaurant : mode auto (il continue seul et rend compte) ou manuel (il ne répond plus, l'administrateur dicte), et consigne à suivre.",
+    "Règle l'agent de démarchage pour UN restaurant : mode manuel (par défaut : il propose des réponses, rien ne part sans validation) ou auto (il répond seul, SEULEMENT si l'administrateur le demande clairement), et consigne à suivre.",
     { restaurant: phoneParam, mode: { type: 'string', enum: ['auto', 'manuel'] }, consigne: { type: 'string', description: 'Consigne en une phrase ; chaîne vide = effacer' } },
     ['restaurant']
   ),
@@ -168,8 +168,16 @@ exports.actions = {
       if (c.stoppedAt) return { error: `${c.name} a demandé l'arrêt : plus aucun message.` };
       if (!(await windowOpen(c.phone))) return { error: `${c.name} n'a pas écrit depuis 24 h : WhatsApp refuse un message libre.` };
       if (p.question) {
-        if (!['application', 'menu_logo'].includes(p.question)) return { error: 'question : application ou menu_logo.' };
-        return { summary: `Demander à ${c.name} ${p.question === 'application' ? "la permission de lui présenter l'application" : "l'accord pour utiliser son menu et son logo"}`, params: { phone: c.phone, question: p.question } };
+        const q = QUESTIONS[p.question];
+        if (!q) return { error: `question : ${Object.keys(QUESTIONS).join(', ')}.` };
+        if (p.question === 'essai' && !c.appPresentedAt) return { error: "L'application ne lui a pas encore été présentée." };
+        // Accord écrit : ses mots exacts, retrouvés dans un message réellement reçu.
+        const accord = p.question === 'presentation' && !c.appConsentAt ? text(p.accord, 300) : null;
+        if (p.question === 'presentation' && !c.appConsentAt) {
+          if (!c.appAskedAt && !isPitch(accord)) return { error: "Demande-lui d'abord la permission : question application." };
+          if (!(await outreach.quoted(c.phone, accord))) return { error: `${c.name} n'a pas encore accepté : accord = ses mots exacts, copiés de son message.` };
+        }
+        return { detail: `Message pour ${c.name} (${c.phone}) :\n${q.text}`, summary: `${c.name} : ${q.label}${accord ? ` (il a écrit « ${accord} »)` : ''}`, params: { phone: c.phone, question: p.question, accord } };
       }
       const body = text(p.text, 1500);
       if (!body) return { error: 'text requis (le message exact), ou question.' };
@@ -182,11 +190,39 @@ exports.actions = {
       if (!(await windowOpen(c.phone))) return `Non envoyé : ${c.name} n'a pas écrit depuis 24 h.`;
       if (!c.sentBy) await repos.waOutreach.update(c.phone, { sentBy: admin });
       if (p.question) {
-        const r = await (p.question === 'application' ? outreach.askApp(c) : outreach.askMedia(c));
-        return r.ok ? `Question envoyée à ${c.name}.` : `Non envoyée : ${r.error}`;
+        const send = {
+          application: () => outreach.askApp(c),
+          presentation: () => outreach.presentApp(c, outreach.proof({ quote: p.accord })),
+          essai: () => outreach.handToRecruit(c),
+          menu_logo: () => outreach.askMedia(c),
+        }[p.question];
+        const r = await send();
+        return r.ok ? `Message envoyé à ${c.name}.` : `Non envoyé : ${r.error}`;
       }
       const r = await sendText(c.phone, p.text, 'ai');
+      if (r.ok && !c.introducedAt) await repos.waOutreach.update(c.phone, { introducedAt: new Date().toISOString() });
       return r.ok ? `Message envoyé à ${c.name}.` : `Échec de l'envoi : ${r.data?.message || r.status}`;
+    },
+  },
+
+  // Accord écrit pour le menu et / ou le logo : gardé avec sa preuve. Rien n'est envoyé.
+  outreach_consent: {
+    check: async p => {
+      const { contact: c, error } = await find(p.restaurant);
+      if (error) return { error };
+      if (c.stoppedAt) return { error: `${c.name} a demandé l'arrêt.` };
+      if (!c.mediaAskedAt) return { error: "Demande-lui d'abord l'accord : outreach_reply, question menu_logo." };
+      const what = [p.menu === true && 'son menu', p.logo === true && 'son logo'].filter(Boolean).join(' et ');
+      if (!what) return { error: 'menu ou logo : true requis.' };
+      const accord = text(p.accord, 300);
+      if (!(await outreach.quoted(c.phone, accord))) return { error: 'accord : ses mots exacts, copiés de son message.' };
+      return { summary: `Enregistrer l'accord de ${c.name} pour ${what} (il a écrit « ${accord} »)`, params: { phone: c.phone, menu: p.menu === true, logo: p.logo === true, accord } };
+    },
+    run: async p => {
+      const c = await repos.waOutreach.get(p.phone);
+      if (!c || c.stoppedAt) return "Non enregistré : ce restaurant a demandé l'arrêt.";
+      await outreach.recordMedia(c, { menu: p.menu, logo: p.logo }, outreach.proof({ quote: p.accord }));
+      return `Accord de ${c.name} enregistré.`;
     },
   },
 
@@ -201,15 +237,17 @@ exports.actions = {
     },
     run: async p => {
       const c = await repos.waOutreach.update(p.phone, { status: 'talking', stoppedAt: null, stopReason: null, mode: 'manual' });
-      return `Conversation reprise avec ${c.name}, en mode manuel : dictez-moi la réponse.`;
+      return `Conversation reprise avec ${c.name}. Rien ne part sans votre validation : dictez-moi la réponse.`;
     },
   },
 };
 
 /** Consignes ajoutées au message système du super agent. */
-exports.RULES = `- Démarcher des restaurants : tu ne leur écris jamais toi-même ; l'agent de démarchage leur parle et rend compte de chaque message ici. « démarche / contacte les restaurants (de tel quartier, sans adresse, tels noms) » = outreach_list, puis propose_admin_action outreach_send { phones? | cible?: "sans_adresse" | "avec_adresse" | "tous", quartier?, ouverture?: "menu" | "adresse", max? }. ouverture absente = « quel est le menu du jour » si l'adresse est connue, demande d'adresse sinon. Yaammoo lui montre la liste complète avant les boutons ; n'envoie jamais sans son ordre.
-- Il dicte une réponse à un restaurant démarché : outreach_reply { restaurant, text } avec SES mots, sans rien ajouter ; pour demander la permission de présenter l'application ou l'accord menu / logo : outreach_reply { restaurant, question: "application" | "menu_logo" }. « je réponds moi-même » / « laisse-le continuer » : outreach_guide mode manuel / auto. Une orientation (« parle-lui d'abord du livreur ») : outreach_guide consigne.
+exports.RULES = `- Démarcher des restaurants : c'est l'administrateur qui décide de tout, rien n'est automatique et il n'y a pas de limite par jour (il veut tous les faire le même jour : cible "tous", sans discuter). « démarche / contacte les restaurants (de tel quartier, sans adresse, tels noms, tous) » = outreach_list, puis propose_admin_action outreach_send { phones? | cible?: "sans_adresse" | "avec_adresse" | "tous", quartier?, ouverture?: "menu" | "adresse", max? }. ouverture absente = « quel est le menu du jour » si l'adresse est connue, demande d'adresse sinon. Yaammoo lui montre la liste complète avant les boutons ; n'envoie jamais sans son ordre.
+- Un restaurant répond : l'administrateur reçoit son message avec des réponses proposées, numérotées ; rien n'est parti. « la 1 », « envoie la deuxième » = propose_admin_action outreach_reply { restaurant, text } avec le texte EXACT de cette proposition, sans les guillemets, prise dans le compte rendu dont il parle (plusieurs restaurants en attente et doute sur lequel : demande-lui le nom). S'il la corrige, applique sa correction. S'il dicte, SES mots, sans rien ajouter. S'il veut d'autres idées, propose-les ici et attends son choix. Il voit toujours le texte exact et confirme avant l'envoi.
+- Proposition entre parenthèses (demander la permission, présenter l'application…) = message fixe, au lieu de text : outreach_reply { restaurant, question: "application" (permission de présenter l'application) | "presentation" (la présenter ; s'il a accepté par écrit, ajoute accord = ses mots exacts) | "essai" (il veut l'essayer) | "menu_logo" (accord menu et logo) }. Il accepte par écrit pour son menu ou son logo : outreach_consent { restaurant, menu, logo, accord: ses mots exacts }.
+- outreach_guide mode auto (l'agent répond seul à ce restaurant) : SEULEMENT s'il le demande clairement ; ne le propose jamais. Une orientation pour les réponses proposées (« parle-lui d'abord du livreur ») : outreach_guide consigne.
 - Restaurant arrêté (STOP ou refus) : plus aucun message. outreach_reopen { restaurant } seulement s'il a réécrit depuis.
-- « Le modèle est-il validé ? », « quel numéro écrit ? » : outreach_templates. Plafond par jour : réglage outreach_daily_cap ; numéro d'envoi : outreach_sender (main ou dedicated).
+- « Le modèle est-il validé ? », « quel numéro écrit ? » : outreach_templates. Tout couper : réglage outreach_daily_cap à 0 (1000 = sans limite) ; numéro d'envoi : outreach_sender (main ou dedicated).
 - Accord menu et logo obtenu : propose-lui relay_create avec le numéro du restaurant (sans cet accord, l'action est refusée pour un restaurant démarché).
 - recruit_invite (invitation à vendre sur l'app) : seulement pour un marchand qui a demandé à être contacté ; pour un restaurant qui ne nous connaît pas, c'est le démarchage.`;

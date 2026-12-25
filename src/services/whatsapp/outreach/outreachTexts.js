@@ -15,6 +15,8 @@ exports.OPENINGS = {
 
 exports.INTRO = "Ici l'assistant de Yaammoo, un service qui commande des repas pour ses clients.";
 exports.STOP_LINE = 'Répondez STOP pour ne plus recevoir de message.';
+/** Première réponse à un restaurant : dit qui écrit et comment arrêter. */
+exports.firstReply = text => `${/yaammoo/i.test(text) ? '' : `${exports.INTRO}\n`}${text}\n\n${exports.STOP_LINE}`;
 
 exports.APP_QUESTION = 'Yaammoo a aussi une application pour les restaurants. Puis-je vous la présenter en quelques lignes ?';
 exports.APP_PRESENTATION =
@@ -22,6 +24,14 @@ exports.APP_PRESENTATION =
 exports.MEDIA_QUESTION = "Pas de souci. Autorisez-vous Yaammoo à montrer votre menu et votre logo à ses clients ? Vous n'avez rien à installer : les commandes vous arrivent ici, sur WhatsApp, et notre livreur passe les récupérer.";
 exports.MEDIA_THANKS = "Merci, c'est noté. Pouvez-vous m'envoyer votre menu avec les prix, et une photo de votre logo ?";
 exports.APP_NEXT = 'Parfait. Avez-vous un téléphone Android ou un iPhone ?';
+
+/** Messages fixes que l'administrateur peut faire envoyer (outreach_reply { question }) : ce que c'est, et le texte. */
+exports.QUESTIONS = {
+  application: { label: "demander la permission de présenter l'application", text: exports.APP_QUESTION },
+  presentation: { label: "envoyer la présentation de l'application", text: exports.APP_PRESENTATION },
+  essai: { label: "l'aider à essayer l'application", text: exports.APP_NEXT },
+  menu_logo: { label: "demander l'accord pour son menu et son logo", text: exports.MEDIA_QUESTION },
+};
 
 const norm = s =>
   String(s || '')

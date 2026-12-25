@@ -1,0 +1,120 @@
+// Réponses PROPOSÉES à l'administrateur pour un restaurant démarché (mode manuel, migration 117).
+// Le modèle lit la conversation et propose 2 ou 3 réponses ; RIEN n'est envoyé au restaurant ici :
+// l'administrateur choisit, corrige ou dicte, puis confirme (admin/outreachAdmin.js, outreach_reply).
+// L'adresse et la récupération données par le restaurant sont enregistrées au passage.
+// Utilisé par outreachAgent.service.js. Doc : architecture/whatsapp-outreach.md.
+const repos = require('../../../repositories');
+const { chat } = require('../../ai/openrouter.client');
+const { fn } = require('../ai/agentLoop');
+const { historyMessages, VOICE_RULE } = require('../ai/agentPrompt');
+const { waitImages, attachRecentImages } = require('../ai/merchantImages');
+const outreach = require('./outreach.service');
+const tools = require('./outreachTools');
+const texts = require('./outreachTexts');
+
+const MAX_REPLIES = 3;
+
+const RULES = `Un restaurant du Cameroun répond sur WhatsApp à Yaammoo, un service qui commande des repas pour ses clients. Tu n'écris PAS au restaurant : tu prépares des réponses pour l'administrateur de Yaammoo, qui choisira. Appelle l'outil proposer, une seule fois.
+
+Objectif de la conversation, une question à la fois, selon ce que dit le restaurant :
+1. Répondre à ce qu'il vient de dire. 2. Son adresse : la confirmer si elle est connue, sinon ville, quartier et repère ; ses autres points de vente. 3. Notre livreur peut-il venir récupérer une commande sur place ? 4. question « application » (permission de la présenter). Il accepte : question « presentation ». Il veut l'essayer : question « essai ». Il ne veut pas de l'application : question « menu_logo ». 5. Accord obtenu pour le menu ou le logo : lui demander son menu avec les prix et une photo du logo.
+
+Règles des réponses :
+- 2 ou 3 réponses vraiment différentes, la meilleure en premier. Chacune est SOIT un texte complet prêt à envoyer, SOIT une question fixe (application, presentation, essai, menu_logo) que Yaammoo rédige.
+- Texte : français simple, une à trois phrases courtes, vouvoiement, pas d'emoji. Une seule question par réponse.
+- Celui qui écrit est l'assistant automatique de Yaammoo : ne prétends jamais être une personne.
+- Avant son accord (accordPresentation), aucun texte ne parle de l'application, d'inscription ni d'avoir plus de clients : utilise la question fixe.
+- N'invente rien : ni commande en cours, ni prix, ni date, ni promesse. Ne dis jamais que son menu ou son logo est affiché.
+- Il refuse ou est agacé : propose un court message poli de fin, sans relance.
+- « consigneAdministrateur » : suis-la.
+${VOICE_RULE}`;
+
+const TOOL = fn(
+  'proposer',
+  "Réponses proposées à l'administrateur, et ce que le restaurant vient d'apprendre à Yaammoo.",
+  {
+    reponses: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { texte: { type: 'string', description: 'Texte complet prêt à envoyer' }, question: { type: 'string', enum: Object.keys(texts.QUESTIONS) } },
+        additionalProperties: false,
+      },
+    },
+    ville: { type: 'string', description: 'Seulement si le restaurant vient de la donner ou de la confirmer' },
+    quartier: { type: 'string', description: 'Idem' },
+    repere: { type: 'string', description: 'Idem' },
+    autresPointsDeVente: { type: 'string', description: "Ses autres boutiques, ou « aucun », s'il l'a dit" },
+    livreurPeutRecuperer: { type: 'boolean', description: "S'il l'a dit" },
+    accordEcrit: { type: 'string', description: "Ses mots exacts, s'il vient d'accepter PAR ÉCRIT la présentation ou l'usage de son menu ou logo" },
+  },
+  ['reponses']
+);
+
+/** Questions fixes encore possibles pour ce restaurant (une seule fois chacune). */
+const possible = (c, question, consent) =>
+  ({
+    application: !c.appAskedAt && !c.appConsentAt,
+    presentation: !c.appPresentedAt && !!(c.appConsentAt || consent),
+    essai: !!c.appPresentedAt && c.status !== 'app',
+    menu_logo: !c.mediaAskedAt && !c.menuConsentAt && !c.logoConsentAt,
+  })[question] === true;
+
+/** Réponses du modèle -> celles que l'administrateur peut vraiment envoyer, texte exact. */
+const usable = (c, list, consent) => {
+  const out = [];
+  for (const r of Array.isArray(list) ? list : []) {
+    const text = typeof r?.texte === 'string' ? r.texte.trim().slice(0, 500) : '';
+    if (r?.question) {
+      if (possible(c, r.question, consent) && !out.some(x => x.question === r.question)) out.push({ question: r.question });
+    } else if (text && (c.appConsentAt || !texts.isPitch(text))) out.push({ text: c.introducedAt ? text : texts.firstReply(text) });
+    if (out.length === MAX_REPLIES) break;
+  }
+  return out;
+};
+
+const parse = call => {
+  try {
+    const a = call?.function?.arguments;
+    return typeof a === 'string' ? JSON.parse(a) : a || null;
+  } catch {
+    return null;
+  }
+};
+
+/** Enregistre ce que le restaurant vient de dire (adresse, points de vente, récupération). */
+const saveFacts = async (phone, a) => {
+  const ctx = { phone, flags: {} };
+  const { ville, quartier, repere, autresPointsDeVente } = a;
+  if ([ville, quartier, repere, autresPointsDeVente].some(v => typeof v === 'string' && v.trim())) await tools.run(ctx, 'save_location', { ville, quartier, repere, autresPointsDeVente });
+  if (typeof a.livreurPeutRecuperer === 'boolean') await tools.run(ctx, 'save_pickup', { possible: a.livreurPeutRecuperer });
+};
+
+/**
+ * Propose des réponses au dernier message du restaurant. Ne lève jamais et n'envoie rien.
+ * Renvoie { replies: [{ text } | { question }], consent } ou null (modèle indisponible).
+ */
+exports.draft = async (phone, ai) => {
+  try {
+    await waitImages(phone);
+    const c = await repos.waOutreach.get(phone);
+    if (!c || c.stoppedAt) return null;
+    const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
+    const history = await repos.waConversations.listByPhone(phone, { sinceIso, limit: ai.historyMax });
+    const system = `${RULES}\n\nÉtat actuel (JSON) :\n${JSON.stringify(outreach.stateOf(c))}`;
+    const messages = attachRecentImages([{ role: 'system', content: system }, ...historyMessages(history)], history);
+    for (let i = 0; i < 2; i += 1) {
+      const r = await chat({ models: ai.models, messages, tools: [TOOL], timeoutMs: ai.timeoutMs });
+      const a = r.ok ? parse(r.message.tool_calls?.find(t => t.function?.name === 'proposer')) : null;
+      if (a) {
+        await saveFacts(phone, a);
+        const consent = typeof a.accordEcrit === 'string' && (await outreach.quoted(phone, a.accordEcrit)) ? a.accordEcrit.trim().slice(0, 300) : null;
+        return { replies: usable(c, a.reponses, consent), consent };
+      }
+      console.warn(`⚠️ [DEMARCHAGE] ${phone} : pas de réponse proposée (${r.error || 'outil non appelé'})`);
+    }
+  } catch (e) {
+    console.error(`❌ [DEMARCHAGE] réponses proposées ${phone} : ${e.message}`);
+  }
+  return null;
+};

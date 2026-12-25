@@ -376,13 +376,13 @@ async function getRelaySettings() {
 
 /**
  * Démarchage WhatsApp (migration 115). Ne lève jamais : en cas de doute, aucun envoi.
- * `dailyCap` : premiers messages par jour (0 à 50) ; `sender` : 'main' | 'dedicated'.
+ * `dailyCap` : premiers messages par jour (0 = coupé, 1000 = sans limite en pratique) ; `sender` : 'main' | 'dedicated'.
  */
 async function getOutreachSettings() {
   try {
     const s = await getSettings();
     const cap = Number(s[KEYS.OUTREACH_DAILY_CAP]);
-    return { dailyCap: Number.isInteger(cap) && cap >= 0 ? Math.min(cap, 50) : 0, sender: s[KEYS.OUTREACH_SENDER] === 'dedicated' ? 'dedicated' : 'main' };
+    return { dailyCap: Number.isInteger(cap) && cap >= 0 ? Math.min(cap, 1000) : 0, sender: s[KEYS.OUTREACH_SENDER] === 'dedicated' ? 'dedicated' : 'main' };
   } catch {
     return { dailyCap: 0, sender: 'main' };
   }
