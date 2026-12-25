@@ -27,6 +27,7 @@ const COLUMNS = {
   introducedAt: 'introduced_at',
   locationOkAt: 'location_ok_at',
   pickupOk: 'pickup_ok',
+  prepTime: 'prep_time',
   appAskedAt: 'app_asked_at',
   appConsentAt: 'app_consent_at',
   appConsentProof: 'app_consent_proof',
