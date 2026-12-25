@@ -3,6 +3,12 @@
 Ce fichier trace **les analyses chiffrées** qui ont fixé
 `fastfood_min_covered_course` à **1400**, et **ce qu'on a accepté de perdre**.
 
+> **Depuis le 25/12/2026 (migration 120)** : marge 500 / 500 et plafond **2500**. L'étude
+> ci-dessous garde les anciennes valeurs (200 / 300, 1400). Recalcul avec le vrai code, prix
+> multiples de 500 de 500 à 15000 F : refusés 8500, 9000, 9500, 10000, 10500 (100 F de
+> différence suffisent, le message propose les prix voisins). Marge la plus basse, courses de
+> 1000 à 5000 F, plats de 100 à 20000 F : **349 F** (avant : 48 F). Aucune perte.
+
 Il existe pour une raison précise : le jour où l'on voudra relever le plafond de
 livraison, il faut pouvoir dire _combien on est prêt à perdre en plus_ sans
 refaire toute l'étude. Les tableaux plus bas donnent la réponse directement.
@@ -231,9 +237,9 @@ Un écart négatif est une perte réelle sur cette commande.
 
 | Clé                                           | Valeur     | Rôle                                                                            |
 | --------------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
-| `fastfood_min_covered_course`                 | 1400       | Plafond de zone **et** exigence de surplus sur les prix de menu (migration 039) |
-| `fastfood_margin`                             | 200        | Marge de base, régime fastfood (migration 038)                                  |
-| `fastfood_margin_tier_2_min_brut` / `_margin` | 3500 / 300 | Palier 2                                                                        |
+| `fastfood_min_covered_course`                 | 2500       | Plafond de zone **et** exigence de surplus sur les prix de menu (migration 039) |
+| `fastfood_margin`                             | 500        | Marge de base, régime fastfood (migration 038)                                  |
+| `fastfood_margin_tier_2_min_brut` / `_margin` | 3500 / 500 | Palier 2                                                                        |
 | `price_rounding_step`                         | 500        | Pas d'arrondi — c'est lui qui crée le surplus                                   |
 | `payment_fee_percent`                         | 5          | Commission agrégateur                                                           |
 | `withdrawal_fee_mtn_percent`                  | 1,2        | Entre dans le diviseur de couverture                                            |

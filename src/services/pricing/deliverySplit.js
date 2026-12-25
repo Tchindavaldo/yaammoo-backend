@@ -5,7 +5,7 @@
 // compose aucun prix, il RÉPARTIT ce qui a été facturé au titre de la
 // livraison entre la course due et la marge. Seul `settleDelivery` l'utilise.
 // ============================================================================
-const { toNumber, deliverySource, isPlatformDelivered, maxDeliveryPrice, zoneDeliveryPrice, expressZoneDisplayPrice, PLATFORM_DISPLAY_ZONE_TYPE } = require('./deliveryPricing');
+const { toNumber, deliverySource, isZoneInPrice, maxDeliveryPrice, zoneDeliveryPrice, expressZoneDisplayPrice, PLATFORM_DISPLAY_ZONE_TYPE } = require('./deliveryPricing');
 
 /**
  * Répartition d'une commande livrée, pour `order_deliveries`.
@@ -48,9 +48,10 @@ function splitDeliveryAmounts({ fastfood, zone, deliveryType, deliveryHour = nul
   // pas un supplément par plat. Sans elle, le montant réellement encaissé
   // manquait à l'appel et le livreur en faisait les frais.
   const source = deliverySource(fastfood);
-  const platformDelivered = isPlatformDelivered(fastfood);
-  const periodicCharged = platformDelivered ? maxDeliveryPrice(source, PLATFORM_DISPLAY_ZONE_TYPE) * qty : 0;
-  const expressCharged = platformDelivered && delivered && courseBilled && deliveryType === 'express' ? expressZoneDisplayPrice(source, zone, pricing) : 0;
+  // Boutique relais : rien n'est fondu dans le plat, comme en régime fastfood.
+  const zoneInPrice = isZoneInPrice(fastfood);
+  const periodicCharged = zoneInPrice ? maxDeliveryPrice(source, PLATFORM_DISPLAY_ZONE_TYPE) * qty : 0;
+  const expressCharged = zoneInPrice && delivered && courseBilled && deliveryType === 'express' ? expressZoneDisplayPrice(source, zone, pricing) : 0;
   const chargedPrice = periodicCharged + expressCharged;
 
   // Pas de livraison = pas de course : rien n'est dû au fastfood.

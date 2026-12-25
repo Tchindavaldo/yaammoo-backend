@@ -22,6 +22,7 @@ const { isReservedPhone, MESSAGE: RESERVED_MESSAGE } = require('../whatsapp/rese
 const { createFastfoodService } = require('../fastfood/createFastFood');
 const { broadcastFastfoodViews } = require('../fastfood/fastfoodsChanged');
 const { buildDeliveryPatch } = require('../../controllers/fastfood/deliveryConfig.controller');
+const { getRelayGrid, gridCity, zonesOf } = require('./relayGrid');
 const { createPhoneAccount } = require('../whatsapp/driver/driverAccounts.service');
 
 const fail = (httpStatus, message) => ({ success: false, httpStatus, message });
@@ -29,7 +30,7 @@ const fail = (httpStatus, message) => ({ success: false, httpStatus, message });
 /**
  * Contrôles de création, sans rien écrire (aussi utilisés par l'action admin `relay_create`
  * avant la confirmation de l'administrateur).
- * @returns {Promise<{ success: true, phone, alias, deliveryPatch } | { success: false, httpStatus, message }>}
+ * @returns {Promise<{ success: true, phone, alias, deliveryPatch, city, cityGrid } | { success: false, httpStatus, message }>}
  */
 const checkRelayShop = async p => {
   const { defaultCountryCode } = await getOtpSettings();
@@ -39,9 +40,14 @@ const checkRelayShop = async p => {
   if (!alias) return fail(400, 'alias requis : le nom affiché aux clients.');
   if (await isReservedPhone(phone)) return fail(400, RESERVED_MESSAGE);
 
-  // Zones : le régime plateforme est refusé sans zone (la course ne serait pas payée).
+  // Zones : la grille commune de sa ville fait foi (relayGrid.js) ; les zones données ne servent
+  // que dans une ville sans grille. Régime plateforme refusé sans zone (course non payée).
+  const grid = await getRelayGrid();
+  const city = gridCity(grid, p.cities);
+  const zones = city ? zonesOf(grid[city]) : { platformDeliveryZones: p.platformDeliveryZones, platformExpressZones: p.platformExpressZones };
+  if (!city && !p.platformDeliveryZones && !p.platformExpressZones) return fail(400, `Pas de grille de livraison pour cette ville. Villes avec grille : ${Object.keys(grid).join(', ')}.`);
   const { patch: deliveryPatch, error: zoneError } = buildDeliveryPatch(
-    { deliveryBy: 'platform', platformDeliveryZones: p.platformDeliveryZones, platformExpressZones: p.platformExpressZones },
+    { deliveryBy: 'platform', ...zones },
     null
   );
   if (zoneError) return fail(400, zoneError);
@@ -51,7 +57,7 @@ const checkRelayShop = async p => {
   // partirait à l'administrateur. On refuse, l'admin décide au cas par cas.
   const existing = await repos.users.getUserByAnyPhone(phoneVariants(phone, defaultCountryCode));
   if (existing) return fail(409, 'Ce numéro a déjà un compte Yaammoo : boutique relais refusée pour ne pas bloquer ce compte.');
-  return { success: true, phone, alias, deliveryPatch };
+  return { success: true, phone, alias, deliveryPatch, city, cityGrid: city ? grid[city] : null };
 };
 exports.checkRelayShop = checkRelayShop;
 
@@ -62,8 +68,8 @@ exports.checkRelayShop = checkRelayShop;
  * @param {string} p.merchantPhone numéro WhatsApp du marchand (local ou E.164)
  * @param {string} p.alias nom affiché aux clients
  * @param {string} [p.realName] vrai nom du marchand (jamais affiché)
- * @param {number} [p.orderLeadTime] minutes ; absent = `relay_default_lead_minutes`
- * @param {string[]} [p.cities] villes servies
+ * @param {number} [p.orderLeadTime] minutes ; absent = délai de la grille, sinon `relay_default_lead_minutes`
+ * @param {string[]} [p.cities] ville servie ; absente = la seule ville de la grille
  * @param {string} [p.openTime] "HH:mm"
  * @param {string} [p.closeTime] "HH:mm"
  * @param {Array} [p.platformDeliveryZones] créneaux périodiques (forme de deliveryHours)
@@ -74,10 +80,10 @@ exports.checkRelayShop = checkRelayShop;
 exports.createRelayShop = async p => {
   const checked = await checkRelayShop(p);
   if (!checked.success) return checked;
-  const { phone, alias, deliveryPatch } = checked;
+  const { phone, alias, deliveryPatch, city, cityGrid } = checked;
 
   const { defaultLeadMinutes } = await getRelaySettings();
-  const lead = Number.isInteger(p.orderLeadTime) && p.orderLeadTime >= 0 ? p.orderLeadTime : defaultLeadMinutes;
+  const lead = Number.isInteger(p.orderLeadTime) && p.orderLeadTime >= 0 ? p.orderLeadTime : (cityGrid?.delai ?? defaultLeadMinutes);
 
   const fastFoodId = randomUUID();
   // Ligne privée d'abord : sans elle, le code de connexion partirait au marchand.
@@ -91,9 +97,12 @@ exports.createRelayShop = async p => {
     orderLeadTime: lead,
     pickupAllowed: false,
   };
-  if (Array.isArray(p.cities)) shop.cities = p.cities;
-  if (typeof p.openTime === 'string') shop.openTime = p.openTime;
-  if (typeof p.closeTime === 'string') shop.closeTime = p.closeTime;
+  if (city) shop.cities = [city];
+  else if (Array.isArray(p.cities)) shop.cities = p.cities;
+  const openTime = p.openTime || cityGrid?.ouverture;
+  const closeTime = p.closeTime || cityGrid?.fermeture;
+  if (typeof openTime === 'string') shop.openTime = openTime;
+  if (typeof closeTime === 'string') shop.closeTime = closeTime;
   await createFastfoodService(shop);
   await repos.fastfoods.update(fastFoodId, { ...deliveryPatch, relayShop: true });
 

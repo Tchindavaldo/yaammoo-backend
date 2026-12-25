@@ -1,5 +1,8 @@
 # Tarification — régime PLATEFORME (`deliveryBy = 'platform'`)
 
+> **Exception, boutique relais** (`relayShop`, 25/12/2026) : livrée par la plateforme mais prix
+> composé comme en `fastfood` (`isZoneInPrice`). Voir [relay-shops.md](./relay-shops.md).
+
 Ce fichier explique le régime où **la plateforme livre elle-même** : comment la
 course est fondue dans le prix du plat, pourquoi une livraison offerte n'y coûte
 jamais rien, et comment l'express est facturé à part.

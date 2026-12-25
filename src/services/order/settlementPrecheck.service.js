@@ -15,7 +15,7 @@
 const repos = require('../../repositories');
 const { settleDeliveryService } = require('./settleDelivery.service');
 const { resolveOfferedDeliveries } = require('../../utils/validator/validatePaymentAmount');
-const { toNumber, isPlatformDelivered, deliverySource, zoneDeliveryPrice } = require('../pricing/deliveryPricing');
+const { toNumber, isPlatformDelivered, isZoneInPrice, deliverySource, zoneDeliveryPrice } = require('../pricing/deliveryPricing');
 const { getPricingSettings } = require('../settings/settings.service');
 const { suggestFixes, merchantMessage, notifyMerchant, notifyAdmins } = require('./precheckSuggestions.service');
 const { repriceOrder } = require('./repriceCart.service');
@@ -85,12 +85,12 @@ exports.precheckSettlement = async ({ orders, userId, bonusCode, payment }) => {
     }
   }
 
-  // 1. Course payée = tarif du créneau choisi (régime fastfood, non offerte).
+  // 1. Course payée = tarif du créneau choisi (régime fastfood et boutiques relais, non offerte).
   const { offered } = await resolveOfferedDeliveries(list, { userId, bonusCode });
   for (const [i, o] of list.entries()) {
     if (o?.delivery?.status !== true || offered.has(i) || !o.fastFoodId) continue;
     const shop = await shopOf(o.fastFoodId);
-    if (!shop || isPlatformDelivered(shop)) continue;
+    if (!shop || isZoneInPrice(shop)) continue;
     const due = zoneDeliveryPrice(deliverySource(shop), o.delivery.zone, o.delivery.type, o.delivery.time ?? null);
     const paid = toNumber(o.delivery.prix);
     if (paid !== due) {
