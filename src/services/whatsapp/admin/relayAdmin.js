@@ -7,6 +7,7 @@ const repos = require('../../../repositories');
 const { getAiSettings, getSettings, KEYS } = require('../../settings/settings.service');
 const { norm, shopReady } = require('../outreach/outreachTexts');
 const { readReceivedMenu, receivedPages, distinctive, isNameWord } = require('../../relay/receivedMenu.service');
+const { typeOf, countText } = require('../../relay/menuSorting');
 
 const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const contactOf = phone => repos.waOutreach.get(phone).catch(() => null);
@@ -47,11 +48,12 @@ const gridLine = g => {
   return `${prices.length} quartiers de ${Math.min(...prices)} à ${Math.max(...prices)} F, express ${g.express ? `${g.express} F` : 'aucun'}, créneaux ${g.creneaux.join(' ')}`;
 };
 
-/** Plats par rubrique, un par ligne : « - Nom : Petit 4500, Grand 6000 ». */
+/** Plats par catégorie, puis boissons et extras, un par ligne : « - Nom : Petit 4500, Grand 6000 ». */
 const menuText = plats => {
   const groups = new Map();
-  for (const p of plats) {
-    const k = p.categorie || 'Autres';
+  const rank = p => ['plat', 'boisson', 'extra'].indexOf(typeOf(p));
+  for (const p of [...plats].sort((a, b) => rank(a) - rank(b))) {
+    const k = { boisson: 'BOISSONS (proposées avec chaque plat)', extra: 'EXTRAS (à ajouter aux plats)' }[typeOf(p)] || `PLATS, catégorie ${p.categorie || 'Autre'}`;
     groups.set(k, [...(groups.get(k) || []), `- ${p.nom} : ${p.prix.map(x => `${x.description ? `${x.description} ` : ''}${x.prix}`).join(', ')}`]);
   }
   return [...groups].map(([k, lines]) => `${k}\n${lines.join('\n')}`).join('\n\n');
@@ -155,10 +157,10 @@ exports.actions = {
       const realName = contact?.menuConsentAt || showsRealName(contact || { name: relay.realName }, alias) ? null : relay.realName || contact?.name;
       const read = Array.isArray(p.plats) && p.plats.length ? { plats: p.plats, nonLues: 0, ignorees: 0 } : await readReceivedMenu(relay.merchantPhone, { ai: await getAiSettings(), realName });
       const wanted = (Array.isArray(p.seulement) ? p.seulement : []).map(norm).filter(Boolean);
-      const chosen = wanted.length ? read.plats.filter(d => wanted.some(w => norm(d.nom) === w || norm(d.categorie) === w)) : read.plats;
+      const chosen = wanted.length ? read.plats.filter(d => wanted.some(w => norm(d.nom) === w || norm(d.categorie) === w || norm(`${typeOf(d)}s`) === w)) : read.plats;
       if (!chosen.length) return { error: wanted.length ? `Rien ne correspond à ${p.seulement.join(', ')}. Rubriques lues : ${[...new Set(read.plats.map(d => d.categorie).filter(Boolean))].join(', ') || 'aucune'}.` : "Aucun menu avec des prix trouvé dans ses messages des 14 derniers jours." };
       const { plats, dejaPresents, erreurs } = await require('../../relay/relayMenu.service').checkPlats(relay, chosen);
-      if (!plats.length) return { error: dejaPresents.length ? 'Tous ces plats existent déjà.' : `Aucun plat utilisable : ${erreurs.slice(0, 10).join(' ')}` };
+      if (!plats.length) return { error: dejaPresents.length ? 'Tout est déjà dans la boutique.' : `Aucun plat utilisable : ${erreurs.slice(0, 10).join(' ')}` };
       const doubts = plats.filter(d => chosen.some(x => x.doute && norm(x.nom).startsWith(norm(d.nom)))).map(d => d.nom);
       const lost = read.nonLues + read.ignorees;
       const notes = [
@@ -169,7 +171,7 @@ exports.actions = {
       ].filter(Boolean);
       return {
         detail: `Menu lu pour « ${alias} » (prix du restaurant, en FCFA) :\n\n${menuText(plats)}${notes.length ? `\n\n${notes.join('\n')}` : ''}`,
-        summary: `Créer ces ${plats.length} plat(s) dans la boutique relais « ${alias} » (liste ci-dessus${doubts.length ? `, dont ${doubts.length} prix à vérifier` : ''}), avec une image provisoire : la boutique devient visible dans l'app.`,
+        summary: `Enregistrer ${countText(plats)} dans la boutique relais « ${alias} » (liste ci-dessus${doubts.length ? `, dont ${doubts.length} prix à vérifier` : ''}), plats avec une image provisoire : la boutique devient visible dans l'app.`,
         params: { fastFoodId: relay.fastFoodId, plats },
       };
     },
@@ -181,7 +183,7 @@ exports.actions = {
       if (r.error) return `Échec : ${r.error}`;
       const c = await contactOf(relay.merchantPhone);
       const next = c && !c.menuConsentAt ? `\nVérifiez la boutique dans l'app, puis dites « demande la confirmation à ${c.name} » : je lui enverrai le lien après votre validation.` : '';
-      return `${r.crees.length} plat(s) créé(s) sur ${p.plats.length}.${r.echecs.length ? ` Échecs : ${r.echecs.join(' ; ')}` : ''}${next}`;
+      return `Enregistré : ${r.resume}, sur ${p.plats.length} ligne(s).${r.echecs.length ? ` Échecs : ${r.echecs.join(' ; ')}` : ''}${next}`;
     },
   },
 
@@ -205,6 +207,6 @@ exports.actions = {
 
 /** Consignes ajoutées au message système du super agent. */
 exports.RULES = `- Créer la boutique relais d'un restaurant démarché : c'est l'administrateur qui le décide, l'agent de démarchage ne fait que rapporter ses réponses. Ordre : relay_create, relay_menu, puis relay_confirm (lien et demande de confirmation). alias = le nom affiché aux clients : par défaut son VRAI nom (celui de la liste, sans le quartier), sauf si l'administrateur en donne un autre ; realName = son vrai nom. Livraison, horaires et délai : ne les demande PAS et ne les donne pas, la grille commune de la ville s'applique toute seule (cities = [ville], absente = Yaoundé). Changer un prix de livraison, l'express ou les créneaux : relay_grid, pour toutes les boutiques relais à la fois.
-- Son menu est déjà reçu (menuRecu dans demarchageEnCours) : après relay_create, relay_menu { boutique (alias ou numéro), seulement?: [rubriques ou plats à garder] } relit toutes ses photos et montre la liste avec les prix, puis les boutons. Ne recopie pas toi-même les plats. S'il corrige un plat ou un prix : relay_menu { boutique, plats: [{ nom, categorie, prix: [{ prix, description }] }] } avec les SEULS plats concernés.
+- Son menu est déjà reçu (menuRecu dans demarchageEnCours) : après relay_create, relay_menu { boutique (alias ou numéro), seulement?: [rubriques ou plats à garder] } relit toutes ses photos et montre la liste avec les prix, puis les boutons. Ne recopie pas toi-même les plats. Chaque ligne est triée : plat (avec sa catégorie : Poulet, Burger, Pizza ou sa famille), boisson (soda, eau, jus, bière, thé, bubble tea : boissons de la boutique, proposées avec chaque plat) ou extra (frites, plantain, supplément, sauce : ajouté aux plats). Une boisson ou un accompagnement n'est JAMAIS un plat. S'il corrige une ligne, son type ou un prix : relay_menu { boutique, plats: [{ nom, type: 'plat' | 'boisson' | 'extra', categorie, prix: [{ prix, description }] }] } avec les SEULES lignes concernées.
 - « demande-lui de confirmer », « envoie-lui le lien » : relay_confirm { boutique } (texte fixe : lien, commandes sur WhatsApp, paiement Mobile Money quand il confirme la commande, notre livreur récupère). Son accord écrit : outreach_consent { restaurant, menu: true, accord }. Il refuse : sa boutique est masquée toute seule s'il clique Non ou écrit STOP ; sinon shop_visibility { hidden: true }.`;
 exports.pageCount = pageCount;

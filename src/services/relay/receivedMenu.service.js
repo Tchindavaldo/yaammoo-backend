@@ -9,6 +9,7 @@
 const repos = require('../../repositories');
 const { chat } = require('../ai/openrouter.client');
 const { imagesIn } = require('../whatsapp/ai/merchantImages');
+const { sortLine } = require('./menuSorting');
 
 const DAYS = 14;
 const MAX_PAGES = 20;
@@ -49,11 +50,13 @@ const isNameWord = (word, words) => {
 exports.isNameWord = isNameWord;
 
 const PROMPT = `Lis cette page du menu d'un restaurant du Cameroun et réponds SEULEMENT par un objet JSON :
-{"plats":[{"nom":"...","categorie":"...","prix":[{"prix":4500,"description":"Petit"}]}]}
-- Un plat par ligne de la carte, dans l'ordre, avec le titre de sa rubrique en categorie. Prix en FCFA, nombre entier.
+{"plats":[{"nom":"...","type":"plat","categorie":"...","groupe":"Poulet","prix":[{"prix":4500,"description":"Petit"}]}]}
+- type : "boisson" pour tout ce qui se boit (eau, soda, jus, bière, thé, bubble tea, café, milkshake), "extra" pour ce qui s'ajoute à un plat (accompagnement, portion de frites ou de plantain seule, supplément, sauce), "plat" pour le reste (combos et desserts compris).
+- groupe : l'aliment principal du plat, "Poulet", "Burger", "Pizza" ou "Autre" (lis sa composition ; un combo avec un burger = Burger).
+- Un élément par ligne de la carte, dans l'ordre, avec le titre de sa rubrique en categorie. Prix en FCFA, nombre entier.
 - Plusieurs colonnes de prix (Small / Big, Sandwich / Plate, 6 pièces / 12 pièces, 0,33 l / 1 l) : un prix par colonne remplie, description = titre de la colonne juste au-dessus du prix. Une case vide n'est pas un prix. Un seul prix : pas de description, sauf une quantité écrite à côté (« 3 pièces »).
 - Garde le nom écrit sur la carte. N'invente ni plat ni prix : prix illisible ou absent, laisse le plat de côté.
-- Laisse de côté un plat barré, les suppléments, les sauces seules et l'emballage.
+- Laisse de côté un plat barré et l'emballage.
 - Ce n'est pas un menu avec des prix : {"plats":[]}.`;
 
 /** Objet JSON d'une réponse du modèle (blocs de code tolérés), null si illisible. */
@@ -78,11 +81,19 @@ const readWith = async (model, content) => {
   return null;
 };
 
-const key = s => norm(s).replace(/[^a-z0-9]/g, '');
+/** « ½ poulet » et « poulet » restent deux plats différents. */
+const key = s => norm(s).replace(/½|\b1\/2\b/g, 'demi').replace(/[^a-z0-9]/g, '');
 /** Prix comparables entre deux lectures ; la colonne ne compte que s'il y en a plusieurs. */
 const prices = d => {
   const list = Array.isArray(d?.prix) ? d.prix : [];
   return list.map(p => (list.length > 1 ? `${p?.prix}:${key(p?.description).replace(/^0(?=[1-9])/, '')}` : String(p?.prix))).join('|');
+};
+
+/** Valeur la plus lue d'un champ ; égalité : la première. */
+const majority = (seen, field) => {
+  const values = seen.map(x => x?.[field]).filter(Boolean);
+  const count = v => values.filter(x => x === v).length;
+  return values.reduce((a, b) => (count(b) > count(a) ? b : a), values[0]);
 };
 
 /**
@@ -99,7 +110,8 @@ const vote = reads => {
       const seen = reads.map(l => (l === base ? d : same(l, d, i))).filter(Boolean);
       const votes = x => seen.filter(y => prices(y) === prices(x)).length;
       const best = seen.reduce((a, b) => (votes(b) > votes(a) ? b : a));
-      return { ...d, prix: best.prix, doute: reads.length < 2 || votes(best) < reads.length };
+      const type = sortLine({ ...d, type: majority(seen, 'type') });
+      return { ...d, type, groupe: majority(seen, 'groupe'), prix: best.prix, doute: reads.length < 2 || votes(best) < reads.length };
     });
 };
 
