@@ -20,7 +20,7 @@ vendre sur l'app : il n'intervient ici qu'après l'accord du restaurant.
 | Aucune réponse sans validation (mode `manual`), notes vocales et boutons compris ; texte exact montré avant Confirmer | `outreachAgent.reportWithDrafts`, `outreachDraft.service`, `voiceNotes.listen`, `outreach_reply` |
 | Modèle non approuvé sur le numéro d'envoi : rien n'est proposé | `outreach.planSend` |
 | L'application n'est expliquée qu'à un restaurant intéressé : proposition et explication sont des textes fixes ; un accord écrit doit citer un message réellement reçu ; un texte du modèle ou dicté qui en parle avant est refusé | `outreachTools.present_app`, `outreachTexts.isPitch`, `outreachAgent.finalize`, `outreach_reply` |
-| La première réponse dit qui écrit et comment arrêter | `outreachAgent.finalize` |
+| Mode `auto` seulement : la première réponse dit qui écrit. En `manual`, ni présentation d'assistant ni ligne STOP (décision du 25/12/2026 : l'administrateur valide chaque message) ; un STOP reçu reste respecté | `outreachAgent.finalize`, `outreachDraft` |
 | STOP ou refus : plus aucun message, sans accusé, même pour les autres agents | `outreachAgent.onStop`, `merchantChannel.send` |
 | Menu et logo : accord daté avec sa preuve, exigé pour `relay_create` | `menu_consent_at`, `logo_consent_at`, `media_consent_proof`, `adminActions.outreachBlock` |
 
@@ -40,7 +40,7 @@ indisponible : le message est transmis sans proposition.
 `manual`, l'agent de recrutement ne prend jamais la main).
 
 1. Liste : `outreach_add` (agent admin) ou import SQL. Rien n'est envoyé.
-2. `outreach_send` : ouverture `retrait` par défaut (`yam_demarchage_retrait`) : salutation, notre
+2. `outreach_send` : ouverture `retrait` par défaut (`yam_demarchage_livreur`) : salutation, notre
    livreur peut-il récupérer une commande sur place (`save_pickup`), et dans quelle ville et quel
    quartier (`save_location`), sans insister. Ouverture `menu` (`yam_relais_menu_jour`) sur demande.
 3. Au bout de combien de temps une commande est prête (`save_prep_time`, `prep_time`, migration 118).
@@ -83,5 +83,5 @@ premier à un restaurant (`channel`) garde toute sa conversation. Les modèles s
 ## Modèles
 
 `node scripts/submit-outreach-template.js status` : numéro d'envoi et état (lecture seule). Sans
-argument : liste d'abord, puis soumet seulement les modèles absents (`yam_demarchage_retrait`,
+argument : liste d'abord, puis soumet seulement les modèles absents (`yam_demarchage_livreur`,
 `yam_relais_menu_jour`, et `yam_relais_commande` pour les commandes qui suivent).
