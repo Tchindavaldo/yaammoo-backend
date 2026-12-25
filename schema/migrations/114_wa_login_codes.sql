@@ -1,7 +1,7 @@
 -- ============================================================================
 -- 114 — Code de connexion envoyé depuis le numéro WhatsApp de Yaammoo
 -- ============================================================================
--- Jusqu'ici Bird générait et envoyait le code sous sa marque « Authifly ». Quand
+-- Jusqu'ici Bird générait et envoyait le code depuis un numéro à lui (« Bird Verify »). Quand
 -- `otp_whatsapp_own_number` vaut true, le backend génère le code et l'envoie par le module
 -- WhatsApp (rauval-backend), depuis le numéro de Yaammoo de CET environnement ; Bird reste
 -- le secours. Doc : architecture/auth-phone.md (« Numéro WhatsApp de Yaammoo »).
