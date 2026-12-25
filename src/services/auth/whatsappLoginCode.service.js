@@ -38,21 +38,24 @@ const hashCode = ({ id, phoneNumber, code }) => crypto.createHmac('sha256', deli
 
 /**
  * Envoie un code au numéro (E.164) depuis le WhatsApp de Yaammoo.
- * `sent: false` = l'appelant envoie par Bird. C'est aussi le cas d'un renvoi : le code
- * précédent, encore valable, n'est peut-être pas arrivé, on change donc de chemin.
+ * Un renvoi (code précédent encore valable) repart de notre numéro avec un nouveau code, qui
+ * remplace le précédent. `sent: false` = l'appelant envoie par Bird : `maxResends` renvois déjà
+ * faits, envoi précédent en échec (numéro sans WhatsApp…), ou envoi refusé maintenant.
  * @returns {Promise<{ sent: boolean, verificationId?: string }>}
  */
-exports.send = async ({ phoneNumber, expiresInSeconds, template = exports.TEMPLATE }) => {
+exports.send = async ({ phoneNumber, expiresInSeconds, template = exports.TEMPLATE, maxResends = 5 }) => {
   try {
     if (!deliveryCodeSecret()) throw new Error('DELIVERY_CODE_SECRET manquant');
     const previous = await repos.waLoginCodes.getByPhone(phoneNumber);
-    if (previous && new Date(previous.expiresAt).getTime() > Date.now()) return { sent: false };
+    const isResend = !!previous && new Date(previous.expiresAt).getTime() > Date.now();
+    if (isResend && (previous.status === 'failed' || previous.resends >= maxResends)) return { sent: false };
+    const resends = isResend ? previous.resends + 1 : 0;
 
     const id = crypto.randomUUID();
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     const ttl = Math.min(expiresInSeconds, exports.TEMPLATE_MINUTES * 60);
     // Enregistré AVANT l'envoi : un code reçu doit toujours pouvoir être vérifié.
-    await repos.waLoginCodes.save({ phoneNumber, id, codeHash: hashCode({ id, phoneNumber, code }), expiresAt: new Date(Date.now() + ttl * 1000).toISOString() });
+    await repos.waLoginCodes.save({ phoneNumber, id, resends, codeHash: hashCode({ id, phoneNumber, code }), expiresAt: new Date(Date.now() + ttl * 1000).toISOString() });
 
     const r = await wa.sendMessage({
       to: phoneNumber,

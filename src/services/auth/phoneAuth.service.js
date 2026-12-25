@@ -69,7 +69,7 @@ const getCooldownRemaining = async (readLast, phoneNumber, cooldownSeconds) => {
  * @param {string} params.phoneNumber
  */
 exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
-  const { defaultCountryCode, resendCooldownSeconds, expiresInSeconds, whatsappOwnNumber, whatsappTemplate } = await settingsService.getOtpSettings();
+  const { defaultCountryCode, resendCooldownSeconds, expiresInSeconds, whatsappOwnNumber, whatsappTemplate, whatsappMaxResends } = await settingsService.getOtpSettings();
 
   const recipient = normalizePhoneNumber(phoneNumber, defaultCountryCode);
   if (!recipient) {
@@ -98,9 +98,10 @@ exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
     };
   }
 
-  // Numéro WhatsApp de Yaammoo d'abord (migration 114) ; Bird si l'envoi est refusé, ou au renvoi.
+  // Numéro WhatsApp de Yaammoo d'abord (migration 114) ; Bird si l'envoi échoue, ou une fois
+  // les renvois depuis notre numéro épuisés (migration 116).
   if (ownNumber) {
-    const own = await loginCode.send({ phoneNumber: sendTo, expiresInSeconds, template: whatsappTemplate });
+    const own = await loginCode.send({ phoneNumber: sendTo, expiresInSeconds, template: whatsappTemplate, maxResends: whatsappMaxResends });
     if (own.sent) {
       return {
         success: true,

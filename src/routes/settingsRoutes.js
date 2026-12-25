@@ -154,6 +154,7 @@ route.get('', firebaseAuth, getSettingsController);
  *             - otp_bird_timeout_ms
  *             - otp_whatsapp_own_number
  *             - otp_whatsapp_template
+ *             - otp_whatsapp_max_resends
  *             # pricing (settings_pricing)
  *             - platform_margin
  *             - payment_fee_percent

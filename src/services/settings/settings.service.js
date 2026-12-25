@@ -150,6 +150,7 @@ async function getOtpSettings() {
   const cooldown = Number(s[KEYS.OTP_RESEND_COOLDOWN_SECONDS]);
   const expiresIn = Number(s[KEYS.OTP_EXPIRES_IN_SECONDS]);
   const timeout = Number(s[KEYS.OTP_BIRD_TIMEOUT_MS]);
+  const maxResends = Number(s[KEYS.OTP_WHATSAPP_MAX_RESENDS]);
   const countryCode = String(s[KEYS.OTP_DEFAULT_COUNTRY_CODE] ?? '').replace(/\D/g, '');
 
   return {
@@ -162,6 +163,8 @@ async function getOtpSettings() {
     // Strictement true : un réglage illisible laisse les codes chez Bird (migration 114).
     whatsappOwnNumber: s[KEYS.OTP_WHATSAPP_OWN_NUMBER] === true,
     whatsappTemplate: String(s[KEYS.OTP_WHATSAPP_TEMPLATE] || '').trim() || 'yam_code_connexion',
+    // 0 = Bird dès le premier renvoi (migration 116).
+    whatsappMaxResends: Number.isInteger(maxResends) && maxResends >= 0 ? maxResends : 5,
   };
 }
 
