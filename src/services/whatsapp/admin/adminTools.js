@@ -51,6 +51,7 @@ exports.definitions = [
     images: { type: 'array', items: { type: 'string' } },
     mode: { type: 'string', enum: ['ajouter', 'remplacer'], description: 'ajouter : à la suite des vraies photos déjà posées ; remplacer : seulement celles-ci' },
   }, ['fastFoodId', 'plat', 'images', 'mode']),
+  fn('set_shop_logo', "Pose ou remplace le logo d'une boutique, tout de suite. image = adresse exacte vue dans la conversation ([image https://…]) : envoyée par l'administrateur, ou par le marchand de cette boutique.", { fastFoodId: { type: 'string' }, image: { type: 'string' } }, ['fastFoodId', 'image']),
   fn('relay_list', "Boutiques relais (agent relais) : alias, numéro et nom du marchand, où en est son menu (demandé, liste à confirmer, plats créés)."),
   fn('relay_conversation', "Conversation de l'agent relais avec le marchand d'une boutique relais (30 derniers messages).", { phone: { type: 'string', description: 'Numéro du marchand' } }, ['phone']),
   fn('save_install_video', "Enregistre (ou remplace, même clé) une vidéo d'installation qu'il vient d'envoyer : elle devient disponible pour l'agent de recrutement.", {
@@ -100,6 +101,7 @@ const handlers = {
     const r = await updateMenuService(menu.id, { coverImage: merged[0], coverImageHasBackground: true, images: merged });
     return r.success ? { ok: true, plat: menu.name || menu.titre, photos: merged.length, info: merged.length < MAX_MENU_PHOTOS ? `Il peut encore envoyer ${MAX_MENU_PHOTOS - merged.length} photo(s) pour ce plat.` : 'Le plat a ses 3 photos.' } : { error: r.message };
   },
+  set_shop_logo: (ctx, { fastFoodId, image }) => require('../ai/shopLogo').setShopLogo({ fastFoodId, image, phone: ctx.phone, byAdmin: true }),
   relay_list: async () => {
     const { listRelayShops } = require('../../relay/relayShop.service');
     return { boutiquesRelais: (await listRelayShops()).map(r => ({ fastFoodId: r.fastFoodId, alias: r.alias, marchand: r.merchantPhone, nom: r.realName, statut: r.status, menu: r.menuState, depuis: when(r.createdAt) })) };

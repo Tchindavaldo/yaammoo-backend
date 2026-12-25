@@ -72,6 +72,7 @@ Lecture : `settings.service.getAiSettings()` (IA coupée si `ai_models` est vide
 | `propose_menu_availability` | proposition `menu_availability` (boutons) : plats disponibles / indisponibles, stock du jour |
 | `propose_menu_create` | proposition `menu_create` (boutons) : nom, prix (taille), stock, catégorie ; prix contrôlés AVANT (`validateMenuPrices`) |
 | `set_menu_photo` | pose une photo envoyée par CE numéro (3 derniers jours) sur un plat, tout de suite |
+| `set_shop_logo` | pose ou remplace le logo de la boutique (`fastfoods.image`) avec une photo envoyée par CE numéro (3 derniers jours), tout de suite (`ai/shopLogo.js`) |
 | `propose_push` | proposition `push_customers` (boutons) : push aux clients ou à une ville desservie, plan et quota de la boutique |
 | `alert_admin` | alerte WhatsApp aux super-administrateurs (problème grave, décision Yaammoo) |
 | `propose_action` | crée une proposition et envoie les boutons Confirmer / Annuler |
@@ -223,6 +224,10 @@ Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp
 | `receipt_ask` | livraison sans scan : question au client (notification, chat support, WhatsApp), [orders.md](./orders.md) « Livraison sans scan » |
 | `receipt_release` | commandes dont le client a confirmé la réception : `delivered` + versement comme après un scan |
 | `setting` | `patchSetting(key, value)` (même contrôle de type que `PATCH /settings`) |
+
+**Logo d'une boutique** (`set_shop_logo { fastFoodId, image }`, sans confirmation) : image reçue de
+l'administrateur (3 jours) ou du marchand de cette boutique, relais compris (30 jours) ;
+`updateFastFoodService` pose `fastfoods.image` et pousse la boutique aux apps.
 
 Le journal de conversation garde aussi les messages des administrateurs (`author: 'admin'`).
 
@@ -391,6 +396,7 @@ services/whatsapp/ai/merchantMenuTools.js       outils plats du marchand, push
 services/whatsapp/ai/menuActions.js              disponibilité, création (image provisoire)
 services/whatsapp/ai/shopPushActions.js          push de la boutique (plan, quota)
 services/whatsapp/ai/merchantImages.js           photos reçues : storage, journal, modèle
+services/whatsapp/ai/shopLogo.js                 logo d'une boutique (agent admin et agent du marchand)
 services/whatsapp/ai/escalationTool.js           alert_admin (boutique, livreur)
 services/whatsapp/menu/dailyMenu.service.js      liste du jour, template, bouton Voir mon menu
 services/whatsapp/admin/adminAlerts.service.js   alertes, numéros admin, fenêtre de 24 h

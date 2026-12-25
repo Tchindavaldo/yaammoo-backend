@@ -88,6 +88,12 @@ exports.definitions = [
     { boutique, plat, image: { type: 'string' } },
     ['plat', 'image']
   ),
+  fn(
+    'set_shop_logo',
+    'Pose ou remplace le logo de la boutique avec une image envoyée par le marchand, tout de suite. image = adresse exacte vue dans la conversation ([image https://…]). Jamais une photo de la carte ou d\'un plat.',
+    { boutique, image: { type: 'string' } },
+    ['image']
+  ),
 ];
 
 /** Boutique visée : la seule du numéro, sinon celle nommée. */
@@ -212,6 +218,11 @@ const handlers = {
     const { updateMenuService } = require('../../menu/updateMenu.service');
     const r = await updateMenuService(menu.id, { coverImage: image, coverImageHasBackground: true, images: [image] });
     return r.success ? { ok: true, info: `Photo posée sur ${nameOf(menu)}.` } : { error: r.message };
+  },
+
+  set_shop_logo: async (ctx, { boutique: name, image }) => {
+    const { shop, error } = pickShop(ctx, name);
+    return error ? { error } : require('./shopLogo').setShopLogo({ fastFoodId: shop.id, image, phone: ctx.phone });
   },
 };
 
