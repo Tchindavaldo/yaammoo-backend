@@ -16,7 +16,7 @@ const repos = require('../../repositories');
 const { onText, onMedia } = require('../whatsapp/webhookEvents.service');
 const { getAiSettings } = require('../settings/settings.service');
 const wa = require('../whatsapp/whatsappModule.client');
-const { shopsOfPhone } = require('../whatsapp/merchantChannel');
+const { shopsOfPhone, outreachOf } = require('../whatsapp/merchantChannel');
 const { historyMessages } = require('../whatsapp/ai/agentPrompt');
 const { converse, enqueue } = require('../whatsapp/ai/agentLoop');
 const { storeImage, waitImages, attachRecentImages } = require('../whatsapp/ai/merchantImages');
@@ -68,7 +68,7 @@ const ORDER_STATE = {
 };
 
 const runAgent = async (event, ai, relay) => {
-  await wa.markRead(event.messageId, true);
+  await wa.markRead(event.messageId, true, (await outreachOf(event.from)).channel);
   await waitImages(event.from); // photo de la carte en cours de rangement : son adresse doit être au journal
   const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
   const history = await repos.waConversations.listByPhone(event.from, { sinceIso, limit: ai.historyMax });

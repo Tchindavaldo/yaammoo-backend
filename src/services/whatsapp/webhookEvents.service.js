@@ -21,10 +21,12 @@ exports.verifySignature = (rawBody, timestamp, signature) => {
   if (!rawBody || !timestamp || typeof signature !== 'string') return false;
   const ts = Number(timestamp);
   if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > MAX_AGE_SEC) return false;
-  const expected = `sha256=${crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')}`;
-  const a = Buffer.from(expected);
   const b = Buffer.from(signature);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  // Le numéro à part du démarchage est une autre appli du module : son propre secret.
+  return [secret, config.outreachWebhookSecret()].filter(Boolean).some(key => {
+    const a = Buffer.from(`sha256=${crypto.createHmac('sha256', key).update(`${timestamp}.${rawBody}`).digest('hex')}`);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  });
 };
 
 // Payload d'un bouton : `<ref>:<action>` (ex. `<orderId>:accept`), posé par l'appli à l'envoi.

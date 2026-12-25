@@ -21,6 +21,8 @@ const EDITABLE_KEYS = new Set(Object.values(KEYS));
 // 'text'    : chaîne libre, vide autorisée (une version en review qu'on efface)
 // 'digits'  : chaîne de chiffres non vide (indicatif téléphonique)
 // 'hour'    : entier de -1 (coupé) à 23
+// 'cap'     : entier de 0 à 50 (premiers messages de démarchage par jour)
+// 'sender'  : 'main' ou 'dedicated'
 //
 // Toute clé absente de cette table est traitée en 'number' : c'est le cas de la
 // grande majorité des réglages (prix, frais, seuils).
@@ -65,6 +67,9 @@ const VALUE_TYPES = {
   [KEYS.AI_AUDIO_MODELS]: 'ids',
   // Migration 108 : numéro qui reçoit les codes des comptes relais ; '' = aucun.
   [KEYS.RELAY_LOGIN_CODE_PHONE]: 'text',
+  // Migration 115 : démarchage WhatsApp.
+  [KEYS.OUTREACH_DAILY_CAP]: 'cap',
+  [KEYS.OUTREACH_SENDER]: 'sender',
   [KEYS.CALLS_ENABLED]: 'boolean',
 };
 
@@ -97,6 +102,12 @@ function validateSettingValue(key, value) {
 
     case 'hour':
       return Number.isInteger(value) && value >= -1 && value <= 23 ? null : '`value` doit être une heure de 0 à 23, ou -1 pour couper.';
+
+    case 'cap':
+      return Number.isInteger(value) && value >= 0 && value <= 50 ? null : '`value` doit être un entier de 0 à 50.';
+
+    case 'sender':
+      return ['main', 'dedicated'].includes(value) ? null : '`value` doit être "main" ou "dedicated".';
 
     default:
       return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? null : '`value` doit être un nombre positif.';
