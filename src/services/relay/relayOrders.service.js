@@ -20,6 +20,7 @@
 // tick() chaque minute. Les réponses du marchand passent par l'agent relais
 // (relayAgentTools.js : confirmAvailable, reportPrice, reportUnavailable, markReady).
 // ============================================================================
+const { isPackaging, shopPackaging, checkedPackaging, packagingRaw, forShop, setPackagingRaw } = require('./packaging');
 const repos = require('../../repositories');
 const { send, sendText } = require('../whatsapp/merchantChannel');
 const { onSendFailed } = require('../whatsapp/webhookEvents.service');
@@ -59,10 +60,11 @@ const rawUnitOf = order => {
   return Array.isArray(prices) ? toNum(prices[idx]?.rawPrice ?? prices[idx]?.price) : 0;
 };
 const qtyOf = order => Math.max(1, toNum(order?.quantity) || 1);
-const hasExtras = order => (order.extra || []).some(e => e?.status === true) || (order.drink || []).some(d => d?.status === true);
+/** Extras choisis par le client, hors emballage (coché d'avance sur chaque plat relais). */
+const hasExtras = order => (order.extra || []).some(e => e?.status === true && !isPackaging(e.name)) || (order.drink || []).some(d => d?.status === true);
 
 /** Ligne d'une commande dans un message au marchand. */
-const line = order => `Commande n°${msg.ref(order)} : ${msg.plats(order)}`;
+const line = order => `Commande n°${msg.ref(order)} : ${msg.plats(forShop(order))}`;
 
 // ── 1. Mise en file à la commande payée ─────────────────────────────────────
 
@@ -189,7 +191,7 @@ const priceAt = (menu, order) => {
 
 /**
  * Autre boutique relais pour cette commande : même zone et même créneau, même plat
- * disponible, écart (brut × quantité) dans la marge de la commande. Pas d'extras ni de
+ * disponible, écart (brut × quantité, emballage compris) dans la marge. Pas d'autres extras ni de
  * boissons (la boutique de remplacement ne les a pas forcément). null sinon.
  */
 const findAlternative = async (order, excludeIds) => {
@@ -205,9 +207,10 @@ const findAlternative = async (order, excludeIds) => {
     const menu = (await repos.menus.getByFastFood(shop.id)).find(m => norm(m.name || m.titre) === dish && m.status !== 'unavailable');
     const at = menu && priceAt(menu, order);
     if (!at || at.price <= 0) continue;
-    const delta = (at.price - rawUnitOf(order)) * qtyOf(order);
+    const pack = checkedPackaging(order).length ? toNum(shopPackaging(menu.extra)?.prix) : null;
+    const delta = (at.price - rawUnitOf(order)) * qtyOf(order) + (pack === null ? 0 : pack - packagingRaw(order));
     if (delta > margin) continue;
-    if (!best || delta < best.delta) best = { relay, shop, menu, at, delta };
+    if (!best || delta < best.delta) best = { relay, shop, menu, at, pack, delta };
   }
   return best;
 };
@@ -229,7 +232,7 @@ const switchTo = async (order, alt, attempt) => {
   const prices = (order.menu?.prices || []).slice();
   const idx = Math.max(0, toNum(order.selectedPriceIndex) - 1);
   if (prices[idx]) prices[idx] = { ...prices[idx], rawPrice: alt.at.price };
-  await repos.orders.update(order.id, { fastFoodId: alt.shop.id, menu: { ...order.menu, id: alt.menu.id, prices }, relaySwitchedFrom: order.fastFoodId });
+  await repos.orders.update(order.id, { fastFoodId: alt.shop.id, menu: { ...order.menu, id: alt.menu.id, prices }, ...(alt.pack === null ? {} : { extra: setPackagingRaw(order, alt.pack) }), relaySwitchedFrom: order.fastFoodId });
   await repos.relayOrders.create({ orderId: order.id, fastFoodId: alt.shop.id, merchantPhone: alt.relay.merchantPhone, batchKey: `${alt.shop.id}|s|${order.id}`, dueAt: iso(Date.now()), attempt, priceDelta: alt.delta });
   console.log(`[RELAIS] Commande ${order.id} basculée de ${order.fastFoodId} vers ${alt.shop.id} (écart ${alt.delta} F)`);
   // Envoi à la nouvelle boutique sans attendre le prochain passage du job.
@@ -293,7 +296,7 @@ exports.tick = async () => {
         }
       } else if (!r.remindedAt && elapsed >= s.reminderMinutes * MIN) {
         await repos.relayOrders.update(r.id, { remindedAt: iso(now) }, ['sent']);
-        await sayIfOpen(r.merchantPhone, `Bonjour, avez-vous vu ma commande n°${msg.ref(order)} (${msg.plats(order)}) ? C'est disponible ?`);
+        await sayIfOpen(r.merchantPhone, `Bonjour, avez-vous vu ma commande n°${msg.ref(order)} (${msg.plats(forShop(order))}) ? C'est disponible ?`);
       }
     } catch (e) {
       console.error(`❌ [RELAIS] suivi ${r.id} : ${e.message}`);
@@ -339,14 +342,14 @@ exports.recentClosedForPhone = async phone => {
 };
 
 /** Demande ouverte de ce marchand pour un numéro de commande (n°, ou fin de l'id). */
-const findOpen = async (phone, ref, states) => {
+const findOpen = (exports.findOpen = async (phone, ref, states) => {
   const wanted = String(ref || '').replace(/^n°\s*/i, '').trim().toUpperCase();
   for (const x of await exports.openForPhone(phone)) {
     if (!states.includes(x.r.state)) continue;
     if (msg.ref(x.order).toUpperCase() === wanted || msg.shortRef(x.order) === wanted) return x;
   }
   return null;
-};
+});
 
 /** Numéro de paiement : E.164, ajouté aux numéros de la boutique s'il est nouveau. */
 const payoutNumberOf = async (fastFood, raw) => {
@@ -395,8 +398,12 @@ exports.reportPrice = async (phone, ref, newUnitPrice) => {
   if (delta <= 0) return { ok: true, info: 'Prix égal ou plus bas : rien ne change pour ce client, demande-lui de confirmer.' };
   const settlement = await repos.orderSettlements.getByOrder(x.order.id);
   const margin = Math.max(0, toNum(settlement?.platformMargin));
-  if (delta <= margin) {
+  if (x.r.priceDelta + delta <= margin) {
     await repos.relayOrders.update(x.r.id, { priceDelta: x.r.priceDelta + delta, note: `prix ${unit} F accepté` }, ['sent']);
+    // Prix dû figé sur la commande : le même prix annoncé deux fois n'est compté qu'une fois.
+    const idx = Math.max(0, toNum(x.order.selectedPriceIndex) - 1);
+    const prices = (x.order.menu?.prices || []).map((p, i) => (i === idx ? { ...p, rawPrice: unit } : p));
+    await repos.orders.update(x.order.id, { menu: { ...x.order.menu, prices } });
     await updateMenuPrice(x.order, unit);
     return { ok: true, accepte: true, info: 'Supplément accepté. Demande-lui de confirmer la disponibilité et son numéro de paiement.' };
   }

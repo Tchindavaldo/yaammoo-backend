@@ -120,6 +120,7 @@ async function getPricingSettings() {
     fastfoodMargin: Number(s[KEYS.FASTFOOD_MARGIN]) || 0,
     fastfoodMarginTier2MinBrut: Number(s[KEYS.FASTFOOD_MARGIN_TIER_2_MIN_BRUT]) || 0,
     fastfoodMarginTier2Margin: Number(s[KEYS.FASTFOOD_MARGIN_TIER_2_MARGIN]) || 0,
+    relayPackagingPrice: Number(s[KEYS.RELAY_PACKAGING_PRICE]) || 0,
     fastfoodMinCoveredCourse: Number(s[KEYS.FASTFOOD_MIN_COVERED_COURSE]) || 0,
     withdrawalFees: {
       mtn: {

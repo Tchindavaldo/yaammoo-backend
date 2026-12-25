@@ -4,6 +4,8 @@
 // catégorie : Poulet, Burger, Pizza (onglets du home, comparés à l'identique) ou sa rubrique.
 // Fonctions pures. Utilisé par receivedMenu, relayMenu et admin/relayAdmin.
 // Doc : architecture/relay-shops.md (« Plats, boissons, extras »).
+const { isPackaging } = require('./packaging');
+
 const TYPES = ['plat', 'boisson', 'extra'];
 
 const words = s =>
@@ -43,6 +45,7 @@ const cleanTitle = s => {
  * @param {{ nom, categorie?, type? }} d
  */
 exports.sortLine = d => {
+  if (isPackaging(d.nom)) return 'extra';
   const title = words(d.categorie);
   const isDrink = DRINK_TITLE.test(title);
   const isExtra = EXTRA_TITLE.test(title);
