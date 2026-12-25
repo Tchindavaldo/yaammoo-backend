@@ -29,8 +29,9 @@ const outboundText = body => {
     const buttons = (body.interactive?.buttons || []).map(b => b.title).join(' / ');
     return `${body.interactive?.body || ''}${buttons ? `\n[Boutons : ${buttons}]` : ''}`;
   }
-  if (body.type === 'document') return `[Vidéo envoyée en document : ${body.document?.caption || ''}]`;
+  if (body.type === 'document') return `[${body.reference?.startsWith('outreachfwd_') ? "Document d'un restaurant transmis" : 'Vidéo envoyée en document'} : ${body.document?.caption || ''}]`;
   if (body.type === 'video') return `[Vidéo envoyée : ${body.video?.caption || ''}]`;
+  if (['image', 'audio', 'sticker', 'location'].includes(body.type) && body.reference?.startsWith('outreachfwd_')) return `[Fichier d'un restaurant transmis : ${body[body.type]?.caption || body.type}]`;
   if (body.type === 'template') {
     const t = body.template || {};
     return `[Modèle ${TEMPLATE_LABEL[t.name] || t.name}] ${(t.bodyParams || []).join(' | ')}`;
@@ -38,14 +39,35 @@ const outboundText = body => {
   return `[${body.type}]`;
 };
 
+/**
+ * Message cité, gardé court : début ET fin (un compte rendu de démarchage porte ses réponses
+ * numérotées à la fin). Sans citation imbriquée ni parenthèse, qui fermerait « (en réponse à : …) ».
+ */
+const shortQuote = quoted => {
+  const q = quoted
+    .replace(/^\(en réponse à : [^)]*\)\s*/, '')
+    .replace(/\(/g, '[')
+    .replace(/\)/g, ']');
+  return q.length > 900 ? `${q.slice(0, 200)} … ${q.slice(-650)}` : q;
+};
+
+/** Ce que dit un message non texte : légende, emoji, lieu, contacts partagés. */
+const detailOf = event => {
+  if (event.media) return [event.media.caption, event.media.filename].filter(Boolean).join(' ');
+  if (event.reaction) return event.reaction.emoji || 'retirée';
+  if (event.location) return [event.location.name, event.location.address, `${event.location.latitude}, ${event.location.longitude}`].filter(Boolean).join(', ');
+  const contacts = Array.isArray(event.raw?.contacts) ? event.raw.contacts : [];
+  return contacts.map(c => [c.name?.formatted_name, ...(c.phones || []).map(p => p.phone)].filter(Boolean).join(' ')).join(' ; ');
+};
+
 /** Texte lisible d'un message reçu (événement du module). `quoted` : texte du message cité. */
 const inboundText = (event, quoted = null) => {
   if (event.button?.id) return `[Clic bouton « ${event.button.title || ''} »] (${event.button.id})`;
   // Réponse à un message précis (ex. le nom d'un plat en réponse à sa photo).
-  const reply = quoted ? `(en réponse à : ${quoted.slice(0, 300)}) ` : '';
+  const reply = quoted ? `(en réponse à : ${shortQuote(quoted)}) ` : '';
   if (event.type === 'text') return `${reply}${event.text || ''}`;
-  const caption = event.media?.caption ? ` ${event.media.caption}` : '';
-  return `${reply}[${event.type}]${caption}`;
+  const detail = detailOf(event);
+  return `${reply}[${event.type}]${detail ? ` ${detail}` : ''}`;
 };
 
 /** Texte du message cité par `event.replyTo` (journal), null sinon. */

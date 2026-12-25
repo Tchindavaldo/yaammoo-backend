@@ -26,6 +26,7 @@ const { isAdminPhone } = require('../admin/adminAlerts.service');
 const tools = require('./outreachTools');
 const outreach = require('./outreach.service');
 const { draft } = require('./outreachDraft.service');
+const { forward } = require('./outreachForward');
 const texts = require('./outreachTexts');
 
 const FALLBACK = "Désolé, je n'ai pas bien reçu votre message. Pouvez-vous le renvoyer ?";
@@ -115,9 +116,15 @@ const onOutreachText = async event => {
   return true;
 };
 
-/** Photo (menu, logo), document… Les notes vocales restent à ai/voiceNotes.js. */
+/** Avant tous les agents : le fichier original part à l'administrateur, le message suit son cours. */
+const onForward = async event => {
+  const contact = (await contactOf(event.from)) || (await contactOf(event.from, { stopped: true }));
+  if (contact) forward(event, contact); // en arrière-plan, ne lève jamais
+  return false;
+};
+
+/** Photo (menu, logo), document… Une note vocale n'arrive ici que si ai/voiceNotes.js ne l'a pas prise. */
 const onOutreachMedia = async event => {
-  if (['audio', 'voice'].includes(event.type)) return false;
   if (await contactOf(event.from, { stopped: true })) {
     enqueue(event.from, event.messageId, () => outreach.report(event.from));
     return true;
@@ -161,8 +168,11 @@ const ANSWERS = {
   ot_media_no: c => outreach.stop(c, 'a refusé pour son menu et son logo'),
 };
 
-/** STOP : avant les agents des marchands. */
-exports.registerOutreachStop = () => onText(onStop);
+/** STOP et fichiers transmis à l'administrateur : avant les agents des marchands. */
+exports.registerOutreachStop = () => {
+  onText(onStop);
+  onMedia(onForward);
+};
 
 /** Conversation, boutons et premier message non livré. */
 exports.registerOutreachAgent = () => {

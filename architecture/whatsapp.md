@@ -54,6 +54,9 @@ signature porte sur le corps brut.
      transmis au flux abonné par `onButton(action, fn)` ; sans flux abonné, journalisé.
    - `message` sans bouton : `onText` (« LIVRÉ … », puis l'**agent IA** pour tout autre texte
      d'une boutique, [whatsapp-ai.md](./whatsapp-ai.md)) ; sinon journalisé.
+   - `from` à l'ancien format camerounais (`+237` et 8 chiffres, donné par WhatsApp pour les comptes
+     d'avant 2014) est remis à 9 chiffres (`modernCameroonPhone`) avant tout traitement. Vécu le
+     25/12/2026 : la réponse d'un restaurant démarché n'était rattachée à personne, donc perdue.
    - Tout message reçu passe d'abord par `onInbound` (journal de conversation de l'agent IA).
    - `status` `failed` : journalisé en erreur.
 4. `200 { success, handled }` ; erreur d'un flux → `500` (le module ne renvoie pas).

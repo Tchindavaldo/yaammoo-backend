@@ -4,6 +4,7 @@
 // tout message reçu avec onInbound() (journal de l'agent IA, architecture/whatsapp-ai.md).
 const crypto = require('crypto');
 const config = require('../../config/whatsapp');
+const { modernCameroonPhone } = require('../../utils/validator/validatePhoneNumber');
 
 // Un événement plus ancien est refusé : une requête interceptée ne peut pas être rejouée.
 const MAX_AGE_SEC = 300;
@@ -114,4 +115,4 @@ async function handleStatus(event) {
 }
 
 /** Traite un événement déjà validé. Une erreur d'un flux remonte au controller (500). */
-exports.handleEvent = event => (event.event === 'message' ? handleMessage(event) : handleStatus(event));
+exports.handleEvent = event => (event.event === 'message' ? handleMessage({ ...event, from: modernCameroonPhone(event.from) }) : handleStatus(event));

@@ -26,6 +26,27 @@ exports.MEDIA_QUESTION =
 exports.MEDIA_THANKS = "Merci, c'est noté. Pouvez-vous m'envoyer votre menu avec les prix, et une photo de votre logo ?";
 exports.APP_NEXT = 'Parfait. Avez-vous un téléphone Android ou un iPhone ?';
 
+/** Délai de préparation : phrase fixe, les modèles inversaient le sens (« quand envoyez-vous le livreur ? », vécu le 25/12/2026). */
+exports.PREP_QUESTION = 'Lorsque nous passons une commande chez vous, au bout de combien de temps est-elle prête, pour que nous envoyions notre livreur la récupérer ?';
+exports.PICKUP_QUESTION = 'Est-ce que notre livreur peut venir récupérer une commande chez vous ? Si oui, vous êtes dans quel quartier ?';
+
+/** Réponse par défaut (aucune proposition du modèle) : la question de la prochaine étape. null = rien à proposer. */
+exports.defaultReply = c => {
+  if (c.stoppedAt || c.appAskedAt || c.appConsentAt || c.appPresentedAt || c.mediaAskedAt || c.menuConsentAt || c.logoConsentAt || c.status === 'app') return null;
+  if (c.pickupOk === null || c.pickupOk === undefined) return { text: `Merci. ${exports.PICKUP_QUESTION}` };
+  if (c.pickupOk && !c.prepTime) return { text: `C'est noté. ${exports.PREP_QUESTION}` };
+  return { question: 'application' };
+};
+
+const READABLE = { image: '[photo]', video: '[vidéo]', document: '[document]', audio: '[note vocale]', voice: '[note vocale]', sticker: '[autocollant]', location: '[position]', contacts: '[contact]', reaction: '[réaction]' };
+/** Ligne du journal lisible par une personne : sans message cité, sans adresse d'image ni identifiant. */
+exports.readable = body =>
+  String(body || '')
+    .replace(/^\(en réponse à : [^)]*\)\s*/, '')
+    .replace(/\[(image|video|document|audio|voice|sticker|location|contacts|reaction)( https?:[^\]]*)?\]/g, (m, kind) => READABLE[kind])
+    .replace(/ \(\+\d+:ot_\w+\)$/, '')
+    .trim();
+
 /** Messages fixes que l'administrateur peut faire envoyer (outreach_reply { question }) : ce que c'est, et le texte. */
 exports.QUESTIONS = {
   application: { label: "proposer l'application", text: exports.APP_QUESTION },
