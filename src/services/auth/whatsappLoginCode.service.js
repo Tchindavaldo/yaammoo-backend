@@ -3,7 +3,7 @@
 // ============================================================================
 // Utilisé par phoneAuth.service (connexion seulement ; la vérification d'un numéro de
 // retrait ou de boutique reste chez Bird). Actif quand `otp_whatsapp_own_number` vaut true.
-//   - send  : génère le code, l'envoie par le module WhatsApp (modèle `yam_code_connexion`).
+//   - send  : génère le code, l'envoie par le module WhatsApp (modèle `otp_whatsapp_template`).
 //             Le numéro expéditeur est celui de la clé WHATSAPP_API_KEY de ce backend.
 //   - check : compare la saisie à l'empreinte gardée.
 //   - échec : envoi refusé tout de suite -> l'appelant passe par Bird ; refusé plus tard par
@@ -19,9 +19,12 @@ const { sendPhoneOtp } = require('../notification/bird/sendOtp.service');
 const { recordVerificationSent } = require('../notification/bird/birdCost.service');
 const { deliveryCodeSecret } = require('../../config/deliveryCode');
 
-/** Modèle Meta (catégorie AUTHENTICATION), soumis par scripts/submit-login-code-template.js. */
+/**
+ * Modèle Meta par défaut (catégorie AUTHENTICATION), soumis par scripts/submit-login-code-template.js.
+ * Le réglage `otp_whatsapp_template` peut en désigner un autre, déjà approuvé sur le compte.
+ */
 exports.TEMPLATE = 'yam_code_connexion';
-/** Durée écrite dans le modèle : le code ne vit jamais plus longtemps. */
+/** Durée écrite dans ce modèle : le code ne vit jamais plus longtemps, quel que soit le modèle. */
 exports.TEMPLATE_MINUTES = 10;
 
 const MAX_ATTEMPTS = 5;
@@ -39,7 +42,7 @@ const hashCode = ({ id, phoneNumber, code }) => crypto.createHmac('sha256', deli
  * précédent, encore valable, n'est peut-être pas arrivé, on change donc de chemin.
  * @returns {Promise<{ sent: boolean, verificationId?: string }>}
  */
-exports.send = async ({ phoneNumber, expiresInSeconds }) => {
+exports.send = async ({ phoneNumber, expiresInSeconds, template = exports.TEMPLATE }) => {
   try {
     if (!deliveryCodeSecret()) throw new Error('DELIVERY_CODE_SECRET manquant');
     const previous = await repos.waLoginCodes.getByPhone(phoneNumber);
@@ -56,7 +59,7 @@ exports.send = async ({ phoneNumber, expiresInSeconds }) => {
       type: 'template',
       reference: `${REFERENCE}${id}`,
       sensitive: true, // le module n'archive pas le contenu
-      template: { name: exports.TEMPLATE, language: 'fr', bodyParams: [code], buttons: [{ urlParam: code }] },
+      template: { name: template, language: 'fr', bodyParams: [code], buttons: [{ urlParam: code }] },
     });
     if (!r.ok) {
       // La ligne reste : après un délai dépassé, le code a pu partir quand même.

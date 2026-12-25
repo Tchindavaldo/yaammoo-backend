@@ -51,8 +51,8 @@ exports.handoverContact = (contact, to) => call('POST', '/contact-routes/handove
 /** Crée un template chez Meta (POST /templates du module, format Meta) : { name, language, category, components }. */
 exports.createTemplate = body => call('POST', '/templates', body);
 
-/** Modèles du compte WhatsApp de l'appli portant ce nom (GET /templates du module). */
-exports.listTemplates = name => call('GET', `/templates?name=${encodeURIComponent(name)}`);
+/** Une page des modèles du compte WhatsApp de l'appli : { templates, next }, `after` = curseur `next`. */
+exports.listTemplates = (query = {}) => call('GET', `/templates?${new URLSearchParams(query)}`);
 
 /** Coches bleues sur un message reçu (id Rauval ou wamid), `typing` = indicateur de saisie. */
 exports.markRead = (messageId, typing = false) => call('POST', `/messages/${encodeURIComponent(messageId)}/read`, { typing });
