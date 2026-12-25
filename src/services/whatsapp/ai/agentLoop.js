@@ -23,8 +23,10 @@ const ask = async params => {
  * Fait répondre le modèle à `messages` (système + historique) avec les outils `tools`
  * ({ definitions, run(ctx, name, args) }). Un outil qui a déjà écrit à l'interlocuteur pose
  * `ctx.flags.replied` : le message de repli n'est alors pas envoyé.
+ * `finalize(text)` (facultatif) : dernier contrôle avant l'envoi ; renvoie { text } à envoyer,
+ * { error } (rendu au modèle, qui réécrit) ou { drop: true } (rien n'est envoyé).
  */
-exports.converse = async ({ event, ctx, messages, tools, ai, fallback }) => {
+exports.converse = async ({ event, ctx, messages, tools, ai, fallback, finalize }) => {
   if (messages[messages.length - 1]?.role !== 'user') messages.push({ role: 'user', content: event.text || `[${event.type}]` });
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const r = await ask({ models: ai.models, messages, tools: tools.definitions, timeoutMs: ai.timeoutMs });
@@ -36,7 +38,16 @@ exports.converse = async ({ event, ctx, messages, tools, ai, fallback }) => {
     if (!calls.length) {
       // Le modèle recopie parfois le format de l'historique « [18/11 21:33] » : retiré.
       const text = String(r.message.content || '').replace(/^\s*(\[\d{1,2}\/\d{1,2}(\/\d{2,4})?,? \d{1,2}[:h]\d{2}\]\s*)+/, '').trim();
-      if (text) await sendText(event.from, text, 'ai');
+      if (text && finalize) {
+        const f = await finalize(text);
+        if (f.drop) return;
+        if (f.error) {
+          console.warn(`⚠️ [AI] ${event.from} : réponse refusée, à réécrire`);
+          messages.push({ role: 'assistant', content: text }, { role: 'user', content: `(consigne de Yaammoo, pas de l'interlocuteur) ${f.error}` });
+          continue;
+        }
+        await sendText(event.from, f.text, 'ai');
+      } else if (text) await sendText(event.from, text, 'ai');
       else if (!ctx.flags.replied) {
         // Réponse vide du modèle : jamais de silence, message de repli (vécu le 18/11/2026).
         console.warn(`⚠️ [AI] ${event.from} : réponse vide (${r.model}), repli envoyé`);

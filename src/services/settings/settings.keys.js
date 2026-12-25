@@ -119,6 +119,9 @@ const KEYS = {
   RELAY_SWITCH_MINUTES: 'relay_switch_minutes',
   RELAY_CANCEL_MINUTES: 'relay_cancel_minutes',
   RELAY_FOLLOWUP_MINUTES: 'relay_followup_minutes',
+  // Migration 115 : démarchage WhatsApp. Premiers messages par jour ; numéro d'envoi.
+  OUTREACH_DAILY_CAP: 'outreach_daily_cap',
+  OUTREACH_SENDER: 'outreach_sender',
   // Module WhatsApp de rauval-backend (migration 085) : délai max d'un appel.
   WHATSAPP_TIMEOUT_MS: 'whatsapp_timeout_ms',
   // Migration 087 : minutes sans réponse avant le rappel WhatsApp d'une nouvelle commande.
@@ -254,6 +257,8 @@ const KEY_CATEGORY = {
   [KEYS.RELAY_SWITCH_MINUTES]: 'app',
   [KEYS.RELAY_CANCEL_MINUTES]: 'app',
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 'app',
+  [KEYS.OUTREACH_DAILY_CAP]: 'app',
+  [KEYS.OUTREACH_SENDER]: 'app',
   [KEYS.WHATSAPP_TIMEOUT_MS]: 'app',
   [KEYS.WHATSAPP_REMINDER_MINUTES]: 'app',
   [KEYS.AI_MODELS]: 'app',
@@ -402,6 +407,9 @@ const FALLBACKS = {
   [KEYS.RELAY_SWITCH_MINUTES]: 10,
   [KEYS.RELAY_CANCEL_MINUTES]: 15,
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 10,
+  // Clé absente : aucun démarchage ne part.
+  [KEYS.OUTREACH_DAILY_CAP]: 0,
+  [KEYS.OUTREACH_SENDER]: 'main',
   // Module WhatsApp : 15 s, comme le module lui-même.
   [KEYS.WHATSAPP_TIMEOUT_MS]: 15000,
   // Rappel d'une nouvelle commande sans réponse : 10 min (exemple du template).

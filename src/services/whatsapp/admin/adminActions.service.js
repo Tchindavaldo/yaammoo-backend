@@ -43,10 +43,24 @@ const receiptOrders = async (p, checkName) => {
 const pushText = (p, err) => (!text(p.title, 50) ? err.push('title requis (50 caractères max)') : p.body && String(p.body).length > 150 ? err.push('body : 150 caractères max') : null);
 
 /**
- * Par action : `check(params)` -> { summary } ou { error } (avant de proposer),
+ * Restaurant démarché (migration 115) : son menu et son logo ne servent qu'après son accord,
+ * et jamais après un STOP. Renvoie la raison du refus, null si rien ne bloque.
+ */
+const outreachBlock = async phone => {
+  const c = await repos.waOutreach.get(phone).catch(() => null);
+  if (!c) return null;
+  if (c.stoppedAt) return `${c.name} a demandé l'arrêt des messages : pas de boutique relais.`;
+  return c.menuConsentAt ? null : `${c.name} n'a pas encore donné son accord pour son menu : demande-le d'abord (outreach_reply, question menu_logo).`;
+};
+
+/**
+ * Par action : `check(params)` -> { summary, detail? } ou { error } (avant de proposer),
  * `run(params, adminPhone)` -> compte rendu (après confirmation, données relues).
  */
 const ACTIONS = {
+  // Démarchage des restaurants (migration 115) : premier message, message dicté, reprise.
+  ...require('./outreachAdmin').actions,
+
   support_reply: {
     check: async p => {
       const thread = p.threadId && (await repos.supportThreads.getThreadById(p.threadId));
@@ -205,6 +219,8 @@ const ACTIONS = {
       const { checkRelayShop } = require('../../relay/relayShop.service');
       const c = await checkRelayShop(p);
       if (!c.success) return { error: c.message };
+      const refused = await outreachBlock(c.phone);
+      if (refused) return { error: refused };
       const slots = (c.deliveryPatch.platformDeliveryZones || []).map(h => h.hour).filter(Boolean);
       const express = (c.deliveryPatch.platformExpressZones || []).map(z => z.lieu).filter(Boolean);
       return {
@@ -214,6 +230,9 @@ const ACTIONS = {
     run: async (p, admin) => {
       const { createRelayShop } = require('../../relay/relayShop.service');
       const { requestMenu } = require('../../relay/relayMenu.service');
+      const { phone } = await require('../../relay/relayShop.service').checkRelayShop(p);
+      const refused = phone && (await outreachBlock(phone));
+      if (refused) return `Échec : ${refused}`;
       const r = await createRelayShop({ ...p, createdBy: `admin:${admin}` });
       if (!r.success) return `Échec : ${r.message}`;
       const sent = await requestMenu(r.relay);
@@ -247,6 +266,11 @@ exports.propose = async ({ phone, action, params, message }) => {
   if (!def) return { error: `Action inconnue : ${action}` };
   const checked = await def.check(params || {});
   if (checked.error) return { error: checked.error };
+  // Détail trop long pour le message à boutons (liste des destinataires) : envoyé juste avant.
+  if (checked.detail) {
+    const d = await sendText(phone, checked.detail.slice(0, 4000));
+    if (!d.ok) return { error: "L'envoi du détail à confirmer a échoué : rien n'est proposé." };
+  }
   const pending = await repos.waAdminActions.create({ phone, action, params: checked.params || params || {}, summary: checked.summary.slice(0, 500) });
   const body = `${String(message || '').trim() || 'Action à confirmer :'}\n\n${checked.summary}`.slice(0, 1000);
   const r = await send(

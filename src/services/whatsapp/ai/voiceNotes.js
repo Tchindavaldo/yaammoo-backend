@@ -13,7 +13,7 @@ const { transcribeAudio } = require('../../ai/transcribeAudio');
 const oggOpusSeconds = require('../../../utils/oggOpusSeconds');
 const wa = require('../whatsappModule.client');
 const { onMedia, onButton, dispatchText } = require('../webhookEvents.service');
-const { shopsOfPhone, send, sendText } = require('../merchantChannel');
+const { shopsOfPhone, outreachOf, send, sendText } = require('../merchantChannel');
 const dir = require('../driver/driverDirectory');
 const { isAdminPhone } = require('../admin/adminAlerts.service');
 
@@ -55,10 +55,16 @@ const duration = seconds => {
 /** Marchand d'une boutique relais (alias actif) : l'agent relais lui parle comme un client. */
 const isRelayPhone = async phone => (await repos.relayShops.getByPhone(phone).catch(() => null))?.status === 'alias';
 
-/** Numéro d'un super-administrateur, d'une boutique WhatsApp, d'un de ses livreurs ou d'un marchand relais. */
-const known = async phone => (await isAdminPhone(phone)) || (await shopsOfPhone(phone)).length > 0 || !!(await dir.driverOfPhone(phone)) || (await isRelayPhone(phone));
+/** Restaurant démarché (migration 115), non arrêté : l'agent de démarchage (ou de recrutement) lui parle. */
+const isOutreachPhone = async phone => {
+  const c = await repos.waOutreach.get(phone).catch(() => null);
+  return !!c && !c.stoppedAt;
+};
 
-// Marchand relais : pas de boutons « Confirmer / Corriger » (il croit parler à un client).
+/** Numéro d'un super-administrateur, d'une boutique WhatsApp, d'un de ses livreurs, d'un marchand relais ou d'un restaurant démarché. */
+const known = async phone => (await isAdminPhone(phone)) || (await shopsOfPhone(phone)).length > 0 || !!(await dir.driverOfPhone(phone)) || (await isRelayPhone(phone)) || (await isOutreachPhone(phone));
+
+// Marchand relais ou restaurant démarché : pas de boutons « Confirmer / Corriger ».
 const RELAY_UNSURE = "Pardon, je n'ai pas bien entendu. Vous pouvez répéter ou l'écrire ?";
 
 /** Remplace « [audio] » de la ligne du journal par `tag` (+ texte). false si la ligne manque. */
@@ -71,9 +77,10 @@ const retag = async (event, tag, text = '') => {
 
 /** Écoute la note : durée, transcription, puis « J'ai compris : … » avec Confirmer / Corriger. */
 const listen = async (event, ai) => {
-  await wa.markRead(event.messageId, true).catch(() => {});
+  const { channel } = await outreachOf(event.from);
+  await wa.markRead(event.messageId, true, channel).catch(() => {});
   if (!ai.audioModels.length || !ai.audioMaxSeconds) return sendText(event.from, WRITE);
-  const dl = await wa.downloadMedia(event.media?.id);
+  const dl = await wa.downloadMedia(event.media?.id, null, channel);
   if (!dl.ok || !String(dl.mimeType).startsWith('audio/')) {
     console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé (${dl.mimeType})`);
     return sendText(event.from, FAILED);
@@ -107,9 +114,12 @@ const listen = async (event, ai) => {
     if (!handled) console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : aucun agent ne l'a prise (IA coupée ?)`);
     return null;
   }
-  if (await isRelayPhone(event.from)) {
+  const outreach = !(await shopsOfPhone(event.from)).length && !(await isAdminPhone(event.from)) && !(await dir.driverOfPhone(event.from)) && (await isOutreachPhone(event.from));
+  if ((await isRelayPhone(event.from)) || outreach) {
     await retag(event, TAG.unheard, text);
-    return sendText(event.from, RELAY_UNSURE, 'relay');
+    const r = await sendText(event.from, RELAY_UNSURE, outreach ? 'ai' : 'relay');
+    if (outreach) await require('../outreach/outreach.service').report(event.from);
+    return r;
   }
   if (!(await retag(event, TAG.pending, text))) return sendText(event.from, FAILED);
   const shown = text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN - 1)}…` : text;

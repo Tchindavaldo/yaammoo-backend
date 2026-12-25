@@ -20,6 +20,15 @@ const handlers = {
   set_recruit_status: async (ctx, { status, note }) => {
     if (!recruit.STATUSES.includes(status)) return { error: 'Statut inconnu.' };
     await repos.waRecruits.upsert({ phone: ctx.phone, status, note: typeof note === 'string' ? note.slice(0, 300) : undefined });
+    // Venu du démarchage (migration 115) : l'app ne lui convient pas -> accord menu et logo, une fois.
+    const outreach = status === 'declined' ? await repos.waOutreach.get(ctx.phone).catch(() => null) : null;
+    if (outreach && !outreach.stoppedAt && !outreach.mediaAskedAt) {
+      const r = await require('../outreach/outreach.service').askMedia(outreach);
+      if (r.ok) {
+        ctx.flags.replied = true;
+        return { ok: true, info: 'Yaammoo lui a demandé son accord pour son menu et son logo : ta réponse finale est vide.' };
+      }
+    }
     return { ok: true };
   },
   request_whatsapp_mode: async (ctx, { shopName }) => {

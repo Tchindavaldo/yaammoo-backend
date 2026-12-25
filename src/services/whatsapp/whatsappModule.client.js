@@ -4,9 +4,11 @@
 const config = require('../../config/whatsapp');
 const { getWhatsappTimeoutMs } = require('../settings/settings.service');
 
-async function call(method, path, body) {
+// `channel` (dernier paramètre des appels) : 'main' = numéro de Yaammoo ; 'dedicated' = numéro à part
+// du démarchage (architecture/whatsapp-outreach.md), une autre appli du module avec sa propre clé.
+async function call(method, path, body, channel = 'main') {
   const base = config.moduleUrl();
-  const key = config.apiKey();
+  const key = config.apiKey(channel);
   if (!base || !key) {
     console.error('❌ [WHATSAPP] WHATSAPP_MODULE_URL ou WHATSAPP_API_KEY manquant');
     return { ok: false, status: 0, data: { message: 'Module WhatsApp non configuré' } };
@@ -33,7 +35,7 @@ async function call(method, path, body) {
  * `sensitive: true` : le module envoie le message sans en archiver le contenu (code de connexion).
  * Réponse du module : { success, messageId, wamid, status }.
  */
-exports.sendMessage = body => call('POST', '/messages', body);
+exports.sendMessage = (body, channel) => call('POST', '/messages', body, channel);
 
 /**
  * Fixe ces numéros (E.164) sur la clé de CE backend (PUT /contact-routes du module,
@@ -49,22 +51,22 @@ exports.listContactRoutes = () => call('GET', '/contact-routes');
 exports.handoverContact = (contact, to) => call('POST', '/contact-routes/handover', { contact, to });
 
 /** Crée un template chez Meta (POST /templates du module, format Meta) : { name, language, category, components }. */
-exports.createTemplate = body => call('POST', '/templates', body);
+exports.createTemplate = (body, channel) => call('POST', '/templates', body, channel);
 
-/** Une page des modèles du compte WhatsApp de l'appli : { templates, next }, `after` = curseur `next`. */
-exports.listTemplates = (query = {}) => call('GET', `/templates?${new URLSearchParams(query)}`);
+/** Une page des modèles du compte WhatsApp de l'appli : { templates, next }. `query` : name, status, limit, after (= `next`). */
+exports.listTemplates = (query = {}, channel) => call('GET', `/templates?${new URLSearchParams(query)}`, undefined, channel);
 
 /** Coches bleues sur un message reçu (id Rauval ou wamid), `typing` = indicateur de saisie. */
-exports.markRead = (messageId, typing = false) => call('POST', `/messages/${encodeURIComponent(messageId)}/read`, { typing });
+exports.markRead = (messageId, typing = false, channel = 'main') => call('POST', `/messages/${encodeURIComponent(messageId)}/read`, { typing }, channel);
 
 /**
  * Télécharge un média reçu par l'appli (GET /media/:id du module) : photo envoyée par un
  * marchand (carte du menu, photo d'un plat). Ne lève jamais : { ok, buffer, mimeType }.
  * `timeoutMs` : délai propre à l'appelant (vidéo, plus lourde), sinon celui du module.
  */
-exports.downloadMedia = async (mediaId, timeoutMs = null) => {
+exports.downloadMedia = async (mediaId, timeoutMs = null, channel = 'main') => {
   const base = config.moduleUrl();
-  const key = config.apiKey();
+  const key = config.apiKey(channel);
   if (!base || !key) return { ok: false, buffer: null, mimeType: null };
   try {
     const res = await fetch(`${base}/media/${encodeURIComponent(mediaId)}`, { headers: { 'x-api-key': key }, signal: AbortSignal.timeout(timeoutMs || (await getWhatsappTimeoutMs())) });
@@ -83,9 +85,9 @@ exports.downloadMedia = async (mediaId, timeoutMs = null) => {
  * Envoie un fichier au module (POST /media, corps brut) : id réutilisable dans un message
  * (vidéo d'installation téléchargée par le backend). Ne lève jamais : { ok, mediaId, message }.
  */
-exports.uploadMedia = async (buffer, mimeType, filename) => {
+exports.uploadMedia = async (buffer, mimeType, filename, channel = 'main') => {
   const base = config.moduleUrl();
-  const key = config.apiKey();
+  const key = config.apiKey(channel);
   if (!base || !key) return { ok: false, message: 'Module WhatsApp non configuré' };
   try {
     const res = await fetch(`${base}/media?filename=${encodeURIComponent(filename || 'file')}`, { method: 'POST', headers: { 'x-api-key': key, 'Content-Type': mimeType }, body: buffer, signal: AbortSignal.timeout(60000) });
@@ -98,12 +100,14 @@ exports.uploadMedia = async (buffer, mimeType, filename) => {
   }
 };
 
-// Numéro WhatsApp de l'appli Yaammoo, gardé 1 h : il change seulement quand le module en attribue un autre.
-let myNumber = { phone: null, at: 0 };
+// Numéro WhatsApp de l'appli, par canal, gardé 1 h : il change seulement quand le module en attribue un autre.
+const myNumbers = new Map();
 /** Numéro E.164 de l'appli dans le module (ex. +15557624938), null si indisponible. */
-exports.myPhone = async () => {
-  if (myNumber.phone && Date.now() - myNumber.at < 3600e3) return myNumber.phone;
-  const r = await call('GET', '/me');
-  if (r.ok && r.data?.number?.phone) myNumber = { phone: r.data.number.phone, at: Date.now() };
-  return myNumber.phone;
+exports.myPhone = async (channel = 'main') => {
+  const hit = myNumbers.get(channel);
+  if (hit && Date.now() - hit.at < 3600e3) return hit.phone;
+  const r = await call('GET', '/me', undefined, channel);
+  const phone = (r.ok && r.data?.number?.phone) || null;
+  if (phone) myNumbers.set(channel, { phone, at: Date.now() });
+  return phone || hit?.phone || null;
 };

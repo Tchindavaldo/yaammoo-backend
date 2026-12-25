@@ -6,7 +6,7 @@
 const repos = require('../../../repositories');
 const { onSendFailed } = require('../webhookEvents.service');
 const { send } = require('../merchantChannel');
-const { shopsOfPhone } = require('../merchantChannel');
+const { shopsOfPhone, outreachOf } = require('../merchantChannel');
 const wa = require('../whatsappModule.client');
 const { getOtpSettings } = require('../../settings/settings.service');
 const { normalizePhoneNumber } = require('../../../utils/validator/validatePhoneNumber');
@@ -33,6 +33,10 @@ exports.invite = async ({ phone: raw, name, adminPhone }) => {
   if (await isReservedPhone(phone)) return { error: RESERVED };
   if (await isAdminPhone(phone)) return { error: "C'est un numéro d'administrateur." };
   if ((await shopsOfPhone(phone)).length) return { error: 'Ce numéro a déjà une boutique WhatsApp.' };
+  // Restaurant démarché (migration 115) : cette invitation est une présentation commerciale.
+  const outreach = await repos.waOutreach.get(phone).catch(() => null);
+  if (outreach?.stoppedAt) return { error: `${outreach.name} a demandé l'arrêt des messages.` };
+  if (outreach && !outreach.appConsentAt) return { error: `${outreach.name} est dans la liste du démarchage et n'a pas encore accepté qu'on lui présente l'application : passe par outreach_send ou outreach_reply.` };
   const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 60) : null;
   await repos.waRecruits.upsert({ phone, name: cleanName, status: 'invited', invitedBy: adminPhone });
   const r = await send({ to: phone, type: 'text', reference: `recruit_${phone}`, text: { body: intro(cleanName) } }, 'Invitation marchand', 'ai');
@@ -62,8 +66,9 @@ const VIDEO_MAX = 16 * 1024 * 1024;
 const DOCUMENT_MAX = 100 * 1024 * 1024;
 
 /** Télécharge la vidéo depuis son url et l'envoie au module : id du média, ou { error }. */
-const videoMediaId = async video => {
-  const hit = mediaIds.get(video.url);
+const videoMediaId = async (video, channel) => {
+  const cacheKey = `${channel}|${video.url}`;
+  const hit = mediaIds.get(cacheKey);
   if (hit && Date.now() - hit.at < 864e5) return { id: hit.id, asDocument: hit.asDocument };
   let res;
   try {
@@ -75,10 +80,10 @@ const videoMediaId = async video => {
   const buffer = Buffer.from(await res.arrayBuffer());
   if (buffer.length > DOCUMENT_MAX) return { error: 'Vidéo trop lourde pour WhatsApp (100 Mo max).' };
   const mimeType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-  const up = await wa.uploadMedia(buffer, /^video\//.test(mimeType) ? mimeType : 'video/mp4', `${video.key}.mp4`);
+  const up = await wa.uploadMedia(buffer, /^video\//.test(mimeType) ? mimeType : 'video/mp4', `${video.key}.mp4`, channel);
   if (!up.ok || !up.mediaId) return { error: `Envoi de la vidéo au module refusé : ${up.message || 'erreur'}` };
   const asDocument = buffer.length > VIDEO_MAX;
-  mediaIds.set(video.url, { id: up.mediaId, asDocument, at: Date.now() });
+  mediaIds.set(cacheKey, { id: up.mediaId, asDocument, at: Date.now() });
   return { id: up.mediaId, asDocument };
 };
 
@@ -92,7 +97,7 @@ exports.sendVideo = async ({ phone: raw, key }) => {
   if (!phone) return { error: 'Numéro invalide.' };
   const video = await repos.waInstallVideos.getActive(key);
   if (!video) return { error: `Vidéo « ${key} » introuvable : appelle list_install_videos.` };
-  const media = await videoMediaId({ ...video });
+  const media = await videoMediaId({ ...video }, (await outreachOf(phone)).channel);
   if (media.error) return { error: media.error };
   const caption = video.title.slice(0, 1000);
   const body = media.asDocument ? { type: 'document', document: { id: media.id, caption, filename: `${key}.mp4` } } : { type: 'video', video: { id: media.id, caption } };
