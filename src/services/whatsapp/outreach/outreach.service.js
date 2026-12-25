@@ -30,6 +30,21 @@ exports.place = place;
 /** Une adresse exploitable = au moins un quartier ou un repère. */
 const hasAddress = c => !!(c.area || c.landmark);
 exports.hasAddress = hasAddress;
+/** État du restaurant donné au modèle (réponse automatique ou réponses proposées). */
+exports.stateOf = c => ({
+  restaurant: c.name,
+  adresseConnue: place(c) || null,
+  adresseConfirmeeParLui: !!c.locationOkAt,
+  autresPointsDeVente: c.outlets,
+  livreurPeutRecuperer: c.pickupOk,
+  accordPresentation: !!c.appConsentAt,
+  presentationApplication: c.appPresentedAt ? 'faite' : c.appAskedAt ? 'demandée' : 'pas encore demandée',
+  essaieApplication: c.status === 'app',
+  accordMenu: !!c.menuConsentAt,
+  accordLogo: !!c.logoConsentAt,
+  questionMenuLogoPosee: !!c.mediaAskedAt,
+  consigneAdministrateur: c.guidance,
+});
 const label = c => (c.area ? `${c.name} (${c.area})` : c.name);
 
 // ── Premier message ─────────────────────────────────────────────────────────
@@ -119,8 +134,7 @@ exports.planText = plan => {
     lines.push(`Message : « ${o.text} »`, ...list.map((r, i) => `${i + 1}. ${r.name}, ${r.phone}`), '');
   }
   if (plan.excluded.length) lines.push('Écartés :', ...plan.excluded.slice(0, 15).map(e => `- ${e}`), '');
-  if (plan.later) lines.push(`${plan.later} autre(s) au-delà du plafond : à relancer demain.`);
-  lines.push(`Plafond : ${plan.dailyCap} par jour, ${plan.remaining} encore possible(s) aujourd'hui.`);
+  if (plan.later) lines.push(`${plan.later} autre(s) non pris cette fois (${plan.remaining} envoi(s) encore possible(s) aujourd'hui).`);
   return lines.join('\n').trim();
 };
 
@@ -153,7 +167,7 @@ exports.sendFirst = async (recipients, adminPhone) => {
       skipped.push(`${r.name} : envoi refusé (${error})`);
     }
   }
-  return [`${sent.length} message(s) parti(s)${sent.length ? ` : ${sent.join(', ')}` : ''}.`, skipped.length ? `Non envoyés : ${skipped.join(' ; ')}.` : '', sent.length ? 'Je vous rends compte de chaque réponse.' : ''].filter(Boolean).join('\n');
+  return [`${sent.length} message(s) parti(s)${sent.length ? ` : ${sent.join(', ')}` : ''}.`, skipped.length ? `Non envoyés : ${skipped.join(' ; ')}.` : '', sent.length ? 'Je vous transmets chaque réponse avec des propositions : rien ne repart sans votre validation.' : ''].filter(Boolean).join('\n');
 };
 
 /** Premier message accepté puis non livré par Meta : l'administrateur le sait. */
@@ -199,8 +213,16 @@ const progress = c => {
 };
 exports.progress = progress;
 
-/** Rapporte tous les messages échangés depuis le dernier compte rendu. Ne lève jamais. */
-exports.report = async phone => {
+/** Réponses proposées, sous le compte rendu : textes exacts, que l'administrateur valide ou corrige. */
+const draftText = (c, drafts) => {
+  const lines = (drafts?.replies || []).map((r, i) => `${i + 1}. ${r.question ? `(${texts.QUESTIONS[r.question].label}) « ${texts.QUESTIONS[r.question].text} »` : `« ${r.text} »`}`);
+  const consent = drafts?.consent ? `\nIl semble donner son accord par écrit : « ${drafts.consent} ».` : '';
+  if (!lines.length) return `${consent}\n\nJe ne lui ai rien répondu : dites-moi quoi écrire.`;
+  return `${consent}\n\nJe ne lui ai rien répondu. Réponses possibles pour ${c.name} :\n${lines.join('\n')}\n\nDites-moi laquelle envoyer, corrigez-la, ou dictez la vôtre.`;
+};
+
+/** Rapporte tous les messages échangés depuis le dernier compte rendu, avec les réponses proposées. Ne lève jamais. */
+exports.report = async (phone, drafts = null) => {
   try {
     const c = await repos.waOutreach.get(phone);
     if (!c) return;
@@ -208,7 +230,9 @@ exports.report = async phone => {
     const rows = (await repos.waConversations.listByPhone(phone, { sinceIso: since, limit: 40 })).filter(m => new Date(m.createdAt) > new Date(since));
     if (!rows.some(m => m.direction === 'in')) return;
     const lines = rows.map(m => `${m.direction === 'in' ? c.name : 'Agent'} : ${cut(String(m.body).replace(/ \(\+\d+:ot_\w+\)$/, ''), 700)}`);
-    const wait = !c.stoppedAt && c.mode === 'manual' ? '\nJe ne lui ai pas répondu : dites-moi quoi écrire.' : '';
+    const wait = !c.stoppedAt && c.mode === 'manual' ? draftText(c, drafts) : '';
+    // Conversation longue : ses derniers messages d'abord, les propositions ne sont jamais coupées.
+    while (lines.length > 1 && lines.join('\n').length > 1200) lines.shift();
     await tellAdmin(c, `${label(c)} a répondu.\n\n${lines.join('\n')}\n\nPoint : ${progress(c)}.\nNuméro : ${phone}${wait}`);
     await repos.waOutreach.update(phone, { reportedAt: rows[rows.length - 1].createdAt });
   } catch (e) {

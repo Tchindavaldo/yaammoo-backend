@@ -7,8 +7,10 @@
 // Après chaque message, compte rendu à l'administrateur (outreach.report).
 //
 // Aiguillage : STOP et numéros arrêtés AVANT tous les agents de marchands ; le reste après
-// l'agent relais, avant l'agent de recrutement (qui prend la suite quand le restaurant veut
-// essayer l'application, statut `app`). Mode `manual` : l'agent ne répond pas, il rapporte.
+// l'agent relais, avant l'agent de recrutement. Mode `manual` (défaut, migration 117) : l'agent
+// ne répond JAMAIS ; il rapporte avec des réponses proposées (outreachDraft.service) et rien ne
+// part sans la validation de l'administrateur, essai de l'application compris. Mode `auto`, sur
+// son ordre seulement : il répond seul, et l'agent de recrutement prend la suite (statut `app`).
 // Enregistré par merchantOrders.registerMerchantOrderButtons.
 // Doc : architecture/whatsapp-outreach.md.
 // ============================================================================
@@ -23,6 +25,7 @@ const { storeImage, waitImages, attachRecentImages } = require('../ai/merchantIm
 const { isAdminPhone } = require('../admin/adminAlerts.service');
 const tools = require('./outreachTools');
 const outreach = require('./outreach.service');
+const { draft } = require('./outreachDraft.service');
 const texts = require('./outreachTexts');
 
 const FALLBACK = "Désolé, je n'ai pas bien reçu votre message. Pouvez-vous le renvoyer ?";
@@ -56,25 +59,12 @@ ${VOICE_RULE}
 /** Restaurant démarché dont CET agent s'occupe, null sinon. `stopped` : ceux qui ont dit STOP. */
 const contactOf = async (phone, { stopped = false } = {}) => {
   const c = await repos.waOutreach.get(phone).catch(() => null);
-  if (!c || !!c.stoppedAt !== stopped || (!stopped && c.status === 'app')) return null;
+  if (!c || !!c.stoppedAt !== stopped || (!stopped && c.status === 'app' && c.mode === 'auto')) return null;
   if ((await isAdminPhone(phone)) || (await shopsOfPhone(phone)).length) return null;
   // Boutique relais créée : c'est l'agent relais qui lui parle.
   if (!stopped && (await repos.relayShops.getByPhone(phone).catch(() => null))?.status === 'alias') return null;
   return c;
 };
-
-const stateOf = c => ({
-  restaurant: c.name,
-  adresseConnue: outreach.place(c) || null,
-  adresseConfirmeeParLui: !!c.locationOkAt,
-  autresPointsDeVente: c.outlets,
-  livreurPeutRecuperer: c.pickupOk,
-  presentationApplication: c.appPresentedAt ? 'faite' : c.appAskedAt ? 'demandée' : 'pas encore demandée',
-  accordMenu: !!c.menuConsentAt,
-  accordLogo: !!c.logoConsentAt,
-  questionMenuLogoPosee: !!c.mediaAskedAt,
-  consigneAdministrateur: c.guidance,
-});
 
 /**
  * Dernier contrôle avant l'envoi d'un texte du modèle : pas de présentation commerciale sans
@@ -86,8 +76,12 @@ const finalize = async (phone, text) => {
   if (!c.appConsentAt && texts.isPitch(text)) return { error: "Message non envoyé : tu parles de l'application ou d'une offre sans son accord. Réécris sans cela ; pour demander l'accord, appelle ask_app_permission." };
   if (c.introducedAt) return { text };
   await repos.waOutreach.update(phone, { introducedAt: new Date().toISOString() });
-  return { text: `${/yaammoo/i.test(text) ? '' : `${texts.INTRO}\n`}${text}\n\n${texts.STOP_LINE}` };
+  return { text: texts.firstReply(text) };
 };
+
+/** Mode manuel : rien n'est répondu ; compte rendu avec les réponses proposées à l'administrateur. */
+const reportWithDrafts = async (phone, ai) => outreach.report(phone, ai.enabled ? await draft(phone, ai) : null);
+exports.reportWithDrafts = reportWithDrafts;
 
 const runAgent = async (event, ai) => {
   const contact = await contactOf(event.from);
@@ -98,10 +92,11 @@ const runAgent = async (event, ai) => {
     await wa.markRead(event.messageId, true, contact.channel);
     const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
     const history = await repos.waConversations.listByPhone(event.from, { sinceIso, limit: ai.historyMax });
-    const messages = attachRecentImages([{ role: 'system', content: `${RULES}\n\nÉtat actuel (JSON) :\n${JSON.stringify(stateOf(contact))}` }, ...historyMessages(history)], history);
+    const messages = attachRecentImages([{ role: 'system', content: `${RULES}\n\nÉtat actuel (JSON) :\n${JSON.stringify(outreach.stateOf(contact))}` }, ...historyMessages(history)], history);
     await converse({ event, ctx: { phone: event.from, event, flags: {} }, messages, tools, ai, fallback: FALLBACK, finalize: text => finalize(event.from, text) });
+    return outreach.report(event.from);
   }
-  await outreach.report(event.from);
+  return reportWithDrafts(event.from, ai);
 };
 
 /** STOP écrit, ou message d'un restaurant déjà arrêté : rien n'est répondu, l'administrateur le sait. */
@@ -136,7 +131,7 @@ const onOutreachMedia = async event => {
 
 /**
  * Réponse par bouton à une question d'accord : la preuve est gardée, puis la suite part
- * (sauf en mode manuel, où l'administrateur dicte).
+ * (sauf en mode manuel, où l'administrateur valide d'abord).
  */
 const onAnswer =
   act =>
@@ -146,7 +141,7 @@ const onAnswer =
     if (!contact) return null;
     const r = await act(contact, outreach.proof(event), contact.mode === 'auto');
     if (r?.error) console.warn(`⚠️ [DEMARCHAGE] ${event.from} : ${r.error}`);
-    return outreach.report(event.from);
+    return contact.mode === 'auto' ? outreach.report(event.from) : reportWithDrafts(event.from, await getAiSettings());
   };
 const now = () => new Date().toISOString();
 
