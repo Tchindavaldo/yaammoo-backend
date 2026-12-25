@@ -8,6 +8,7 @@ const { fn } = require('../ai/agentLoop');
 const { sendText } = require('../merchantChannel');
 const { windowOpen } = require('./adminAlerts.service');
 const outreach = require('../outreach/outreach.service');
+const { RULES: RELAY_RULES, pageCount } = require('./relayAdmin');
 const { isPitch, norm, nextStep, readable, QUESTIONS, PREP_QUESTION } = require('../outreach/outreachTexts');
 
 const when = iso => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Douala', dateStyle: 'short', timeStyle: 'short' }) : null);
@@ -57,6 +58,7 @@ exports.inProgress = async () => {
       telephone: c.phone,
       dejaSu: outreach.progress(c),
       prochaineEtape: nextStep(c),
+      menuRecu: await pageCount(c.phone).then(n => (n ? `${n} page(s)` : 'non')),
       derniersMessages: rows.map(m => `${m.direction === 'in' ? 'lui' : 'nous'} : ${readable(m.body).slice(0, 300)}`),
     });
     if (out.length === 12) break;
@@ -272,5 +274,5 @@ exports.RULES = `- Démarcher des restaurants : c'est l'administrateur qui déci
 - outreach_guide mode auto (l'agent répond seul à ce restaurant) : SEULEMENT s'il le demande clairement ; ne le propose jamais. Une orientation pour les réponses proposées (« parle-lui d'abord du livreur ») : outreach_guide consigne.
 - Restaurant arrêté (STOP ou refus) : plus aucun message. outreach_reopen { restaurant } seulement s'il a réécrit depuis.
 - « Le modèle est-il validé ? », « quel numéro écrit ? » : outreach_templates. Tout couper : réglage outreach_daily_cap à 0 (1000 = sans limite) ; numéro d'envoi : outreach_sender (main ou dedicated).
-- Accord menu et logo obtenu : propose-lui relay_create avec le numéro du restaurant (sans cet accord, l'action est refusée pour un restaurant démarché).
+${RELAY_RULES}
 - recruit_invite (invitation à vendre sur l'app) : seulement pour un marchand qui a demandé à être contacté ; pour un restaurant qui ne nous connaît pas, c'est le démarchage.`;

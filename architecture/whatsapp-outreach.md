@@ -22,7 +22,7 @@ vendre sur l'app : il n'intervient ici qu'après l'accord du restaurant.
 | L'application n'est expliquée qu'à un restaurant intéressé : proposition et explication sont des textes fixes ; un accord écrit doit citer un message réellement reçu ; un texte du modèle ou dicté qui en parle avant est refusé | `outreachTools.present_app`, `outreachTexts.isPitch`, `outreachAgent.finalize`, `outreach_reply` |
 | Mode `auto` seulement : la première réponse dit qui écrit. En `manual`, ni présentation d'assistant ni ligne STOP (décision du 25/12/2026 : l'administrateur valide chaque message) ; un STOP reçu reste respecté | `outreachAgent.finalize`, `outreachDraft` |
 | STOP ou refus : plus aucun message, sans accusé, même pour les autres agents | `outreachAgent.onStop`, `merchantChannel.send` |
-| Menu et logo : accord daté avec sa preuve, exigé pour `relay_create` | `menu_consent_at`, `logo_consent_at`, `media_consent_proof`, `adminActions.outreachBlock` |
+| Menu et logo : accord daté avec sa preuve. Sans lui, boutique relais possible sur ordre de l'administrateur, sous un alias qui ne le nomme pas ; après un STOP, jamais | `menu_consent_at`, `logo_consent_at`, `media_consent_proof`, `relayAdmin.outreachBlock` |
 
 ## Réponses proposées (mode `manual`)
 

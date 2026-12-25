@@ -21,6 +21,9 @@ const VOICE_TYPES = new Set(['audio', 'voice']);
 const MAX_BYTES = 5 * 1024 * 1024;
 // Format autre que Ogg Opus (durée illisible) : au plus 32 ko par seconde (256 kbit/s).
 const BYTES_PER_SECOND_MAX = 32000;
+// Échec passager (réseau, modèle occupé ; vécu le 25/12/2026) : téléchargement et transcription réessayés.
+const TRIES = 3;
+const RETRY_MS = 3000;
 const MAX_SHOWN = 850; // caractères de la transcription dans le message à boutons (1024 max chez Meta)
 
 const TAG = {
@@ -29,6 +32,7 @@ const TAG = {
   rejected: '[vocal rejeté]',
   unheard: '[vocal non compris]',
   long: '[vocal trop long, non écouté]',
+  failed: '[vocal non écouté]',
 };
 
 const PROMPT = `Tu transcris une note vocale WhatsApp envoyée à Yaammoo (commande de repas au Cameroun) par un restaurant, un livreur ou un administrateur.
@@ -81,6 +85,16 @@ const isManualOutreach = async phone => {
   return c?.mode === 'manual' && !c.stoppedAt && !(await isAdminPhone(phone)) && !(await shopsOfPhone(phone)).length && !(await dir.driverOfPhone(phone)) && !(await isRelayPhone(phone));
 };
 
+/** `fn` jusqu'à un résultat ok, TRIES fois au plus ; renvoie le dernier résultat. */
+const retry = async fn => {
+  let r = await fn();
+  for (let i = 1; i < TRIES && !r.ok; i++) {
+    await new Promise(done => setTimeout(done, RETRY_MS * i));
+    r = await fn();
+  }
+  return r;
+};
+
 /** Écoute la note : durée, transcription, puis « J'ai compris : … » avec Confirmer / Corriger. */
 const listen = async (event, ai) => {
   const { channel } = await outreachOf(event.from);
@@ -89,10 +103,15 @@ const listen = async (event, ai) => {
   const reply = body => (manual ? require('../outreach/outreachAgent.service').reportWithDrafts(event.from, ai) : sendText(event.from, body));
   if (!manual) await wa.markRead(event.messageId, true, channel).catch(() => {});
   if (!ai.audioModels.length || !ai.audioMaxSeconds) return reply(WRITE);
-  const dl = await wa.downloadMedia(event.media?.id, null, channel);
+  // Le journal garde la raison : l'administrateur la lit dans le compte rendu, l'agent aussi.
+  const fail = async why => {
+    await retag(event, TAG.failed, `(${why})`);
+    return reply(FAILED);
+  };
+  const dl = await retry(() => wa.downloadMedia(event.media?.id, null, channel));
   if (!dl.ok || !String(dl.mimeType).startsWith('audio/')) {
     console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé (${dl.mimeType})`);
-    return reply(FAILED);
+    return fail(dl.ok ? 'format non pris en charge' : 'téléchargement impossible');
   }
   const exact = oggOpusSeconds(dl.buffer);
   const tooLong = dl.buffer.length > MAX_BYTES || (exact != null ? exact > ai.audioMaxSeconds : dl.buffer.length > ai.audioMaxSeconds * BYTES_PER_SECOND_MAX);
@@ -101,10 +120,10 @@ const listen = async (event, ai) => {
     const what = exact != null ? `dure ${duration(exact)}` : 'est trop longue';
     return reply(`Votre note vocale ${what} : j'écoute au plus ${duration(ai.audioMaxSeconds)}. Envoyez-en une plus courte, ou écrivez votre message.`);
   }
-  const r = await transcribeAudio({ models: ai.audioModels, buffer: dl.buffer, mimeType: dl.mimeType, prompt: PROMPT, timeoutMs: ai.timeoutMs });
+  const r = await retry(() => transcribeAudio({ models: ai.audioModels, buffer: dl.buffer, mimeType: dl.mimeType, prompt: PROMPT, timeoutMs: ai.timeoutMs }));
   if (!r.ok) {
     console.error(`❌ [AI] note vocale ${event.messageId} de ${event.from} : ${r.error}`);
-    return reply(FAILED);
+    return fail('transcription impossible');
   }
   // Dernière ligne « DOUTE: oui|non » (absente = doute) : confirmation seulement en cas de doute.
   const doubtLine = r.text.match(/DOUTE\s*:\s*(oui|non)\s*$/i);

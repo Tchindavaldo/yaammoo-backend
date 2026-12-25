@@ -93,7 +93,21 @@ scannant le QR du client ; l'app lui montre « Scanner » au lieu de « Terminer
 (frontend, `driver/hooks/useShopScanOnly.ts`, lu sur `GET /fastFood/:id`).
 
 Restaurant venu du démarchage (migration 115, [whatsapp-outreach.md](./whatsapp-outreach.md)) :
-`relay_create` est refusé tant qu'il n'a pas donné son accord pour son menu, ou après un STOP.
+`relay_create` est refusé après un STOP. Sans accord écrit (décision du 25/12/2026 : on ne le lui
+demande pas), la boutique est possible, mais l'alias ne peut pas contenir son nom.
+
+## Menu déjà reçu (décision du 25/12/2026)
+
+Le super-administrateur décide ; l'agent de démarchage ne fait que rapporter
+(`whatsapp/admin/relayAdmin.js`).
+
+- `relay_create` : si le restaurant a envoyé des photos (ou un texte avec des prix) dans les 14
+  derniers jours, aucun message ne lui est envoyé (pas de « quel est le menu du jour ? »).
+- `relay_menu { boutique, seulement?, plats? }` : chaque photo est lue à part par plusieurs
+  modèles de familles différentes (`relay/receivedMenu.service.js`) : prix majoritaire, et tout
+  désaccord est signalé « à vérifier ». Les plats sont contrôlés (`relayMenu.checkPlats`), la liste
+  complète est montrée, puis Confirmer / Annuler. La liste montrée est exactement celle créée. Pages
+  non lues et plats écartés sont dits. Sans accord, le nom du restaurant est retiré des plats.
 
 ## Agent relais : création de la boutique (migration 109)
 
@@ -102,8 +116,9 @@ Agent WhatsApp **à part** (`services/relay/`), même boucle que les autres agen
 
 1. **Création par le super-administrateur** : il donne à l'agent admin le numéro du
    marchand, l'alias, les créneaux et prix de chaque zone (et l'express), le délai.
-   Action `relay_create` (boutons Confirmer / Annuler, `adminActions.service.js`) :
-   `checkRelayShop` avant de proposer, puis `createRelayShop` et `requestMenu`.
+   Action `relay_create` (boutons Confirmer / Annuler, `admin/relayAdmin.js`) :
+   `checkRelayShop` avant de proposer, puis `createRelayShop` et `requestMenu`
+   (sauf menu déjà reçu).
 2. **Premier message** (`relayMenu.service.requestMenu`) : « Bonjour, quel est le menu du
    jour ? ». Hors fenêtre de 24 h (premier contact), Meta refuse le message libre :
    template `yam_relais_menu_jour` (même texte, aucun paramètre), à soumettre une fois par
@@ -246,7 +261,8 @@ src/services/relay/relayCancel.js               annulation client (avant / aprè
 src/services/whatsapp/ai/voiceNotes.js          notes vocales (marchand relais inclus)
 src/services/relay/relayAgentTools.js           propose_menu, confirm_menu, alert_admin
 src/services/relay/relayMenu.service.js         premier message, liste, création des plats
-src/services/whatsapp/admin/adminActions.service.js  action relay_create
+src/services/whatsapp/admin/relayAdmin.js  actions relay_create et relay_menu
+src/services/relay/receivedMenu.service.js  menu déjà reçu, lu photo par photo
 src/services/whatsapp/admin/adminTools.js       relay_list, relay_conversation
 scripts/submit-relay-template.js                templates yam_relais_menu_jour, yam_relais_commande
 schema/migrations/110_relay_orders.sql          relay_order_requests, délais, part livreur
