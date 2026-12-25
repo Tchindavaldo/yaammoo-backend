@@ -47,7 +47,7 @@ exports.stateOf = c => ({
   questionMenuLogoPosee: !!c.mediaAskedAt,
   consigneAdministrateur: c.guidance,
 });
-const label = c => (c.area ? `${c.name} (${c.area})` : c.name);
+const label = c => (c.area && !texts.norm(c.name).includes(texts.norm(c.area)) ? `${c.name} (${c.area})` : c.name);
 
 // ── Premier message ─────────────────────────────────────────────────────────
 
@@ -238,7 +238,8 @@ exports.report = async (phone, drafts = null) => {
     const since = c.reportedAt || c.firstSentAt || c.createdAt;
     const rows = (await repos.waConversations.listByPhone(phone, { sinceIso: since, limit: 40 })).filter(m => new Date(m.createdAt) > new Date(since));
     if (!rows.some(m => m.direction === 'in')) return;
-    const lines = rows.map(m => `${m.direction === 'in' ? c.name : 'Agent'} : ${cut(String(m.body).replace(/ \(\+\d+:ot_\w+\)$/, ''), 700)}`);
+    // Le premier message (modèle) n'est pas répété : l'administrateur l'a lui-même envoyé.
+    const lines = rows.filter(m => m.direction === 'in' || m.kind !== 'template').map(m => `${m.direction === 'in' ? c.name : 'Nous'} : ${cut(texts.readable(m.body), 700)}`);
     const wait = !c.stoppedAt && c.mode === 'manual' ? draftText(c, drafts) : '';
     // Conversation longue : ses derniers messages d'abord, les propositions ne sont jamais coupées.
     while (lines.length > 1 && lines.join('\n').length > 1200) lines.shift();

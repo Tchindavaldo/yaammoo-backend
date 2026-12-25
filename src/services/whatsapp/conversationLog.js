@@ -38,11 +38,23 @@ const outboundText = body => {
   return `[${body.type}]`;
 };
 
+/**
+ * Message cité, gardé court : début ET fin (un compte rendu de démarchage porte ses réponses
+ * numérotées à la fin). Sans citation imbriquée ni parenthèse, qui fermerait « (en réponse à : …) ».
+ */
+const shortQuote = quoted => {
+  const q = quoted
+    .replace(/^\(en réponse à : [^)]*\)\s*/, '')
+    .replace(/\(/g, '[')
+    .replace(/\)/g, ']');
+  return q.length > 900 ? `${q.slice(0, 200)} … ${q.slice(-650)}` : q;
+};
+
 /** Texte lisible d'un message reçu (événement du module). `quoted` : texte du message cité. */
 const inboundText = (event, quoted = null) => {
   if (event.button?.id) return `[Clic bouton « ${event.button.title || ''} »] (${event.button.id})`;
   // Réponse à un message précis (ex. le nom d'un plat en réponse à sa photo).
-  const reply = quoted ? `(en réponse à : ${quoted.slice(0, 300)}) ` : '';
+  const reply = quoted ? `(en réponse à : ${shortQuote(quoted)}) ` : '';
   if (event.type === 'text') return `${reply}${event.text || ''}`;
   const caption = event.media?.caption ? ` ${event.media.caption}` : '';
   return `${reply}[${event.type}]${caption}`;

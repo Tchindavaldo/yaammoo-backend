@@ -13,7 +13,7 @@ const { converse, enqueue } = require('../ai/agentLoop');
 const { isAdminPhone, registerAdminAlertFlows } = require('./adminAlerts.service');
 const { registerAdminActionButtons } = require('./adminActions.service');
 const tools = require('./adminTools');
-const { RULES: OUTREACH_RULES } = require('./outreachAdmin');
+const { RULES: OUTREACH_RULES, inProgress } = require('./outreachAdmin');
 const { shopsOfPhone, sendText } = require('../merchantChannel');
 const handoff = require('../ai/handoffTool');
 const { isGreeting } = require('../greeting');
@@ -69,12 +69,19 @@ ${OUTREACH_RULES}
 
 /** Message système : consignes + alertes ouvertes et actions en attente. */
 const systemPrompt = async phone => {
-  const [alerts, pending, ai, awaySince] = await Promise.all([repos.waAdminAlerts.listOpen(10), repos.waAdminActions.openByPhone(phone), getAiSettings(), repos.waAdminAway.get(phone)]);
+  const [alerts, pending, ai, awaySince, demarchage] = await Promise.all([
+    repos.waAdminAlerts.listOpen(10),
+    repos.waAdminActions.openByPhone(phone),
+    getAiSettings(),
+    repos.waAdminAway.get(phone),
+    inProgress().catch(e => console.error(`❌ [ADMIN] démarchage en cours : ${e.message}`)),
+  ]);
   const state = {
     maintenant: new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Douala' }),
     environnement: ai.envName || 'inconnu',
     alertesOuvertes: alerts.map(a => ({ alertId: a.id, source: a.source, resume: a.summary, threadId: a.threadId })),
     actionsEnAttente: pending.map(p => ({ actionId: p.id, action: p.action, resume: p.summary })),
+    ...(demarchage?.length ? { demarchageEnCours: demarchage } : {}),
   };
   // Retour après une bascule sur l'autre environnement (migration 104) : récap d'abord.
   const back = awaySince

@@ -32,7 +32,18 @@ restaurant dans le compte rendu. L'administrateur en choisit une, la corrige ou 
 l'agent admin montre le texte exact puis les boutons (`outreach_reply`). L'adresse et la récupération
 sont enregistrées au passage. Accord écrit : `outreach_reply { question: "presentation", accord }`, ou
 `outreach_consent` (menu, logo), avec ses mots exacts retrouvés dans un message reçu. Modèle
-indisponible : le message est transmis sans proposition.
+indisponible ou sans proposition utilisable : question de la prochaine étape (`outreachTexts.defaultReply`).
+
+Contre les confusions de l'agent admin (vécu le 25/12/2026) :
+
+- question du délai : phrase fixe `outreachTexts.PREP_QUESTION` (nous commandons, le restaurant
+  prépare, NOTRE livreur vient) ;
+- texte corrigé ou dicté : proposé tout de suite avec les boutons, sans « Souhaitez-vous que je
+  l'envoie ? » ; une nouvelle version annule l'ancienne (`adminActions.propose`) ;
+- `demarchageEnCours` dans l'état de l'agent admin : derniers messages, déjà su et prochaine étape
+  de chaque restaurant qui a répondu (`outreachAdmin.inProgress`) ;
+- message cité journalisé avec son début et sa fin (`conversationLog.shortQuote`) ; compte rendu sans
+  premier message répété ni adresse de photo (`outreachTexts.readable`).
 
 ## Déroulé
 
