@@ -43,17 +43,6 @@ const receiptOrders = async (p, checkName) => {
 const pushText = (p, err) => (!text(p.title, 50) ? err.push('title requis (50 caractères max)') : p.body && String(p.body).length > 150 ? err.push('body : 150 caractères max') : null);
 
 /**
- * Restaurant démarché (migration 115) : son menu et son logo ne servent qu'après son accord,
- * et jamais après un STOP. Renvoie la raison du refus, null si rien ne bloque.
- */
-const outreachBlock = async phone => {
-  const c = await repos.waOutreach.get(phone).catch(() => null);
-  if (!c) return null;
-  if (c.stoppedAt) return `${c.name} a demandé l'arrêt des messages : pas de boutique relais.`;
-  return c.menuConsentAt ? null : `${c.name} n'a pas encore donné son accord pour son menu : demande-le d'abord (outreach_reply, question menu_logo).`;
-};
-
-/**
  * Par action : `check(params)` -> { summary, detail? } ou { error } (avant de proposer),
  * `run(params, adminPhone)` -> compte rendu (après confirmation, données relues).
  */
@@ -211,34 +200,8 @@ const ACTIONS = {
     run: async p => require('../../order/receiptCheck.service').release(p.orderIds),
   },
 
-  // Boutique relais (migrations 108-109) : création au numéro du marchand, sous un alias,
-  // livrée par la plateforme (zones données par l'administrateur), puis l'agent relais lui
-  // demande le menu du jour. Le numéro du marchand et son vrai nom restent privés.
-  relay_create: {
-    check: async p => {
-      const { checkRelayShop } = require('../../relay/relayShop.service');
-      const c = await checkRelayShop(p);
-      if (!c.success) return { error: c.message };
-      const refused = await outreachBlock(c.phone);
-      if (refused) return { error: refused };
-      const slots = (c.deliveryPatch.platformDeliveryZones || []).map(h => h.hour).filter(Boolean);
-      const express = (c.deliveryPatch.platformExpressZones || []).map(z => z.lieu).filter(Boolean);
-      return {
-        summary: `Créer la boutique relais « ${c.alias} » (marchand ${c.phone}${p.realName ? `, ${text(p.realName, 60)}` : ''}) : livraison plateforme${slots.length ? `, créneaux ${slots.join(' ')}` : ''}${express.length ? `, express ${express.join(', ')}` : ''}${Number.isInteger(p.orderLeadTime) ? `, délai ${p.orderLeadTime} min` : ''}. L'agent relais lui écrira « Bonjour, quel est le menu du jour ? ».`,
-      };
-    },
-    run: async (p, admin) => {
-      const { createRelayShop } = require('../../relay/relayShop.service');
-      const { requestMenu } = require('../../relay/relayMenu.service');
-      const { phone } = await require('../../relay/relayShop.service').checkRelayShop(p);
-      const refused = phone && (await outreachBlock(phone));
-      if (refused) return `Échec : ${refused}`;
-      const r = await createRelayShop({ ...p, createdBy: `admin:${admin}` });
-      if (!r.success) return `Échec : ${r.message}`;
-      const sent = await requestMenu(r.relay);
-      return `Boutique relais « ${r.fastFood?.name} » créée. ${sent.ok ? 'Menu du jour demandé au marchand (modèle si sa fenêtre de 24 h est fermée).' : `Premier message non envoyé : ${sent.error}`}`;
-    },
-  },
+  // Boutique relais : création, puis plats lus dans le menu déjà reçu.
+  ...require('./relayAdmin').actions,
 
   setting: {
     check: async p => {
@@ -268,8 +231,11 @@ exports.propose = async ({ phone, action, params, message }) => {
   if (checked.error) return { error: checked.error };
   // Détail trop long pour le message à boutons (liste des destinataires) : envoyé juste avant.
   if (checked.detail) {
-    const d = await sendText(phone, checked.detail.slice(0, 4000));
-    if (!d.ok) return { error: "L'envoi du détail à confirmer a échoué : rien n'est proposé." };
+    // Long (menu complet) : plusieurs messages, rien n'est coupé.
+    for (const part of require('../outreach/outreach.service').parts(checked.detail)) {
+      const d = await sendText(phone, part);
+      if (!d.ok) return { error: "L'envoi du détail à confirmer a échoué : rien n'est proposé." };
+    }
   }
   const pending = await repos.waAdminActions.create({ phone, action, params: checked.params || params || {}, summary: checked.summary.slice(0, 500) });
   const body = `${String(message || '').trim() || 'Action à confirmer :'}\n\n${checked.summary}`.slice(0, 1000);

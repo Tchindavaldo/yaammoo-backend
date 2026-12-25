@@ -482,7 +482,9 @@ transcrite**, puis l'agent travaille sur le texte avec ses modèles habituels.
    `ai_audio_models` **un par un** : le suivant si l'un échoue, refuse le format ou répond
    vide. Mot pour mot, langue parlée gardée, langue locale traduite entre parenthèses,
    `[inaudible]`. Rien de compris : « Je n'ai pas compris… », journal `[vocal non compris]`.
-   Tous en échec : « Je n'ai pas pu écouter… ».
+   Téléchargement et transcription sont réessayés (3 essais). Toujours en échec : « Je n'ai pas
+   pu écouter… », journal `[vocal non écouté] (raison)`, lue par l'administrateur dans le compte
+   rendu du démarchage.
 4. **Confirmation seulement en cas de doute** (décision du 18/11/2026) : le modèle finit sa
    transcription par « DOUTE: oui|non » (oui = passage mal entendu ou `[inaudible]`, ou un mot
    dont dépend le sens : plat, quartier, n° de commande, montant, téléphone, oui / non). Sans
