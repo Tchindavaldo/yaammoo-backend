@@ -43,7 +43,7 @@ exports.remainingToday = remainingToday;
 
 /** État d'un modèle chez Meta, sur le numéro du démarchage. */
 const templateState = async (name, channel) => {
-  const r = await wa.listTemplates({ name }, channel);
+  const r = await wa.findTemplates(name, channel);
   if (!r.ok) return { name, status: null, error: r.data?.message || `HTTP ${r.status}` };
   const t = (r.data?.templates || []).find(x => x.name === name && x.language === 'fr');
   return { name, status: t?.status || 'ABSENT', category: t?.category || null };

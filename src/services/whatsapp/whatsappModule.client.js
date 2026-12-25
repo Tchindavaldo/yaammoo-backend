@@ -54,7 +54,7 @@ exports.handoverContact = (contact, to) => call('POST', '/contact-routes/handove
 exports.createTemplate = (body, channel) => call('POST', '/templates', body, channel);
 
 /** Une page des modèles du compte WhatsApp de l'appli : { templates, next }. `query` : name, status, limit, after (= `next`). */
-exports.listTemplates = (query = {}, channel) => call('GET', `/templates?${new URLSearchParams(query)}`, undefined, channel);
+exports.listTemplates = (query = {}) => call('GET', `/templates?${new URLSearchParams(query)}`);
 
 /** Coches bleues sur un message reçu (id Rauval ou wamid), `typing` = indicateur de saisie. */
 exports.markRead = (messageId, typing = false, channel = 'main') => call('POST', `/messages/${encodeURIComponent(messageId)}/read`, { typing }, channel);
@@ -111,3 +111,6 @@ exports.myPhone = async (channel = 'main') => {
   if (phone) myNumbers.set(channel, { phone, at: Date.now() });
   return phone || hit?.phone || null;
 };
+
+/** Modèles portant ce nom sur le compte WhatsApp d'un canal (démarchage : principal ou numéro à part). */
+exports.findTemplates = (name, channel) => call('GET', `/templates?${new URLSearchParams({ name })}`, undefined, channel);
