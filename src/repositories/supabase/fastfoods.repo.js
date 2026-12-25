@@ -36,11 +36,15 @@ async function platformAll() {
   // Require paresseux : settings.service importe les repositories (cycle).
   return require('../../services/settings/settings.service').getPlatformDeliveryAll();
 }
-const withRegime = async ff => applyRegime(ff, await platformAll());
+// Boutiques relais : zones de la grille commune de leur ville (`relay_delivery_grid`), posées
+// à la lecture comme le régime. Lue seulement s'il y a une boutique relais.
 const withRegimeList = async list => {
   const all = await platformAll();
-  return (list || []).map(ff => applyRegime(ff, all));
+  const { getRelayGrid, applyRelayGrid } = require('../../services/relay/relayGrid');
+  const grid = (list || []).some(ff => ff?.relayShop === true) ? await getRelayGrid() : null;
+  return (list || []).map(ff => applyRegime(grid ? applyRelayGrid(ff, grid) : ff, all));
 };
+const withRegime = async ff => (await withRegimeList([ff]))[0];
 
 exports.create = async data => {
   const id = data.id || generateId();

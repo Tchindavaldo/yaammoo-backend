@@ -129,6 +129,8 @@ function validateMenuPrices(menu, fastfood, pricing, previous = null) {
 
   const required = toNumber(pricing?.fastfoodMinCoveredCourse);
   if (required <= 0) return [];
+  // Boutique relais comprise : son prix est celui du restaurant, l'agent ne peut pas le
+  // changer. Un prix mal placé y coûte quelques francs de marge, jamais une perte.
   if (isPlatformDelivered(fastfood)) return [];
 
   const prices = menu?.prices;

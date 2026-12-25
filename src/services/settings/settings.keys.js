@@ -121,6 +121,8 @@ const KEYS = {
   RELAY_SWITCH_MINUTES: 'relay_switch_minutes',
   RELAY_CANCEL_MINUTES: 'relay_cancel_minutes',
   RELAY_FOLLOWUP_MINUTES: 'relay_followup_minutes',
+  // Grille de livraison commune à toutes les boutiques relais, par ville (services/relay/relayGrid.js).
+  RELAY_DELIVERY_GRID: 'relay_delivery_grid',
   // Migration 115 : démarchage WhatsApp. Premiers messages par jour ; numéro d'envoi.
   OUTREACH_DAILY_CAP: 'outreach_daily_cap',
   OUTREACH_SENDER: 'outreach_sender',
@@ -262,6 +264,7 @@ const KEY_CATEGORY = {
   [KEYS.RELAY_SWITCH_MINUTES]: 'app',
   [KEYS.RELAY_CANCEL_MINUTES]: 'app',
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 'app',
+  [KEYS.RELAY_DELIVERY_GRID]: 'app',
   [KEYS.OUTREACH_DAILY_CAP]: 'app',
   [KEYS.OUTREACH_SENDER]: 'app',
   [KEYS.WHATSAPP_TIMEOUT_MS]: 'app',
@@ -414,6 +417,7 @@ const FALLBACKS = {
   [KEYS.RELAY_SWITCH_MINUTES]: 10,
   [KEYS.RELAY_CANCEL_MINUTES]: 15,
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 10,
+  [KEYS.RELAY_DELIVERY_GRID]: require('../relay/relayGrid').DEFAULT_RELAY_GRID,
   // Clé absente : aucun démarchage ne part.
   [KEYS.OUTREACH_DAILY_CAP]: 0,
   [KEYS.OUTREACH_SENDER]: 'main',

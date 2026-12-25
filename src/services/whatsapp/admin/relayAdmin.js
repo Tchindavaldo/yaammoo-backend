@@ -41,6 +41,12 @@ const relayOf = async ref => {
   return found.length === 1 ? found[0] : null;
 };
 
+/** Grille d'une ville en une ligne. */
+const gridLine = g => {
+  const prices = Object.values(g.lieux);
+  return `${prices.length} quartiers de ${Math.min(...prices)} à ${Math.max(...prices)} F, express ${g.express ? `${g.express} F` : 'aucun'}, créneaux ${g.creneaux.join(' ')}`;
+};
+
 /** Plats par rubrique, un par ligne : « - Nom : Petit 4500, Grand 6000 ». */
 const menuText = plats => {
   const groups = new Map();
@@ -66,8 +72,8 @@ const readyShop = async (relay, ref) => {
 };
 
 exports.actions = {
-  // Création au numéro du marchand, sous un alias, livrée par la plateforme (zones données par
-  // l'administrateur). Le numéro du marchand et son vrai nom restent privés.
+  // Création au numéro du marchand, sous un alias, livrée par la plateforme (grille commune de
+  // sa ville, relayGrid.js). Le numéro du marchand et son vrai nom restent privés.
   relay_create: {
     check: async p => {
       const { checkRelayShop } = require('../../relay/relayShop.service');
@@ -76,12 +82,10 @@ exports.actions = {
       const contact = await contactOf(c.phone);
       const refused = outreachBlock(contact);
       if (refused) return { error: refused };
-      const slots = (c.deliveryPatch.platformDeliveryZones || []).map(h => h.hour).filter(Boolean);
-      const express = (c.deliveryPatch.platformExpressZones || []).map(z => z.lieu).filter(Boolean);
       const pages = await pageCount(c.phone);
       const next = pages ? `Menu déjà reçu (${pages} page${pages > 1 ? 's' : ''}) : aucun message ne lui est envoyé, demandez ensuite la création des plats.` : "L'agent relais lui écrira « Bonjour, quel est le menu du jour ? ».";
       return {
-        summary: `Créer la boutique relais « ${c.alias} » (marchand ${c.phone}${p.realName ? `, ${text(p.realName, 60)}` : ''}) : livraison plateforme${slots.length ? `, créneaux ${slots.join(' ')}` : ''}${express.length ? `, express ${express.join(', ')}` : ''}${Number.isInteger(p.orderLeadTime) ? `, délai ${p.orderLeadTime} min` : ''}. ${next}${consentNote(contact, c.alias)} ${contact && contact.mode === 'manual' && !contact.menuConsentAt ? "Ses réponses continuent de vous arriver ; après son accord, ou pour une commande en cours, l'agent relais lui répond seul." : "Ensuite, l'agent relais répond seul à ses messages."}`,
+        summary: `Créer la boutique relais « ${c.alias} » (marchand ${c.phone}${p.realName ? `, ${text(p.realName, 60)}` : ''}) : ${c.city ? `grille ${c.city} (${gridLine(c.cityGrid)})` : 'zones données'}, délai ${Number.isInteger(p.orderLeadTime) ? p.orderLeadTime : (c.cityGrid?.delai ?? 'par défaut')} min. ${next}${consentNote(contact, c.alias)} ${contact && contact.mode === 'manual' && !contact.menuConsentAt ? "Ses réponses continuent de vous arriver ; après son accord, ou pour une commande en cours, l'agent relais lui répond seul." : "Ensuite, l'agent relais répond seul à ses messages."}`,
       };
     },
     run: async (p, admin) => {
@@ -97,6 +101,45 @@ exports.actions = {
       if (pages) return `${done} Elle reste invisible tant qu'elle n'a pas de plat. Son menu est déjà reçu : dites « crée les plats de ${r.fastFood?.name} ».`;
       const sent = await require('../../relay/relayMenu.service').requestMenu(r.relay);
       return `${done} ${sent.ok ? 'Menu du jour demandé au marchand (modèle si sa fenêtre de 24 h est fermée).' : `Premier message non envoyé : ${sent.error}`}`;
+    },
+  },
+
+  // Grille de livraison commune à toutes les boutiques relais d'une ville : seuls les champs donnés changent.
+  relay_grid: {
+    check: async p => {
+      const { getRelayGrid, gridCity, validateRelayGrid, norm: key } = require('../../relay/relayGrid');
+      const grid = await getRelayGrid();
+      const city = gridCity(grid, p.ville ? [p.ville] : null) || text(p.ville, 60);
+      if (!city) return { error: `Quelle ville ? Grilles existantes : ${Object.keys(grid).join(', ')}.` };
+      const before = grid[city] || { ...Object.values(grid)[0], lieux: {} };
+      const next = { ...before, lieux: { ...before.lieux } };
+      const changes = [];
+      for (const [name, value] of Object.entries(p.lieux && typeof p.lieux === 'object' ? p.lieux : {})) {
+        const lieu = Object.keys(next.lieux).find(l => key(l) === key(name)) || name.trim();
+        changes.push(`${lieu} : ${next.lieux[lieu] ? `${next.lieux[lieu]} F` : 'nouveau'} -> ${value === null ? 'retiré' : `${value} F`}`);
+        if (value === null) delete next.lieux[lieu];
+        else next.lieux[lieu] = value;
+      }
+      if (p.express !== undefined) {
+        next.express = p.express;
+        changes.push(`express : ${before.express || 0} F -> ${p.express} F`);
+      }
+      if (p.creneaux !== undefined) {
+        next.creneaux = p.creneaux;
+        changes.push(`créneaux : ${Array.isArray(p.creneaux) ? p.creneaux.join(' ') : p.creneaux}`);
+      }
+      if (!changes.length) return { error: 'Rien à changer : donnez un quartier et son prix, le prix express ou les créneaux.' };
+      const value = { ...grid, [city]: next };
+      const error = validateRelayGrid(value);
+      if (error) return { error };
+      return { detail: `Grille ${city} :\n${changes.join('\n')}`, summary: `Changer la grille de livraison de ${city} pour TOUTES les boutiques relais (${changes.length} changement(s) ci-dessus)`, params: { city, next, before: grid[city] || null } };
+    },
+    run: async p => {
+      const { getRelayGrid } = require('../../relay/relayGrid');
+      const grid = await getRelayGrid();
+      if (JSON.stringify(grid[p.city] || null) !== JSON.stringify(p.before)) return 'Non changé : la grille a été modifiée entre-temps, redemandez-moi.';
+      const r = await require('../../settings/patchSetting.service').patchSetting(KEYS.RELAY_DELIVERY_GRID, { ...grid, [p.city]: p.next });
+      return r.status === 200 ? `Grille de ${p.city} changée pour toutes les boutiques relais.` : `Échec : ${r.message}`;
     },
   },
 
@@ -161,7 +204,7 @@ exports.actions = {
 };
 
 /** Consignes ajoutées au message système du super agent. */
-exports.RULES = `- Créer la boutique relais d'un restaurant démarché : c'est l'administrateur qui le décide, l'agent de démarchage ne fait que rapporter ses réponses. Ordre : relay_create, relay_menu, puis relay_confirm (lien et demande de confirmation). alias = le nom affiché aux clients : par défaut son VRAI nom (celui de la liste, sans le quartier), sauf si l'administrateur en donne un autre ; realName = son vrai nom. Demande en UNE fois ce qui manque : lieux livrés avec le prix de chacun (créneaux et / ou express), délai, horaires ; n'invente jamais un prix de livraison.
+exports.RULES = `- Créer la boutique relais d'un restaurant démarché : c'est l'administrateur qui le décide, l'agent de démarchage ne fait que rapporter ses réponses. Ordre : relay_create, relay_menu, puis relay_confirm (lien et demande de confirmation). alias = le nom affiché aux clients : par défaut son VRAI nom (celui de la liste, sans le quartier), sauf si l'administrateur en donne un autre ; realName = son vrai nom. Livraison, horaires et délai : ne les demande PAS et ne les donne pas, la grille commune de la ville s'applique toute seule (cities = [ville], absente = Yaoundé). Changer un prix de livraison, l'express ou les créneaux : relay_grid, pour toutes les boutiques relais à la fois.
 - Son menu est déjà reçu (menuRecu dans demarchageEnCours) : après relay_create, relay_menu { boutique (alias ou numéro), seulement?: [rubriques ou plats à garder] } relit toutes ses photos et montre la liste avec les prix, puis les boutons. Ne recopie pas toi-même les plats. S'il corrige un plat ou un prix : relay_menu { boutique, plats: [{ nom, categorie, prix: [{ prix, description }] }] } avec les SEULS plats concernés.
 - « demande-lui de confirmer », « envoie-lui le lien » : relay_confirm { boutique } (texte fixe : lien, commandes sur WhatsApp, paiement Mobile Money quand il confirme la commande, notre livreur récupère). Son accord écrit : outreach_consent { restaurant, menu: true, accord }. Il refuse : sa boutique est masquée toute seule s'il clique Non ou écrit STOP ; sinon shop_visibility { hidden: true }.`;
 exports.pageCount = pageCount;

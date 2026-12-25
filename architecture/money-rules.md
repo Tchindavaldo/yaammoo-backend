@@ -58,12 +58,17 @@ propre). Le régime est **figé au paiement** dans `order_settlements.delivery_b
 
 | Régime | Base fondue dans le plat | Course |
 |---|---|---|
-| `fastfood` (le marchand livre) | prix brut + **marge par palier** (`fastfood_margin` 200, palier 2 = 300 dès brut 3500) | facturée **à part** (`delivery.prix`, tarif réel de la zone dans le créneau), versée au **marchand** |
+| `fastfood` (le marchand livre) | prix brut + **marge par palier** (`fastfood_margin` 500, palier 2 = 500 dès brut 3500, depuis le 25/12/2026 ; avant 200 / 300) | facturée **à part** (`delivery.prix`, tarif réel de la zone dans le créneau), versée au **marchand** |
 | `platform` (Yaammoo livre) | prix brut + **zone périodique MAX** + `platform_margin` (100) | zone MAX **fondue** dans le prix du plat **ET** course de la zone choisie (`delivery.prix`, périodique brut ou express habillé) **ajoutée au total** : marge en plus pour la plateforme, **voulu** (décision du 14/11/2026). Versée au **livreur** à la livraison, plafonnée au tarif de la zone |
+| **boutique relais** (`relayShop`, reste `platform` partout en base) | comme `fastfood` : prix brut + marge par palier, arrondi vers le HAUT, **rien de fondu** (décision du 25/12/2026) | facturée **à part** au tarif de la grille commune de la ville (`relay_delivery_grid`, express au tarif réel) ; **jamais** au restaurant : `relay_driver_share_percent` % au **livreur**, le reste à la plateforme |
+
+Le code distingue donc deux questions : « qui livre ? » (`isPlatformDelivered`) et « la zone
+est-elle fondue dans le plat ? » (`isZoneInPrice` = plateforme ET pas relais).
 
 ```
 plat affiché = withAllFees(base + frais kiosque) puis arrondi au pas (500)
   fastfood : arrondi toujours vers le HAUT
+  relais   : comme fastfood
   platform : peut DESCENDRE (absorbé par la course, ≤ driver_amortization_max)
 total payé = plat affiché (+ extras/boissons habillés de leurs frais) + delivery.prix si livrée et non offerte
 ```
@@ -76,13 +81,13 @@ paymentFee     = frais de paiement inclus (§3)
 withdrawalFee  = frais kiosque, UNE fois par boutique et par panier (§3)
 net            = itemsCharged − paymentFee − withdrawalFee
 itemsReal      = Σ rawPrice figés (plat × qté + extras/boissons cochés)   ← FIGÉ
-driverAmount   = tarif de la zone, TYPE + CRÉNEAU choisis (fastfood)      ← dû
+driverAmount   = tarif de la zone, TYPE + CRÉNEAU choisis (fastfood, relais) ← dû
                  min(tarif, net − itemsReal − marge due) (platform)
 platformMargin = net − itemsReal − driverAmount                          ← LE RÉSIDU
 ```
 
 **Crédit marchand** = `items_real + withdrawal_fee + driver_amount` (ce dernier
-seulement en régime `fastfood`). Le marchand touche TOUJOURS son prix réel ; la
+seulement en régime `fastfood`, donc jamais pour une boutique relais). Le marchand touche TOUJOURS son prix réel ; la
 marge est la seule variable d'ajustement.
 
 **Course partagée** (panier groupé) : une seule course par départ. Les autres
@@ -95,7 +100,8 @@ course (marge tracée gonflée).
 **Livreur plateforme : payé sur CHAQUE commande, VOULU** (décision du
 14/11/2026, la zone MAX est fondue dans chaque plat), groupage compris. Seule
 exception : dans un même panier, une seule commande porte la course
-(`driverAmount = 0` pour les autres).
+(`driverAmount = 0` pour les autres). **Boutique relais** : rien n'est fondu, donc une
+commande groupée à un départ déjà payé ne porte aucune course (0 F au livreur, comme en `fastfood`).
 
 ### Annulation d'une commande payée (détail : [order-cancel.md](./order-cancel.md))
 

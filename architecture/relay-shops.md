@@ -17,24 +17,40 @@ Ce fichier couvre le **socle serveur** (chantier 1). Agent relais, commandes et 
 | Marqueur « restaurant partenaire » | `fastfoods.extra_data.relayShop = true` (champ `relayShop` de la boutique) | oui |
 | Vrai nom, numéro WhatsApp du marchand | table `relay_shops` | **jamais** |
 
+## Livraison : une seule grille par ville (décision du 25/12/2026)
+
+`settings_app.relay_delivery_grid` (migration 119, `services/relay/relayGrid.js`) :
+`{ "Yaoundé": { ouverture, fermeture, delai, creneaux, express, lieux: { quartier: prix } } }`.
+
+- Posée **à la lecture** sur chaque boutique relais de la ville (`fastfoods.repo`) : les zones
+  enregistrées sur la boutique ne servent que si sa ville n'a pas de grille. Changer la grille
+  change toutes les boutiques relais d'un coup (signal `fastfoodsChanged`).
+- Modifiée par l'agent admin (`relay_grid`, avec Confirmer) ou `PATCH /settings/relay_delivery_grid`
+  (type `grid`, contrôlé). Seul `delai` / `ouverture` / `fermeture` est recopié à la création.
+- **Prix** : composé comme chez une boutique qui livre elle-même (marge par palier, arrondi vers
+  le haut), course payée **à part** au tarif de la grille, express au tarif réel. La boutique
+  reste `deliveryBy: 'platform'` : la course va au livreur et à la plateforme
+  ([money-rules.md](./money-rules.md)).
+- Prix de menu : pas de contrôle « prix refusé » (`menuPriceGuard`), le prix est celui du restaurant.
+
 La boutique n'a ni `number` ni `whatsappNumber` : le numéro du marchand ne vit que dans
 `relay_shops.merchant_phone` (E.164, unique).
 
 ## Création — `POST /fastfood/admin/relay` (admin)
 
 Corps : `merchantPhone`, `alias` (requis), `realName`, `orderLeadTime`, `cities`,
-`openTime`, `closeTime`, `platformDeliveryZones`, `platformExpressZones` ; tout autre champ
+`openTime`, `closeTime`, `platformDeliveryZones`, `platformExpressZones` (ces deux-là : ville sans grille seulement) ; tout autre champ
 est refusé. Service : `services/relay/relayShop.service.js` (`createRelayShop`).
 
 1. Numéro normalisé, refusé s'il est réservé à l'autre environnement (`wa_reserved_phones`).
-2. Zones contrôlées comme `PATCH /fastfood/:id/delivery` (`buildDeliveryPatch`) : régime
+2. Zones de la grille de la ville (`cities[0]`, absente = seule ville de la grille), contrôlées comme `PATCH /fastfood/:id/delivery` (`buildDeliveryPatch`) : régime
    `platform` refusé sans zone (la course ne serait pas payée).
 3. Refus `409` si le numéro a déjà une boutique relais, ou **déjà un compte Yaammoo** (son code
    de connexion partirait à l'administrateur, le compte serait bloqué pour son propriétaire).
 4. Ligne `relay_shops` écrite d'abord (id de boutique généré), puis compte `ph_<numéro>`
    (`createPhoneAccount`, comme les livreurs ajoutés par WhatsApp), puis la boutique
    (`createFastfoodService`) : nom = alias, `pickupAllowed: false`, `orderLeadTime` = celui
-   donné, sinon `relay_default_lead_minutes` (20). Enfin `deliveryBy: 'platform'`, zones et
+   donné, sinon celui de la grille, sinon `relay_default_lead_minutes` (20). Enfin `deliveryBy: 'platform'`, zones et
    `relayShop: true`, puis `broadcastFastfoodViews`.
 5. Réponse `201 { success, message, fastFood, relay }`.
 
@@ -128,7 +144,7 @@ Agent WhatsApp **à part** (`services/relay/`), même boucle que les autres agen
 (`ai/agentLoop.js`), même journal (`wa_conversation_messages`, auteur `relay`).
 
 1. **Création par le super-administrateur** : il donne à l'agent admin le numéro du
-   marchand, l'alias, les créneaux et prix de chaque zone (et l'express), le délai.
+   marchand et le nom de la boutique ; zones, prix, créneaux et délai viennent de la grille.
    Action `relay_create` (boutons Confirmer / Annuler, `admin/relayAdmin.js`) :
    `checkRelayShop` avant de proposer, puis `createRelayShop` et `requestMenu`
    (sauf menu déjà reçu).
@@ -274,7 +290,7 @@ src/services/relay/relayCancel.js               annulation client (avant / aprè
 src/services/whatsapp/ai/voiceNotes.js          notes vocales (marchand relais inclus)
 src/services/relay/relayAgentTools.js           propose_menu, confirm_menu, alert_admin
 src/services/relay/relayMenu.service.js         premier message, liste, création des plats
-src/services/whatsapp/admin/relayAdmin.js  actions relay_create et relay_menu
+src/services/whatsapp/admin/relayAdmin.js  actions relay_create, relay_grid, relay_menu et relay_confirm
 src/services/relay/relayOwner.js            agent relais ou démarchage ; masquage après refus
 src/services/relay/receivedMenu.service.js  menu déjà reçu, lu photo par photo
 src/services/whatsapp/admin/adminTools.js       relay_list, relay_conversation
