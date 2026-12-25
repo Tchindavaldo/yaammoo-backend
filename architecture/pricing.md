@@ -85,8 +85,8 @@ le client la ressente en proportion. Le palier 2 **remplace** la marge de base
 (il ne s'y ajoute pas) dès que le prix **brut** l'atteint.
 
 ```
-brut <  fastfood_margin_tier_2_min_brut (3500)  →  fastfood_margin              (500)
-brut >= fastfood_margin_tier_2_min_brut         →  fastfood_margin_tier_2_margin (500)
+brut <  fastfood_margin_tier_2_min_brut (3500)  →  fastfood_margin              (200)
+brut >= fastfood_margin_tier_2_min_brut         →  fastfood_margin_tier_2_margin (300)
 ```
 
 Seuil ou marge du palier à `0` = aucun palier, `fastfood_margin` partout.
@@ -265,9 +265,9 @@ d'environnement (`.env` en local, secrets Fly en production).
 | Clé                                                | Défaut              | Rôle                                                                                                                                                                   |
 | -------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `platform_margin`                                  | 100                 | Marge du régime **`platform`** uniquement (FCFA)                                                                                                                       |
-| `fastfood_margin`                                  | **500**             | Marge de base (palier 1) du régime **`fastfood`**. Clé distincte : les deux régimes ne composent pas le prix pareil. `0` = repli sur `platform_margin` (migration 038) |
+| `fastfood_margin`                                  | **200**             | Marge de base (palier 1) du régime **`fastfood`**. Clé distincte : les deux régimes ne composent pas le prix pareil. `0` = repli sur `platform_margin` (migration 038) |
 | `fastfood_margin_tier_2_min_brut`                  | 3500                | Prix **brut** à partir duquel la marge du palier 2 remplace `platform_margin`. `0` = aucun palier (migration 038)                                                      |
-| `fastfood_margin_tier_2_margin`                    | 500                 | Marge appliquée au palier 2. `0` = aucun palier (migration 038)                                                                                                        |
+| `fastfood_margin_tier_2_margin`                    | 300                 | Marge appliquée au palier 2. `0` = aucun palier (migration 038)                                                                                                        |
 | `fastfood_min_covered_course`                    | **2500**            | Course qu'un plat doit couvrir **seul** via son surplus d'arrondi. Refuse les prix de menu trop justes. `0` = aucune exigence (migration 039)                          |
 | `payment_fee_percent`                              | 5                   | Commission de l'**agrégateur de paiement** (MobileWallet), en % du montant payé, **arrondi à l'entier supérieur**                                                      |
 | `delivery_free_mode`                               | false               | Campagne « livraison offerte » globale                                                                                                                                 |

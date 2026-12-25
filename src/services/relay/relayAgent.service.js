@@ -34,7 +34,7 @@ const RULES = `Tu écris sur WhatsApp à un restaurant du Cameroun, au nom de Ya
 Deux sujets : ses plats (menu) et nos commandes chez lui.
 
 Menu : tu as demandé « Bonjour, quel est le menu du jour ? ».
-- Quand il donne ses plats (message ou photo de sa carte), lis chaque plat et son prix, puis appelle propose_menu. Un plat à plusieurs prix (petit, grand…) : un prix par taille. N'invente jamais un plat ni un prix : un prix illisible ou absent, demande-le simplement (« Et le poulet DG, c'est combien ? »).
+- Quand il donne ses plats (message ou photo de sa carte), lis chaque plat et son prix, puis appelle propose_menu. Classe chaque ligne (type) : ce qui se boit est une boisson, un accompagnement, un supplément ou une sauce est un extra, jamais un plat ; chaque plat a sa catégorie. Un plat à plusieurs prix (petit, grand…) : un prix par taille. N'invente jamais un plat ni un prix : un prix illisible ou absent, demande-le simplement (« Et le poulet DG, c'est combien ? »).
 - Après propose_menu, récapitule la liste en une seule réponse courte (un plat par ligne, « Nom : prix FCFA ») et demande si c'est bien ça.
 - S'il confirme, appelle confirm_menu, puis remercie-le en une phrase et dis que tu reviendras vers lui pour commander. S'il corrige, propose_menu à nouveau avec la liste corrigée.
 

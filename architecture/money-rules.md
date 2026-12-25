@@ -58,7 +58,7 @@ propre). Le régime est **figé au paiement** dans `order_settlements.delivery_b
 
 | Régime | Base fondue dans le plat | Course |
 |---|---|---|
-| `fastfood` (le marchand livre) | prix brut + **marge par palier** (`fastfood_margin` 500, palier 2 = 500 dès brut 3500, depuis le 25/12/2026 ; avant 200 / 300) | facturée **à part** (`delivery.prix`, tarif réel de la zone dans le créneau), versée au **marchand** |
+| `fastfood` (le marchand livre) | prix brut + **marge par palier** (`fastfood_margin` 200, palier 2 = 300 dès brut 3500) | facturée **à part** (`delivery.prix`, tarif réel de la zone dans le créneau), versée au **marchand** |
 | `platform` (Yaammoo livre) | prix brut + **zone périodique MAX** + `platform_margin` (100) | zone MAX **fondue** dans le prix du plat **ET** course de la zone choisie (`delivery.prix`, périodique brut ou express habillé) **ajoutée au total** : marge en plus pour la plateforme, **voulu** (décision du 14/11/2026). Versée au **livreur** à la livraison, plafonnée au tarif de la zone |
 | **boutique relais** (`relayShop`, reste `platform` partout en base) | comme `fastfood` : prix brut + marge par palier, arrondi vers le HAUT, **rien de fondu** (décision du 25/12/2026) | facturée **à part** au tarif de la grille commune de la ville (`relay_delivery_grid`, express au tarif réel) ; **jamais** au restaurant : `relay_driver_share_percent` % au **livreur**, le reste à la plateforme |
 

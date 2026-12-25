@@ -138,6 +138,24 @@ Le super-administrateur décide ; l'agent de démarchage ne fait que rapporter
   non lues et plats écartés sont dits. Boutique sous un autre nom et sans accord : le nom du
   restaurant est retiré des plats.
 
+### Plats, boissons, extras (`relay/menuSorting.js`)
+
+Une ligne de la carte n'est pas toujours un plat (vécu le 25/12/2026 : 14 boissons et 2 portions
+de frites créées comme plats chez la première boutique). Chaque ligne a un `type` :
+
+| `type` | Quoi | Où |
+|---|---|---|
+| `plat` | le reste, combos et desserts compris | `menus`, avec une `category` jamais vide |
+| `boisson` | tout ce qui se boit | `fastfoods.drinks` (`menuIds: null` = proposée avec chaque plat) |
+| `extra` | accompagnement, supplément, sauce | `menus.extra` de chaque plat (« Suppléments pizza » : pizzas seulement) |
+
+- Type : rubrique claire, puis nom, puis avis majoritaire des modèles (`sortLine`). Le type donné par
+  l'administrateur (`relay_menu { plats: [{ nom, type, … }] }`) l'emporte. Emballage : laissé de côté.
+- Catégorie (`categoryOf`) : `Poulet`, `Burger` ou `Pizza` (valeurs exactes des onglets du home), sinon
+  la rubrique sans « Nos » (« Shawarmas ») ; rubrique vague (« Menus composés ») : aliment principal lu.
+- Boisson ou extra à plusieurs tailles : une entrée par taille (« Coca (1 l) »).
+- Enregistrement (`createMenus`) : boissons, extras des plats déjà présents, puis plats.
+
 ## Agent relais : création de la boutique (migration 109)
 
 Agent WhatsApp **à part** (`services/relay/`), même boucle que les autres agents
@@ -293,6 +311,7 @@ src/services/relay/relayMenu.service.js         premier message, liste, créatio
 src/services/whatsapp/admin/relayAdmin.js  actions relay_create, relay_grid, relay_menu et relay_confirm
 src/services/relay/relayOwner.js            agent relais ou démarchage ; masquage après refus
 src/services/relay/receivedMenu.service.js  menu déjà reçu, lu photo par photo
+src/services/relay/menuSorting.js           tri plat / boisson / extra, catégorie
 src/services/whatsapp/admin/adminTools.js       relay_list, relay_conversation
 scripts/submit-relay-template.js                templates yam_relais_menu_jour, yam_relais_commande
 schema/migrations/110_relay_orders.sql          relay_order_requests, délais, part livreur
