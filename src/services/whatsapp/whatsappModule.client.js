@@ -29,7 +29,8 @@ async function call(method, path, body) {
 
 /**
  * Envoi d'un message (même corps que POST /whatsapp/messages du module) :
- * { to, type, reference?, replyTo?, text | template | image | interactive | ... }
+ * { to, type, reference?, replyTo?, sensitive?, text | template | image | interactive | ... }
+ * `sensitive: true` : le module envoie le message sans en archiver le contenu (code de connexion).
  * Réponse du module : { success, messageId, wamid, status }.
  */
 exports.sendMessage = body => call('POST', '/messages', body);
@@ -49,6 +50,9 @@ exports.handoverContact = (contact, to) => call('POST', '/contact-routes/handove
 
 /** Crée un template chez Meta (POST /templates du module, format Meta) : { name, language, category, components }. */
 exports.createTemplate = body => call('POST', '/templates', body);
+
+/** Modèles du compte WhatsApp de l'appli portant ce nom (GET /templates du module). */
+exports.listTemplates = name => call('GET', `/templates?name=${encodeURIComponent(name)}`);
 
 /** Coches bleues sur un message reçu (id Rauval ou wamid), `typing` = indicateur de saisie. */
 exports.markRead = (messageId, typing = false) => call('POST', `/messages/${encodeURIComponent(messageId)}/read`, { typing });

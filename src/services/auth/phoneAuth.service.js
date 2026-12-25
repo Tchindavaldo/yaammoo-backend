@@ -7,9 +7,11 @@ const { recordVerificationSent, recordVerificationCost } = require('../notificat
 const settingsService = require('../settings/settings.service');
 const { normalizePhoneNumber, phoneToNumero, phoneVariants } = require('../../utils/validator/validatePhoneNumber');
 const { linkStaffOnLogin } = require('../staff/staff.service');
+const loginCode = require('./whatsappLoginCode.service');
 
 /**
- * Authentification par numéro de téléphone (Bird Verify + Firebase custom token).
+ * Authentification par numéro de téléphone (code WhatsApp de Yaammoo ou Bird Verify,
+ * puis Firebase custom token).
  *
  * Chaque envoi est facturé par Bird : sans le verrou de renvoi ci-dessous, un
  * utilisateur qui clique plusieurs fois sur « renvoyer » déclenche autant
@@ -36,15 +38,16 @@ const uidFromPhone = phoneNumber => `ph_${phoneNumber.replace('+', '')}`;
  * S'appuie sur `createdAt` de la dernière demande. En cas d'échec de lecture, on
  * autorise l'envoi : mieux vaut un SMS de trop qu'un utilisateur bloqué.
  *
+ * @param {(phone: string) => Promise<object|null>} readLast dernière demande (Bird ou WhatsApp Yaammoo)
  * @param {string} phoneNumber
  * @param {number} cooldownSeconds réglage `otp_resend_cooldown_seconds`
  * @returns {Promise<number>} 0 si l'envoi est autorisé
  */
-const getCooldownRemaining = async (phoneNumber, cooldownSeconds) => {
+const getCooldownRemaining = async (readLast, phoneNumber, cooldownSeconds) => {
   if (!cooldownSeconds) return 0;
 
   try {
-    const request = await repos.phoneOtp.getByPhone(phoneNumber);
+    const request = await readLast(phoneNumber);
     if (!request || !request.createdAt) return 0;
 
     const elapsed = (Date.now() - new Date(request.createdAt).getTime()) / 1000;
@@ -66,7 +69,7 @@ const getCooldownRemaining = async (phoneNumber, cooldownSeconds) => {
  * @param {string} params.phoneNumber
  */
 exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
-  const { defaultCountryCode, resendCooldownSeconds, expiresInSeconds } = await settingsService.getOtpSettings();
+  const { defaultCountryCode, resendCooldownSeconds, expiresInSeconds, whatsappOwnNumber } = await settingsService.getOtpSettings();
 
   const recipient = normalizePhoneNumber(phoneNumber, defaultCountryCode);
   if (!recipient) {
@@ -80,7 +83,12 @@ exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
   const sendTo = target.to;
 
   // Contrôle avant l'appel à Bird : passé ce point, l'envoi est facturé.
-  const retryAfter = await getCooldownRemaining(sendTo, resendCooldownSeconds);
+  // `channel` imposé (numéro de retrait, WhatsApp de boutique) : toujours Bird.
+  const ownNumber = whatsappOwnNumber && !channel;
+  const retryAfter = Math.max(
+    await getCooldownRemaining(repos.phoneOtp.getByPhone, sendTo, resendCooldownSeconds),
+    ownNumber ? await getCooldownRemaining(repos.waLoginCodes.getByPhone, sendTo, resendCooldownSeconds) : 0
+  );
   if (retryAfter > 0) {
     return {
       success: false,
@@ -88,6 +96,18 @@ exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
       message: `Veuillez patienter ${retryAfter} seconde${retryAfter > 1 ? 's' : ''} avant de demander un nouveau code`,
       data: { retryAfter },
     };
+  }
+
+  // Numéro WhatsApp de Yaammoo d'abord (migration 114) ; Bird si l'envoi est refusé, ou au renvoi.
+  if (ownNumber) {
+    const own = await loginCode.send({ phoneNumber: sendTo, expiresInSeconds });
+    if (own.sent) {
+      return {
+        success: true,
+        message: 'Code de vérification envoyé',
+        data: { verificationId: own.verificationId, phoneNumber: recipient, expiresIn: expiresInSeconds },
+      };
+    }
   }
 
   const sent = await sendPhoneOtp({ phoneNumber: sendTo, channel });
@@ -113,11 +133,58 @@ exports.requestPhoneAuth = async ({ phoneNumber, channel, userId }) => {
 };
 
 /**
+ * Contrôle d'un code de connexion : celui du WhatsApp de Yaammoo (migration 114), puis celui
+ * de Bird si Bird en a envoyé un entre-temps (secours, renvoi) ou si nous n'en avons pas.
+ * @returns {Promise<{ success: true, cost: object } | { success: false, message: string, data: object }>}
+ */
+const verifyLoginCode = async ({ phoneNumber, code }) => {
+  const own = await loginCode.check({ phoneNumber, code });
+  // Reçu sur WhatsApp, forcément. Coût facturé par Meta : pas de montant ici.
+  if (own.state === 'valid') return { success: true, cost: { totalCost: null, currencyCode: null, deliveredChannel: 'whatsapp' } };
+
+  // On mémorise l'id avant vérification : une vérification réussie supprime la
+  // trace locale, et l'id reste nécessaire pour relire le coût.
+  let request = null;
+  try {
+    request = await repos.phoneOtp.getByPhone(phoneNumber);
+  } catch (error) {
+    console.warn(`⚠️ [PHONE-AUTH] Lecture de la demande impossible : ${error.message}`);
+  }
+
+  if (own.state === 'refused') {
+    const { expiresInSeconds } = await settingsService.getOtpSettings();
+    const birdPending = request?.createdAt && Date.now() - new Date(request.createdAt).getTime() < expiresInSeconds * 1000;
+    if (!birdPending) return { success: false, message: own.message, data: { reason: own.reason, attemptsRemaining: own.attemptsRemaining ?? null } };
+  }
+
+  const verified = await verifyPhoneOtp({ phoneNumber, code });
+  if (!verified.success) {
+    return {
+      success: false,
+      message: verified.message,
+      data: {
+        reason: verified.data?.reason || null,
+        attemptsRemaining: verified.data?.attemptsRemaining ?? null,
+      },
+    };
+  }
+
+  const verificationId = request?.verificationId || verified.data?.verificationId;
+
+  // Coût réel : disponible seulement une fois les tentatives résolues par Bird.
+  let cost = { totalCost: null, currencyCode: null };
+  if (verificationId) {
+    const details = await getVerificationDetails({ verificationId });
+    if (details.success) cost = await recordVerificationCost({ verificationId, verification: details.data.raw, verified: true });
+  }
+  return { success: true, cost };
+};
+
+/**
  * Étape 2 — Validation du code, puis connexion ou inscription.
  *
- * Enchaînement : Bird valide le code → on relit la vérification pour connaître
- * le coût réel et on le stocke → on crée (ou retrouve) l'utilisateur → on émet
- * un custom token Firebase.
+ * Enchaînement : le code est validé (Yaammoo ou Bird, coût Bird relu et stocké)
+ * → on crée (ou retrouve) l'utilisateur → on émet un custom token Firebase.
  *
  * Le custom token est à usage unique : le frontend l'échange via
  * `signInWithCustomToken`, ce qui lui donne un refresh token persistant. La
@@ -144,42 +211,9 @@ exports.verifyPhoneAuth = async ({ phoneNumber, code, profile = {} }) => {
   if (!target.to) return { success: false, message: 'Connexion impossible pour ce numéro pour le moment' };
   const codePhone = target.to;
 
-  // On mémorise l'id avant vérification : une vérification réussie supprime la
-  // trace locale, et l'id reste nécessaire pour relire le coût.
-  let verificationId = null;
-  try {
-    const request = await repos.phoneOtp.getByPhone(codePhone);
-    if (request) verificationId = request.verificationId;
-  } catch (error) {
-    console.warn(`⚠️ [PHONE-AUTH] Lecture de la demande impossible : ${error.message}`);
-  }
-
-  const verified = await verifyPhoneOtp({ phoneNumber: codePhone, code });
-  if (!verified.success) {
-    return {
-      success: false,
-      message: verified.message,
-      data: {
-        reason: verified.data?.reason || null,
-        attemptsRemaining: verified.data?.attemptsRemaining ?? null,
-      },
-    };
-  }
-
-  verificationId = verificationId || verified.data?.verificationId;
-
-  // Coût réel : disponible seulement une fois les tentatives résolues par Bird.
-  let cost = { totalCost: null, currencyCode: null };
-  if (verificationId) {
-    const details = await getVerificationDetails({ verificationId });
-    if (details.success) {
-      cost = await recordVerificationCost({
-        verificationId,
-        verification: details.data.raw,
-        verified: true,
-      });
-    }
-  }
+  const verified = await verifyLoginCode({ phoneNumber: codePhone, code });
+  if (!verified.success) return verified;
+  const { cost } = verified;
 
   const uid = uidFromPhone(recipient);
   const now = new Date().toISOString();
