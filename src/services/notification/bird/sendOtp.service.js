@@ -10,7 +10,7 @@ const { normalizePhoneNumber } = require('../../../utils/validator/validatePhone
  * Bird choisit lui-même le canal de livraison selon le pays du destinataire
  * (WhatsApp en priorité, puis SMS) et gère la génération du code, son
  * expiration et le nombre de tentatives. Aucun expéditeur ni template n'est à
- * configurer ; les messages sont envoyés sous la marque Authifly de Bird.
+ * configurer ; les messages WhatsApp partent du numéro « Bird Verify » de Bird.
  *
  * Le code n'est jamais stocké côté yaammoo : on ne conserve que l'identifiant
  * de vérification, nécessaire à l'étape de contrôle.

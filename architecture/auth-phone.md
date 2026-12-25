@@ -101,7 +101,7 @@ La session survit bien au-delà de six mois sans nouvelle saisie de code.
 `otp_whatsapp_own_number` (`settings_auth`) = `true` : le code de **connexion** est généré ici et part
 par le module WhatsApp, depuis le numéro de la clé `WHATSAPP_API_KEY` de ce backend (chaque
 environnement a le sien, [whatsapp.md](./whatsapp.md)). `false` (défaut) : tout par Bird, qui envoie
-sous sa marque « Authifly ». Code : `services/auth/whatsappLoginCode.service.js`.
+depuis un numéro à lui, affiché « Bird Verify ». Code : `services/auth/whatsappLoginCode.service.js`.
 
 - **Modèle** : `yam_code_connexion`, catégorie AUTHENTICATION, texte imposé par Meta, bouton
   « Copier le code », durée 10 min. À soumettre et faire approuver **sur chaque compte WhatsApp** avant de
