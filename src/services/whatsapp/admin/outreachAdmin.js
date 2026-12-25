@@ -87,18 +87,16 @@ exports.handlers = {
       total: all.length,
       compte,
       plafond: { parJour: dailyCap, encoreAujourdhui: remaining },
-      restaurants: list
-        .slice(0, 50)
-        .map(c => ({
-          nom: c.name,
-          telephone: c.phone,
-          adresse: outreach.place(c) || 'inconnue',
-          statut: STATUS[c.status],
-          mode: c.mode === 'manual' ? 'manuel' : 'auto',
-          point: c.firstSentAt ? outreach.progress(c) : null,
-          contacteLe: when(c.firstSentAt),
-          erreur: c.lastError,
-        })),
+      restaurants: list.slice(0, 50).map(c => ({
+        nom: c.name,
+        telephone: c.phone,
+        adresse: outreach.place(c) || 'inconnue',
+        statut: STATUS[c.status],
+        mode: c.mode === 'manual' ? 'manuel' : 'auto',
+        point: c.firstSentAt ? outreach.progress(c) : null,
+        contacteLe: when(c.firstSentAt),
+        erreur: c.lastError,
+      })),
       ...(list.length > 50 ? { suite: `${list.length - 50} de plus : filtre par quartier ou statut.` } : {}),
     };
   },
@@ -174,7 +172,7 @@ exports.actions = {
         // Accord écrit : ses mots exacts, retrouvés dans un message réellement reçu.
         const accord = p.question === 'presentation' && !c.appConsentAt ? text(p.accord, 300) : null;
         if (p.question === 'presentation' && !c.appConsentAt) {
-          if (!c.appAskedAt && !isPitch(accord)) return { error: "Demande-lui d'abord la permission : question application." };
+          if (!c.appAskedAt && !isPitch(accord)) return { error: "Propose-lui d'abord l'application : question application." };
           if (!(await outreach.quoted(c.phone, accord))) return { error: `${c.name} n'a pas encore accepté : accord = ses mots exacts, copiés de son message.` };
         }
         return { detail: `Message pour ${c.name} (${c.phone}) :\n${q.text}`, summary: `${c.name} : ${q.label}${accord ? ` (il a écrit « ${accord} »)` : ''}`, params: { phone: c.phone, question: p.question, accord } };
@@ -243,9 +241,10 @@ exports.actions = {
 };
 
 /** Consignes ajoutées au message système du super agent. */
-exports.RULES = `- Démarcher des restaurants : c'est l'administrateur qui décide de tout, rien n'est automatique et il n'y a pas de limite par jour (il veut tous les faire le même jour : cible "tous", sans discuter). « démarche / contacte les restaurants (de tel quartier, sans adresse, tels noms, tous) » = outreach_list, puis propose_admin_action outreach_send { phones? | cible?: "sans_adresse" | "avec_adresse" | "tous", quartier?, ouverture?: "menu" | "adresse", max? }. ouverture absente = « quel est le menu du jour » si l'adresse est connue, demande d'adresse sinon. Yaammoo lui montre la liste complète avant les boutons ; n'envoie jamais sans son ordre.
+exports.RULES = `- Démarcher des restaurants : c'est l'administrateur qui décide de tout, rien n'est automatique et il n'y a pas de limite par jour (il veut tous les faire le même jour : cible "tous", sans discuter). « démarche / contacte les restaurants (de tel quartier, sans adresse, tels noms, tous) » = outreach_list, puis propose_admin_action outreach_send { phones? | cible?: "sans_adresse" | "avec_adresse" | "tous", quartier?, ouverture?: "retrait" | "menu", max? }. ouverture absente = « retrait » : salutation, notre livreur peut-il récupérer une commande sur place, et dans quel quartier. « menu » (quel est le menu du jour) seulement s'il le demande. Yaammoo lui montre la liste complète avant les boutons ; n'envoie jamais sans son ordre.
 - Un restaurant répond : l'administrateur reçoit son message avec des réponses proposées, numérotées ; rien n'est parti. « la 1 », « envoie la deuxième » = propose_admin_action outreach_reply { restaurant, text } avec le texte EXACT de cette proposition, sans les guillemets, prise dans le compte rendu dont il parle (plusieurs restaurants en attente et doute sur lequel : demande-lui le nom). S'il la corrige, applique sa correction. S'il dicte, SES mots, sans rien ajouter. S'il veut d'autres idées, propose-les ici et attends son choix. Il voit toujours le texte exact et confirme avant l'envoi.
-- Proposition entre parenthèses (demander la permission, présenter l'application…) = message fixe, au lieu de text : outreach_reply { restaurant, question: "application" (permission de présenter l'application) | "presentation" (la présenter ; s'il a accepté par écrit, ajoute accord = ses mots exacts) | "essai" (il veut l'essayer) | "menu_logo" (accord menu et logo) }. Il accepte par écrit pour son menu ou son logo : outreach_consent { restaurant, menu, logo, accord: ses mots exacts }.
+- Déroulé d'une conversation, une étape à la fois : 1. récupération sur place par notre livreur, et quartier (sans insister) ; 2. au bout de combien de temps une commande est prête ; 3. proposer l'application ; 4. s'il n'est pas intéressé, option de secours : son nom, son logo et son menu, commandes transmises sur WhatsApp. L'administrateur peut sauter une étape ou discuter.
+- Proposition entre parenthèses (proposer l'application, option de secours…) = message fixe, au lieu de text : outreach_reply { restaurant, question: "application" (proposer l'application) | "presentation" (expliquer comment elle marche ; s'il s'est dit intéressé par écrit, ajoute accord = ses mots exacts) | "essai" (il veut l'installer) | "menu_logo" (option de secours : nom, logo et menu) }. Il accepte par écrit pour son menu ou son logo : outreach_consent { restaurant, menu, logo, accord: ses mots exacts }.
 - outreach_guide mode auto (l'agent répond seul à ce restaurant) : SEULEMENT s'il le demande clairement ; ne le propose jamais. Une orientation pour les réponses proposées (« parle-lui d'abord du livreur ») : outreach_guide consigne.
 - Restaurant arrêté (STOP ou refus) : plus aucun message. outreach_reopen { restaurant } seulement s'il a réécrit depuis.
 - « Le modèle est-il validé ? », « quel numéro écrit ? » : outreach_templates. Tout couper : réglage outreach_daily_cap à 0 (1000 = sans limite) ; numéro d'envoi : outreach_sender (main ou dedicated).

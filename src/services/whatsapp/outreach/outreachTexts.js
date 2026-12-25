@@ -6,31 +6,50 @@ const relayMenu = require('../../relay/relayMenu.service');
 
 /** Modèles Meta du premier message, par ouverture (scripts/submit-outreach-template.js). */
 exports.OPENINGS = {
-  menu: { template: relayMenu.TEMPLATE, text: relayMenu.FIRST_MESSAGE },
-  adresse: {
-    template: 'yam_demarchage_adresse',
-    text: "Bonjour, ici l'assistant de Yaammoo. Si nous passons une commande chez vous et que notre livreur vient la récupérer, où se trouve votre restaurant : quelle ville, quel quartier et près de quel repère ? Répondez STOP pour ne plus recevoir de message.",
+  retrait: {
+    template: 'yam_demarchage_retrait',
+    text: "Bonjour, ici l'assistant de Yaammoo. Si nous passons une commande chez vous, est-ce que notre livreur peut venir la récupérer sur place ? Si oui, vous êtes dans quelle ville et quel quartier ? Répondez STOP pour ne plus recevoir de message.",
   },
+  menu: { template: relayMenu.TEMPLATE, text: relayMenu.FIRST_MESSAGE },
 };
+exports.DEFAULT_OPENING = 'retrait';
 
 exports.INTRO = "Ici l'assistant de Yaammoo, un service qui commande des repas pour ses clients.";
 exports.STOP_LINE = 'Répondez STOP pour ne plus recevoir de message.';
 /** Première réponse à un restaurant : dit qui écrit et comment arrêter. */
 exports.firstReply = text => `${/yaammoo/i.test(text) ? '' : `${exports.INTRO}\n`}${text}\n\n${exports.STOP_LINE}`;
 
-exports.APP_QUESTION = 'Yaammoo a aussi une application pour les restaurants. Puis-je vous la présenter en quelques lignes ?';
+exports.APP_QUESTION = 'Nous avons une application, Yaammoo, où nous intégrons des restaurants et où les clients passent leurs commandes. Seriez-vous intéressé pour y ajouter le vôtre ?';
 exports.APP_PRESENTATION =
-  "Merci. Yaammoo est une application de commande de repas au Cameroun. Vous y mettez vos plats, vous recevez les commandes et vous suivez les livraisons depuis votre téléphone. Le but : vous amener plus de clients et vous simplifier la gestion.\n\nVoulez-vous l'essayer ? Je vous guide pas à pas.";
-exports.MEDIA_QUESTION = "Pas de souci. Autorisez-vous Yaammoo à montrer votre menu et votre logo à ses clients ? Vous n'avez rien à installer : les commandes vous arrivent ici, sur WhatsApp, et notre livreur passe les récupérer.";
+  "Merci. Voici comment ça se passe : vous installez l'application, vous y mettez votre menu avec vos prix, et vous y recevez les commandes. Vous gérez vous-même vos plats, vos commandes et vos livreurs.\n\nVoulez-vous l'essayer ? Je vous guide pas à pas.";
+/** Option de secours : l'application ne l'intéresse pas. */
+exports.MEDIA_QUESTION =
+  "Pas de souci. Il y a une autre possibilité, sans rien installer : seriez-vous d'accord que nous utilisions votre nom, votre logo et votre menu avec les prix dans notre application ? Dès qu'un client commande, nous vous transmettons la commande ici, sur WhatsApp, et notre livreur passe la récupérer pour la livrer au client.";
 exports.MEDIA_THANKS = "Merci, c'est noté. Pouvez-vous m'envoyer votre menu avec les prix, et une photo de votre logo ?";
 exports.APP_NEXT = 'Parfait. Avez-vous un téléphone Android ou un iPhone ?';
 
 /** Messages fixes que l'administrateur peut faire envoyer (outreach_reply { question }) : ce que c'est, et le texte. */
 exports.QUESTIONS = {
-  application: { label: "demander la permission de présenter l'application", text: exports.APP_QUESTION },
-  presentation: { label: "envoyer la présentation de l'application", text: exports.APP_PRESENTATION },
-  essai: { label: "l'aider à essayer l'application", text: exports.APP_NEXT },
-  menu_logo: { label: "demander l'accord pour son menu et son logo", text: exports.MEDIA_QUESTION },
+  application: { label: "proposer l'application", text: exports.APP_QUESTION },
+  presentation: { label: "expliquer comment marche l'application", text: exports.APP_PRESENTATION },
+  essai: { label: "l'aider à installer l'application", text: exports.APP_NEXT },
+  menu_logo: { label: 'option de secours : son accord pour son nom, son logo et son menu', text: exports.MEDIA_QUESTION },
+};
+
+/**
+ * Prochaine étape du déroulé guidé, d'après ce qui est déjà su : récupération sur place (et où),
+ * délai de préparation, application, puis option de secours. null = plus rien à demander.
+ */
+exports.nextStep = c => {
+  if (c.menuConsentAt || c.logoConsentAt) return 'demander son menu avec les prix et une photo de son logo';
+  if (c.status === 'app') return "l'aider à installer l'application";
+  if (c.mediaAskedAt) return 'attendre son accord pour son nom, son logo et son menu';
+  if (c.appPresentedAt) return "l'aider à installer l'application ; s'il n'est pas intéressé, option de secours (question menu_logo)";
+  if (c.appConsentAt) return "expliquer comment marche l'application (question presentation)";
+  if (c.appAskedAt) return "attendre sa réponse sur l'application ; s'il n'est pas intéressé, option de secours (question menu_logo)";
+  if (c.pickupOk === null || c.pickupOk === undefined) return 'savoir si notre livreur peut récupérer une commande sur place, et dans quel quartier';
+  if (c.pickupOk && !c.prepTime) return 'demander au bout de combien de temps une commande est prête';
+  return "proposer l'application (question application)";
 };
 
 const norm = s =>

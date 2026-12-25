@@ -1,7 +1,7 @@
 // Modèles Meta du démarchage WhatsApp (migration 115), sur la machine Fly (clé du module en env) :
 //   node scripts/submit-outreach-template.js status   numéro d'envoi et état des modèles (lecture seule)
 //   node scripts/submit-outreach-template.js          liste d'abord, puis soumet SEULEMENT les modèles absents
-// Modèles : les deux premiers messages (menu du jour, adresse) et la commande relais, envoyée
+// Modèles : les deux premiers messages (récupération sur place, menu du jour) et la commande relais, envoyée
 // ensuite aux restaurants d'accord. Le numéro est celui du réglage outreach_sender ; les modèles
 // sont propres à chaque numéro. Meta peut changer la catégorie à l'approbation.
 const wa = require('../src/services/whatsapp/whatsappModule.client');

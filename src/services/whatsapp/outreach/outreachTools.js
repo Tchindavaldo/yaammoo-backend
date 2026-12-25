@@ -22,10 +22,11 @@ exports.definitions = [
     []
   ),
   fn('save_pickup', 'Note si notre propre livreur peut venir récupérer une commande sur place.', { possible: { type: 'boolean' } }, ['possible']),
-  fn('ask_app_permission', "Envoie LA question fixe « puis-je vous présenter l'application ? » avec ses boutons. Une seule fois."),
-  fn('present_app', "Envoie la présentation fixe de l'application, quand il vient d'accepter PAR ÉCRIT qu'on la lui présente, ou qu'il demande lui-même à la découvrir.", { accord }, ['accord']),
+  fn('save_prep_time', 'Note au bout de combien de temps une commande est prête, tel que le restaurant le dit.', { delai: { type: 'string', description: 'Court : « 30 min », « 1 h le midi »' } }, ['delai']),
+  fn('ask_app_permission', 'Envoie LA question fixe « seriez-vous intéressé par notre application ? » avec ses boutons. Une seule fois.'),
+  fn('present_app', "Envoie l'explication fixe de l'application, quand il vient de dire PAR ÉCRIT qu'elle l'intéresse, ou qu'il demande lui-même à la découvrir.", { accord }, ['accord']),
   fn('app_interested', "Il veut essayer l'application déjà présentée : passe la main à l'agent qui le guide."),
-  fn('ask_menu_logo_permission', "Il ne veut pas de l'application : envoie LA question fixe « autorisez-vous votre menu et votre logo ? » avec ses boutons. Une seule fois."),
+  fn('ask_menu_logo_permission', "Il ne veut pas de l'application : envoie LA question fixe « d'accord pour votre nom, votre logo et votre menu ? » avec ses boutons. Une seule fois."),
   fn('record_menu_logo_permission', 'Il vient de répondre PAR ÉCRIT à la question sur son menu et son logo : enregistre ce qu’il autorise.', { menu: { type: 'boolean' }, logo: { type: 'boolean' }, accord }, ['menu', 'logo', 'accord']),
   fn('stop_contact', "Il refuse, est agacé ou ne veut plus de messages : arrête tout, définitivement. N'écris rien ensuite.", { raison: { type: 'string' } }, ['raison']),
   fn('alert_admin', "Prévient l'équipe Yaammoo : il veut parler à une personne, ou pose une question à laquelle tu ne peux pas répondre.", { resume: { type: 'string' } }, ['resume']),
@@ -50,7 +51,13 @@ const handlers = {
     const after = { ...before, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) };
     if (outreach.hasAddress(after)) patch.locationOkAt = new Date().toISOString();
     await repos.waOutreach.update(ctx.phone, patch);
-    return { ok: true, adresse: outreach.place(after), ...(outreach.hasAddress(after) ? {} : { info: 'Il manque le quartier ou un repère : demande-le.' }) };
+    return { ok: true, adresse: outreach.place(after), ...(outreach.hasAddress(after) ? {} : { info: 'Quartier inconnu : tu peux le demander une fois, légèrement, sans insister.' }) };
+  },
+  save_prep_time: async (ctx, { delai }) => {
+    const prepTime = clean(delai, 80);
+    if (!prepTime) return { error: 'delai requis.' };
+    await repos.waOutreach.update(ctx.phone, { prepTime });
+    return { ok: true };
   },
   save_pickup: async (ctx, { possible }) => {
     await repos.waOutreach.update(ctx.phone, { pickupOk: possible === true });

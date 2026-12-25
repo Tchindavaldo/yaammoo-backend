@@ -37,6 +37,8 @@ exports.stateOf = c => ({
   adresseConfirmeeParLui: !!c.locationOkAt,
   autresPointsDeVente: c.outlets,
   livreurPeutRecuperer: c.pickupOk,
+  delaiPreparation: c.prepTime,
+  prochaineEtape: texts.nextStep(c),
   accordPresentation: !!c.appConsentAt,
   presentationApplication: c.appPresentedAt ? 'faite' : c.appAskedAt ? 'demandée' : 'pas encore demandée',
   essaieApplication: c.status === 'app',
@@ -86,11 +88,11 @@ const blocker = async c => {
 
 /**
  * Prépare un envoi, sans rien envoyer : destinataires retenus (dans le plafond), ouverture de
- * chacun, exclus avec leur raison. `ouverture` absente : « menu » si l'adresse est connue
- * (à confirmer ensuite), « adresse » sinon.
+ * chacun, exclus avec leur raison. `ouverture` absente : « retrait » (notre livreur peut-il
+ * récupérer sur place, et où), première question du déroulé guidé.
  */
 exports.planSend = async ({ phones, cible, quartier, ouverture, max }) => {
-  if (ouverture && !texts.OPENINGS[ouverture]) return { error: 'ouverture : menu ou adresse.' };
+  if (ouverture && !texts.OPENINGS[ouverture]) return { error: `ouverture : ${Object.keys(texts.OPENINGS).join(' ou ')}.` };
   const all = await repos.waOutreach.list();
   let wanted;
   if (Array.isArray(phones) && phones.length) {
@@ -111,7 +113,7 @@ exports.planSend = async ({ phones, cible, quartier, ouverture, max }) => {
     const why = c.unknown ? 'pas dans la liste (outreach_add)' : await blocker(c);
     if (why) excluded.push(`${c.name || c.phone} : ${why}`);
     else if (recipients.length >= limit) later += 1;
-    else recipients.push({ phone: c.phone, name: label(c), opening: ouverture || (hasAddress(c) ? 'menu' : 'adresse') });
+    else recipients.push({ phone: c.phone, name: label(c), opening: ouverture || texts.DEFAULT_OPENING });
   }
   if (!recipients.length) {
     if (later) return { error: `Plafond du jour atteint (${dailyCap} premiers messages par jour) : ${later} restaurant(s) attendent demain.` };
@@ -167,7 +169,13 @@ exports.sendFirst = async (recipients, adminPhone) => {
       skipped.push(`${r.name} : envoi refusé (${error})`);
     }
   }
-  return [`${sent.length} message(s) parti(s)${sent.length ? ` : ${sent.join(', ')}` : ''}.`, skipped.length ? `Non envoyés : ${skipped.join(' ; ')}.` : '', sent.length ? 'Je vous transmets chaque réponse avec des propositions : rien ne repart sans votre validation.' : ''].filter(Boolean).join('\n');
+  return [
+    `${sent.length} message(s) parti(s)${sent.length ? ` : ${sent.join(', ')}` : ''}.`,
+    skipped.length ? `Non envoyés : ${skipped.join(' ; ')}.` : '',
+    sent.length ? 'Je vous transmets chaque réponse avec des propositions : rien ne repart sans votre validation.' : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 };
 
 /** Premier message accepté puis non livré par Meta : l'administrateur le sait. */
@@ -205,7 +213,8 @@ const progress = c => {
     c.locationOkAt ? `adresse : ${place(c)}` : 'adresse à confirmer',
     c.outlets ? `autres points de vente : ${c.outlets}` : null,
     c.pickupOk === true ? 'notre livreur peut récupérer' : c.pickupOk === false ? 'pas de récupération par notre livreur' : null,
-    c.status === 'app' ? "essaie l'application" : c.appConsentAt ? 'application présentée' : c.appAskedAt ? "présentation de l'application demandée" : null,
+    c.prepTime ? `commande prête en : ${c.prepTime}` : null,
+    c.status === 'app' ? "essaie l'application" : c.appPresentedAt ? 'application expliquée' : c.appConsentAt ? "intéressé par l'application" : c.appAskedAt ? 'application proposée' : null,
     c.menuConsentAt || c.logoConsentAt ? `accord : ${[c.menuConsentAt && 'menu', c.logoConsentAt && 'logo'].filter(Boolean).join(' et ')}` : c.mediaAskedAt ? 'accord menu et logo demandé' : null,
   ]
     .filter(Boolean)
@@ -233,7 +242,7 @@ exports.report = async (phone, drafts = null) => {
     const wait = !c.stoppedAt && c.mode === 'manual' ? draftText(c, drafts) : '';
     // Conversation longue : ses derniers messages d'abord, les propositions ne sont jamais coupées.
     while (lines.length > 1 && lines.join('\n').length > 1200) lines.shift();
-    await tellAdmin(c, `${label(c)} a répondu.\n\n${lines.join('\n')}\n\nPoint : ${progress(c)}.\nNuméro : ${phone}${wait}`);
+    await tellAdmin(c, `${label(c)} a répondu.\n\n${lines.join('\n')}\n\nPoint : ${progress(c)}.${c.stoppedAt ? '' : `\nProchaine étape : ${texts.nextStep(c).replace(/ \(question \w+\)/g, '')}.`}\nNuméro : ${phone}${wait}`);
     await repos.waOutreach.update(phone, { reportedAt: rows[rows.length - 1].createdAt });
   } catch (e) {
     console.error(`❌ [DEMARCHAGE] compte rendu ${phone} : ${e.message}`);
@@ -261,7 +270,7 @@ exports.askApp = async c => {
   if (c.appConsentAt) return { error: "Il a déjà accepté la présentation de l'application." };
   if (c.appAskedAt) return { error: 'Question déjà posée : ne pas insister.' };
   const r = await buttons(c.phone, texts.APP_QUESTION, [
-    ['ot_app_yes', 'Oui, présentez'],
+    ['ot_app_yes', "Oui, ça m'intéresse"],
     ['ot_app_no', 'Non merci'],
   ]);
   if (r.ok) await repos.waOutreach.update(c.phone, { appAskedAt: nowIso() });
