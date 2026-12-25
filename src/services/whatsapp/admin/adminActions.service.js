@@ -278,7 +278,13 @@ exports.propose = async ({ phone, action, params, message }) => {
     `Action admin ${pending.id}`,
     'ai'
   );
-  return r.ok ? { ok: true, actionId: pending.id } : { error: "L'envoi de la demande de confirmation a échoué." };
+  if (!r.ok) return { error: "L'envoi de la demande de confirmation a échoué." };
+  // Texte corrigé pour le même restaurant : l'ancienne version ne peut plus partir.
+  if (action === 'outreach_reply') {
+    const older = (await repos.waAdminActions.openByPhone(phone)).filter(a => a.id !== pending.id && a.action === action && a.params?.phone === pending.params?.phone);
+    for (const a of older) await repos.waAdminActions.resolveIfOpen(a.id, 'cancelled');
+  }
+  return { ok: true, actionId: pending.id };
 };
 
 /** Exécute une action confirmée (close AVANT d'agir : une double confirmation n'exécute qu'une fois). */

@@ -8,7 +8,7 @@ const { fn } = require('../ai/agentLoop');
 const { sendText } = require('../merchantChannel');
 const { windowOpen } = require('./adminAlerts.service');
 const outreach = require('../outreach/outreach.service');
-const { isPitch, norm, QUESTIONS } = require('../outreach/outreachTexts');
+const { isPitch, norm, nextStep, readable, QUESTIONS, PREP_QUESTION } = require('../outreach/outreachTexts');
 
 const when = iso => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Douala', dateStyle: 'short', timeStyle: 'short' }) : null);
 const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
@@ -42,6 +42,26 @@ const find = async ref => {
           .join(', ')}.`
       : `Restaurant « ${ref} » introuvable (outreach_list, ou outreach_add).`,
   };
+};
+
+/** Restaurants qui ont répondu (3 derniers jours) : derniers messages et point, dans l'état du super agent. */
+exports.inProgress = async () => {
+  const sinceIso = new Date(Date.now() - 3 * 864e5).toISOString();
+  const list = (await repos.waOutreach.list()).filter(c => c.firstSentAt && !c.stoppedAt && !['to_contact', 'failed'].includes(c.status));
+  const out = [];
+  for (const c of list.slice(0, 40)) {
+    const rows = await repos.waConversations.listByPhone(c.phone, { sinceIso, limit: 8 });
+    if (!rows.some(m => m.direction === 'in')) continue;
+    out.push({
+      restaurant: c.name,
+      telephone: c.phone,
+      dejaSu: outreach.progress(c),
+      prochaineEtape: nextStep(c),
+      derniersMessages: rows.map(m => `${m.direction === 'in' ? 'lui' : 'nous'} : ${readable(m.body).slice(0, 300)}`),
+    });
+    if (out.length === 12) break;
+  }
+  return out;
 };
 
 exports.definitions = [
@@ -242,7 +262,11 @@ exports.actions = {
 
 /** Consignes ajoutées au message système du super agent. */
 exports.RULES = `- Démarcher des restaurants : c'est l'administrateur qui décide de tout, rien n'est automatique et il n'y a pas de limite par jour (il veut tous les faire le même jour : cible "tous", sans discuter). « démarche / contacte les restaurants (de tel quartier, sans adresse, tels noms, tous) » = outreach_list, puis propose_admin_action outreach_send { phones? | cible?: "sans_adresse" | "avec_adresse" | "tous", quartier?, ouverture?: "retrait" | "menu", max? }. ouverture absente = « retrait » : salutation, notre livreur peut-il récupérer une commande sur place, et dans quel quartier. « menu » (quel est le menu du jour) seulement s'il le demande. Yaammoo lui montre la liste complète avant les boutons ; n'envoie jamais sans son ordre.
-- Un restaurant répond : l'administrateur reçoit son message avec des réponses proposées, numérotées ; rien n'est parti. « la 1 », « envoie la deuxième » = propose_admin_action outreach_reply { restaurant, text } avec le texte EXACT de cette proposition, sans les guillemets, prise dans le compte rendu dont il parle (plusieurs restaurants en attente et doute sur lequel : demande-lui le nom). S'il la corrige, applique sa correction. S'il dicte, SES mots, sans rien ajouter. S'il veut d'autres idées, propose-les ici et attends son choix. Il voit toujours le texte exact et confirme avant l'envoi.
+- Un restaurant répond : l'administrateur reçoit son message avec des réponses proposées, numérotées ; rien n'est parti. « la 1 », « envoie la deuxième » = propose_admin_action outreach_reply { restaurant, text } avec le texte EXACT de cette proposition, sans les guillemets, prise dans le compte rendu dont il parle (plusieurs restaurants en attente et doute sur lequel : demande-lui le nom). S'il la corrige : garde la proposition qu'il a choisie, change SEULEMENT ce qu'il demande, et appelle propose_admin_action tout de suite avec le texte corrigé. S'il dicte, SES mots, fautes de frappe corrigées, sans rien ajouter. S'il veut d'autres idées, propose-les ici et attends son choix.
+- Pour un restaurant, ne demande JAMAIS par écrit « Souhaitez-vous que je l'envoie ? » : propose_admin_action montre déjà le texte exact et les boutons Confirmer / Annuler. Une nouvelle version annule la précédente.
+- Qui fait quoi : NOUS passons la commande, le RESTAURANT la prépare, NOTRE livreur va la chercher chez lui. Le restaurant n'envoie jamais de livreur. Question du délai, mot pour mot : « ${PREP_QUESTION} »
+- Une correction porte sur le restaurant dont le nom est en tête du message cité, et sur le sujet de ce message : une question sur l'adresse reste une question sur l'adresse, ne la remplace pas par une autre étape. Ses messages sont tapés vite ou dictés : cherche le sens, et si tu ne comprends pas, pose UNE question courte au lieu de deviner.
+- Avant d'écrire à un restaurant, lis demarchageEnCours (état ci-dessous) : ce qu'il a déjà dit ne se redemande pas. Si l'administrateur croit qu'une information manque alors qu'elle y est, dis-le-lui en citant le message du restaurant. Pas de « Bonjour » dans une conversation déjà commencée.
 - Déroulé d'une conversation, une étape à la fois : 1. récupération sur place par notre livreur, et quartier (sans insister) ; 2. au bout de combien de temps une commande est prête ; 3. proposer l'application ; 4. s'il n'est pas intéressé, option de secours : son nom, son logo et son menu, commandes transmises sur WhatsApp. L'administrateur peut sauter une étape ou discuter.
 - Proposition entre parenthèses (proposer l'application, option de secours…) = message fixe, au lieu de text : outreach_reply { restaurant, question: "application" (proposer l'application) | "presentation" (expliquer comment elle marche ; s'il s'est dit intéressé par écrit, ajoute accord = ses mots exacts) | "essai" (il veut l'installer) | "menu_logo" (option de secours : nom, logo et menu) }. Il accepte par écrit pour son menu ou son logo : outreach_consent { restaurant, menu, logo, accord: ses mots exacts }.
 - outreach_guide mode auto (l'agent répond seul à ce restaurant) : SEULEMENT s'il le demande clairement ; ne le propose jamais. Une orientation pour les réponses proposées (« parle-lui d'abord du livreur ») : outreach_guide consigne.

@@ -18,7 +18,7 @@ const RULES = `Un restaurant du Cameroun répond sur WhatsApp à Yaammoo, un ser
 
 Déroulé, dans cet ordre, une étape à la fois. « prochaineEtape » dit où on en est (ce qu'il vient d'écrire peut déjà y répondre : passe alors à la suivante) :
 1. Notre livreur peut-il venir récupérer une commande sur place ? Si oui, dans quelle ville et quel quartier. Reste léger : un quartier suffit, ne demande pas plus d'une fois et n'insiste jamais sur l'emplacement ; sans réponse, passe à la suite.
-2. Si nous passons une commande, au bout de combien de temps est-elle prête, pour envoyer le livreur ? (Inutile s'il refuse la récupération.)
+2. Délai de préparation (inutile s'il refuse la récupération). Recopie cette question mot pour mot, après un mot court comme « C'est noté. » : « ${texts.PREP_QUESTION} » C'est NOUS qui passons la commande et NOTRE livreur qui vient : le restaurant n'envoie personne.
 3. question « application » : lui proposer d'intégrer son restaurant dans notre application. Intéressé : question « presentation », puis question « essai » s'il veut l'installer.
 4. SEULEMENT s'il n'est pas intéressé par l'application, option de secours : question « menu_logo » (utiliser son nom, son logo et son menu ; commandes transmises sur WhatsApp).
 5. Accord obtenu à l'étape 4 : lui demander son menu avec les prix et une photo du logo.
@@ -27,7 +27,7 @@ S'il pose une question ou veut discuter, réponds-lui d'abord : le déroulé rep
 Règles des réponses :
 - La première fait avancer à la prochaine étape, après un mot sur ce qu'il vient de dire. Une autre répond seulement à ce qu'il dit, sans nouvelle question.
 - 2 ou 3 réponses vraiment différentes, la meilleure en premier. Chacune est SOIT un texte complet prêt à envoyer, SOIT une question fixe (application, presentation, essai, menu_logo) que Yaammoo rédige.
-- Texte : français simple, une à trois phrases courtes, vouvoiement, pas d'emoji. Une seule question par réponse.
+- Texte : français simple, une à trois phrases courtes, vouvoiement, pas d'emoji. « Bonjour » seulement si nous ne l'avons pas encore dit : le premier message le disait déjà, sauf si lui vient de saluer. Une seule question par réponse.
 - Écris naturellement, comme dans une conversation normale : pas de présentation d'assistant, pas de « répondez STOP ». L'administrateur valide chaque message : c'est l'équipe Yaammoo qui écrit. Si le restaurant demande qui écrit, réponds « l'équipe Yaammoo, nous commandons des repas pour nos clients ». N'invente ni prénom ni identité, et n'affirme rien de faux s'il demande si c'est un robot.
 - Avant son accord (accordPresentation), aucun texte ne parle de l'application, d'inscription ni d'avoir plus de clients : utilise la question fixe.
 - N'invente rien : ni commande en cours, ni prix, ni date, ni promesse. Ne dis jamais que son menu ou son logo est affiché.
@@ -100,7 +100,7 @@ const saveFacts = async (phone, a) => {
 
 /**
  * Propose des réponses au dernier message du restaurant. Ne lève jamais et n'envoie rien.
- * Renvoie { replies: [{ text } | { question }], consent } ou null (modèle indisponible).
+ * Renvoie { replies: [{ text } | { question }], consent } ou null.
  */
 exports.draft = async (phone, ai) => {
   try {
@@ -117,12 +117,18 @@ exports.draft = async (phone, ai) => {
       if (a) {
         await saveFacts(phone, a);
         const consent = typeof a.accordEcrit === 'string' && (await outreach.quoted(phone, a.accordEcrit)) ? a.accordEcrit.trim().slice(0, 300) : null;
-        return { replies: usable(c, a.reponses, consent), consent };
+        const replies = usable(c, a.reponses, consent);
+        // Rien d'utilisable : la question de la prochaine étape, d'après ce qui vient d'être enregistré.
+        const fallback = replies.length ? null : texts.defaultReply((await repos.waOutreach.get(phone)) || c);
+        return { replies: fallback ? [fallback] : replies, consent };
       }
       console.warn(`⚠️ [DEMARCHAGE] ${phone} : pas de réponse proposée (${r.error || 'outil non appelé'})`);
     }
   } catch (e) {
     console.error(`❌ [DEMARCHAGE] réponses proposées ${phone} : ${e.message}`);
   }
-  return null;
+  // Modèle indisponible : la question de la prochaine étape, sans interprétation de son message.
+  const c = await repos.waOutreach.get(phone).catch(() => null);
+  const reply = c && texts.defaultReply(c);
+  return reply ? { replies: [reply], consent: null } : null;
 };
