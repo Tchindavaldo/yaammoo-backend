@@ -118,7 +118,9 @@ La boutique reste en mode relais, mais l'`alias` est d'abord le **vrai nom** du 
 `relay_create`, `relay_menu`, puis `relay_confirm { boutique }` : message fixe
 (`outreachTexts.shopReady`) avec le lien (`settings_app.shop_link_base_url` + id, défaut dans
 `settings.keys.js`), les commandes sur WhatsApp et le paiement Mobile Money quand il confirme une
-commande ; boutons Oui / Non. Refusé sans plat créé, hors fenêtre de 24 h, ou si l'accord est déjà donné.
+commande ; boutons Oui / Non. Refusé sans plat créé, ou si l'accord est déjà donné. Hors fenêtre de 24 h : même
+demande par le modèle `yam_relais_boutique_prete` (`outreachTexts.SHOP_TEMPLATE`, soumis par
+`scripts/submit-outreach-template.js`), refusée tant que Meta ne l'a pas approuvé.
 
 - Tant qu'il n'a pas donné son accord (`menu_consent_at`), le démarchage garde la conversation
   (réponses validées par l'administrateur), sauf commande en cours : `relay/relayOwner.js`.

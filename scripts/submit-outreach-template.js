@@ -7,12 +7,19 @@
 const wa = require('../src/services/whatsapp/whatsappModule.client');
 const { getOutreachSettings } = require('../src/services/settings/settings.service');
 const { templateState } = require('../src/services/whatsapp/outreach/outreach.service');
-const { OPENINGS } = require('../src/services/whatsapp/outreach/outreachTexts');
+const { OPENINGS, SHOP_TEMPLATE } = require('../src/services/whatsapp/outreach/outreachTexts');
 const relayOrders = require('../src/services/relay/relayOrders.service');
 
 const TEMPLATES = [
   ...Object.values(OPENINGS).map(o => ({ name: o.template, components: [{ type: 'BODY', text: o.text }] })),
   { name: relayOrders.TEMPLATE, components: [{ type: 'BODY', text: relayOrders.TEMPLATE_TEXT, example: { body_text: [['Commande n°DLA-MA2-0012 : 2X Poulet DG']] } }] },
+  {
+    name: SHOP_TEMPLATE.name,
+    components: [
+      { type: 'BODY', text: SHOP_TEMPLATE.text, example: { body_text: [['Chez Marie', 'https://yaammoo.rauval.com/shop/exemple']] } },
+      { type: 'BUTTONS', buttons: SHOP_TEMPLATE.buttons.map(text => ({ type: 'QUICK_REPLY', text })) },
+    ],
+  },
 ];
 
 (async () => {

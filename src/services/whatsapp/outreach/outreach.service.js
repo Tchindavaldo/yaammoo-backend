@@ -180,6 +180,12 @@ exports.sendFirst = async (recipients, adminPhone) => {
 
 /** Premier message accepté puis non livré par Meta : l'administrateur le sait. */
 const onFailed = async event => {
+  if (event.reference?.startsWith(SHOP_REF)) {
+    const asked = await repos.waOutreach.get(event.reference.slice(SHOP_REF.length));
+    if (!asked) return false;
+    await tellAdmin(asked, `${label(asked)} n'a pas reçu la demande d'accord pour sa boutique. Meta répond : ${`${event.error?.code || ''} ${event.error?.message || 'erreur inconnue'}`.trim()}.`);
+    return true;
+  }
   if (!event.reference?.startsWith(REF)) return false;
   const c = await repos.waOutreach.get(event.reference.slice(REF.length));
   if (!c) return false;
@@ -332,6 +338,16 @@ exports.askShop = async (c, body) => {
     ['ot_media_yes', "Oui, d'accord"],
     ['ot_media_no', 'Non'],
   ]);
+  if (r.ok) await repos.waOutreach.update(c.phone, { mediaAskedAt: nowIso(), status: 'talking' });
+  return sentOr(r);
+};
+
+const SHOP_REF = 'otshop_';
+/** Même demande, fenêtre de 24 h fermée : modèle Meta approuvé (relay_confirm). */
+exports.askShopTemplate = async (c, name, link) => {
+  if (c.menuConsentAt) return { error: 'Il a déjà donné son accord.' };
+  const template = { name: texts.SHOP_TEMPLATE.name, language: 'fr', bodyParams: [name, link], buttons: ['ot_media_yes', 'ot_media_no'].map(a => ({ payload: `${c.phone}:${a}` })) };
+  const r = await send({ to: c.phone, type: 'template', reference: `${SHOP_REF}${c.phone}`, template }, 'Boutique prête (modèle)', 'ai');
   if (r.ok) await repos.waOutreach.update(c.phone, { mediaAskedAt: nowIso(), status: 'talking' });
   return sentOr(r);
 };

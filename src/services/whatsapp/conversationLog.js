@@ -18,6 +18,7 @@ const TEMPLATE_LABEL = {
   yam_menu_du_jour: 'Menu du jour à confirmer (boutique ; bouton Voir mon menu)',
   yam_marchand_invitation: 'Invitation à créer sa boutique (prénom)',
   yam_alerte_admin: 'Alerte aux administrateurs (qui, problème ; bouton Voir)',
+  yam_relais_boutique_prete: "Boutique prête, demande d'accord au restaurant (boutique, lien ; boutons Oui / Non)",
   yam_relais_menu_jour: 'Bonjour, quel est le menu du jour ?',
   yam_demarchage_livreur: 'Bonjour. Si nous passons une commande chez vous, est-ce que notre livreur peut venir la récupérer sur place ? Si oui, vous êtes dans quelle ville et quel quartier ?',
 };

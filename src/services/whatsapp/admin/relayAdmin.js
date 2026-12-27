@@ -5,7 +5,7 @@
 // Fusionnées dans adminActions.service.js. Doc : architecture/relay-shops.md.
 const repos = require('../../../repositories');
 const { getAiSettings, getSettings, KEYS } = require('../../settings/settings.service');
-const { norm, shopReady } = require('../outreach/outreachTexts');
+const { norm, shopReady, shopTemplateText, SHOP_TEMPLATE } = require('../outreach/outreachTexts');
 const { readReceivedMenu, receivedPages, distinctive, isNameWord } = require('../../relay/receivedMenu.service');
 const { typeOf, countText } = require('../../relay/menuSorting');
 const { isPackaging } = require('../../relay/packaging');
@@ -69,9 +69,13 @@ const readyShop = async (relay, ref) => {
   if (contact.menuConsentAt) return { error: `${contact.name} a déjà donné son accord.` };
   const shop = await repos.fastfoods.getById(relay.fastFoodId).catch(() => null);
   if (!shop || !(await repos.menus.getByFastFood(relay.fastFoodId)).length) return { error: "Sa boutique n'a pas encore de plat : crée-les d'abord (relay_menu)." };
-  if (!(await require('./adminAlerts.service').windowOpen(contact.phone))) return { error: `${contact.name} n'a pas écrit depuis 24 h : WhatsApp refuse un message libre.` };
   const settings = await getSettings();
-  return { relay, contact, body: shopReady(shop.name, `${settings[KEYS.SHOP_LINK_BASE_URL]}${relay.fastFoodId}`) };
+  const link = `${settings[KEYS.SHOP_LINK_BASE_URL]}${relay.fastFoodId}`;
+  if (await require('./adminAlerts.service').windowOpen(contact.phone)) return { relay, contact, body: shopReady(shop.name, link) };
+  // Fenêtre de 24 h fermée : seul un modèle approuvé sur le numéro qui lui a écrit peut partir.
+  const { status } = await require('../outreach/outreach.service').templateState(SHOP_TEMPLATE.name, contact.channel);
+  if (status !== 'APPROVED') return { error: `${contact.name} n'a pas écrit depuis 24 h : WhatsApp refuse un message libre, et le modèle ${SHOP_TEMPLATE.name} n'est pas encore approuvé (${status || 'état illisible'}). Il peut aussi nous écrire en premier.` };
+  return { relay, contact, body: shopTemplateText(shop.name, link), template: { name: shop.name, link } };
 };
 
 exports.actions = {
@@ -196,14 +200,15 @@ exports.actions = {
     check: async p => {
       const x = await readyShop(await relayOf(p.boutique), p.boutique);
       if (x.error) return x;
-      return { detail: `Message pour ${x.contact.name} (${x.contact.phone}) :\n${x.body}`, summary: `Envoyer à ${x.contact.name} le lien de sa boutique et lui demander de confirmer`, params: { fastFoodId: x.relay.fastFoodId, body: x.body } };
+      return { detail: `Message pour ${x.contact.name} (${x.contact.phone}) :\n${x.body}`, summary: `Envoyer à ${x.contact.name} le lien de sa boutique et lui demander de confirmer${x.template ? ' (modèle WhatsApp, fenêtre de 24 h fermée)' : ''}${x.contact.mediaAskedAt ? '. Attention : cette demande lui a déjà été envoyée' : ''}`, params: { fastFoodId: x.relay.fastFoodId, body: x.body } };
     },
     run: async (p, admin) => {
       const x = await readyShop(await repos.relayShops.getByFastFood(p.fastFoodId));
       if (x.error) return `Non envoyé : ${x.error}`;
       if (x.body !== p.body) return 'Non envoyé : la boutique a changé depuis, redemandez-moi le message.';
       if (!x.contact.sentBy) await repos.waOutreach.update(x.contact.phone, { sentBy: admin });
-      const r = await require('../outreach/outreach.service').askShop(x.contact, p.body);
+      const outreach = require('../outreach/outreach.service');
+      const r = x.template ? await outreach.askShopTemplate(x.contact, x.template.name, x.template.link) : await outreach.askShop(x.contact, p.body);
       return r.ok ? `Message envoyé à ${x.contact.name}. Je vous transmets sa réponse ; s'il refuse, sa boutique est masquée.` : `Non envoyé : ${r.error}`;
     },
   },
@@ -212,5 +217,5 @@ exports.actions = {
 /** Consignes ajoutées au message système du super agent. */
 exports.RULES = `- Créer la boutique relais d'un restaurant démarché : c'est l'administrateur qui le décide, l'agent de démarchage ne fait que rapporter ses réponses. Ordre : relay_create, relay_menu, puis relay_confirm (lien et demande de confirmation). alias = le nom affiché aux clients : par défaut son VRAI nom (celui de la liste, sans le quartier), sauf si l'administrateur en donne un autre ; realName = son vrai nom. Livraison, horaires et délai : ne les demande PAS et ne les donne pas, la grille commune de la ville s'applique toute seule (cities = [ville], absente = Yaoundé). Changer un prix de livraison, l'express ou les créneaux : relay_grid, pour toutes les boutiques relais à la fois.
 - Son menu est déjà reçu (menuRecu dans demarchageEnCours) : après relay_create, relay_menu { boutique (alias ou numéro), seulement?: [rubriques ou plats à garder] } relit toutes ses photos et montre la liste avec les prix, puis les boutons. Ne recopie pas toi-même les plats. Chaque ligne est triée : plat (avec sa catégorie : Poulet, Burger, Pizza ou sa famille), boisson (soda, eau, jus, bière, thé, bubble tea : boissons de la boutique, proposées avec chaque plat) ou extra (frites, plantain, supplément, sauce : ajouté aux plats). Une boisson ou un accompagnement n'est JAMAIS un plat. S'il corrige une ligne, son type ou un prix : relay_menu { boutique, plats: [{ nom, type: 'plat' | 'boisson' | 'extra', categorie, prix: [{ prix, description }] }] } avec les SEULES lignes concernées.
-- « demande-lui de confirmer », « envoie-lui le lien » : relay_confirm { boutique } (texte fixe : lien, commandes sur WhatsApp, paiement Mobile Money quand il confirme la commande, notre livreur récupère). Son accord écrit : outreach_consent { restaurant, menu: true, accord }. Il refuse : sa boutique est masquée toute seule s'il clique Non ou écrit STOP ; sinon shop_visibility { hidden: true }.`;
+- « demande-lui de confirmer », « envoie-lui le lien » : relay_confirm { boutique } (texte fixe, par modèle si la fenêtre de 24 h est fermée : lien, commandes sur WhatsApp, paiement Mobile Money quand il confirme la commande, notre livreur récupère). Son accord écrit : outreach_consent { restaurant, menu: true, accord }. Il refuse : sa boutique est masquée toute seule s'il clique Non ou écrit STOP ; sinon shop_visibility { hidden: true }.`;
 exports.pageCount = pageCount;

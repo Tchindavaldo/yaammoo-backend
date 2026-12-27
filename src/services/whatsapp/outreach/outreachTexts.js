@@ -27,6 +27,13 @@ exports.MEDIA_THANKS = "Merci, c'est noté. Pouvez-vous m'envoyer votre menu ave
 /** Boutique relais déjà créée à son nom : lien, fonctionnement, demande de confirmation (relay_confirm). */
 exports.shopReady = (name, link) =>
   `Bonjour. Nous avons préparé la boutique « ${name} » dans notre application Yaammoo, avec votre menu et vos prix. Vous pouvez la voir ici :\n${link}\n\nDès qu'un client commande, nous vous transmettons la commande ici, sur WhatsApp. Quand vous la confirmez, nous vous payons directement par Mobile Money, puis notre livreur passe la récupérer. Vous n'avez rien à installer.\n\nÊtes-vous d'accord ? S'il y a une erreur, dites-le-nous et nous la corrigeons. Si vous n'êtes pas d'accord, nous retirons la boutique.`;
+/** Même demande quand sa fenêtre de 24 h est fermée : modèle Meta ({{1}} = boutique, {{2}} = lien), boutons Oui / Non. */
+exports.SHOP_TEMPLATE = {
+  name: 'yam_relais_boutique_prete',
+  text: "Bonjour. Suite à notre échange sur WhatsApp, votre boutique « {{1}} » est prête dans notre application Yaammoo, avec votre menu et vos prix. Vous pouvez la voir ici : {{2}} . Les commandes vous arrivent sur WhatsApp, nous vous payons par Mobile Money quand vous les confirmez, puis notre livreur passe. Êtes-vous d'accord ? Sinon, nous retirons la boutique.",
+  buttons: ["Oui, d'accord", 'Non'],
+};
+exports.shopTemplateText = (name, link) => exports.SHOP_TEMPLATE.text.replace('{{1}}', () => name).replace('{{2}}', () => link);
 exports.APP_NEXT = 'Parfait. Avez-vous un téléphone Android ou un iPhone ?';
 
 /** Délai de préparation : phrase fixe, les modèles inversaient le sens (« quand envoyez-vous le livreur ? », vécu le 25/12/2026). */
