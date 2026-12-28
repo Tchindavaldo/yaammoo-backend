@@ -52,8 +52,11 @@ une base **par son id de projet**, jamais par son nom.
 Si une de ces actions est vraiment nécessaire, **l'utilisateur la fait lui-même**
 dans le dashboard Supabase.
 
-**Hors API de gestion** (commande qui vise la prod par la machine Fly prod, le
-stockage, un script lancé avec les clés de la machine) : ces règles de l'API ne
+**Machine Fly : INTERDITE** (R27) : aucune commande, aucun script, aucun envoi de
+fichier exécuté sur une machine Fly du backend, prod ou test, même en lecture.
+
+**Hors API de gestion** (commande qui vise la prod autrement, ex. le
+stockage) : ces règles de l'API ne
 s'appliquent pas ; le hook **demande la validation de l'utilisateur à chaque
 appel**, et refuse seulement les suppressions (`DELETE`, `.remove(`, `DROP`,
 `TRUNCATE`, bucket vidé). Une commande qui ne vise **que** la base de test

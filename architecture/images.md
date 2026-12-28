@@ -22,6 +22,8 @@ dans `image_trash`.
   (`settings_app`, **60** par défaut, modifiable à chaud), par
   `purgeImageTrash` dans le job `utils/fastfoodPurgeJob.js` (même cadence
   `fastfood_purge_interval_ms`).
+- **Image partagée** (28/12/2026) : juste avant l'effacement, une image encore utilisée par un
+  plat ou un logo (`menus.isImageUsed`, `fastfoods.isImageUsed`) est gardée et sort de la corbeille.
 - Seules les URL du storage du projet courant sont concernées : une image
   hébergée ailleurs (ex. ancien projet) n'est jamais effacée.
 

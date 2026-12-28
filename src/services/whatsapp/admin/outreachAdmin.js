@@ -92,8 +92,8 @@ exports.definitions = [
   ),
   fn(
     'outreach_guide',
-    "Règle l'agent de démarchage pour UN restaurant : mode manuel (par défaut : il propose des réponses, rien ne part sans validation) ou auto (il répond seul, SEULEMENT si l'administrateur le demande clairement), et consigne à suivre.",
-    { restaurant: phoneParam, mode: { type: 'string', enum: ['auto', 'manuel'] }, consigne: { type: 'string', description: 'Consigne en une phrase ; chaîne vide = effacer' } },
+    "Règle l'agent de démarchage pour UN restaurant : mode manuel (il propose des réponses, rien ne part sans validation), et consigne à suivre. Mode auto : propose_admin_action outreach_auto.",
+    { restaurant: phoneParam, mode: { type: 'string', enum: ['manuel'] }, consigne: { type: 'string', description: 'Consigne en une phrase ; chaîne vide = effacer' } },
     ['restaurant']
   ),
 ];
@@ -159,7 +159,9 @@ exports.handlers = {
     if (error) return { error };
     if (c.stoppedAt) return { error: `${c.name} a demandé l'arrêt : plus aucun message.` };
     const patch = {};
-    if (mode) patch.mode = mode === 'manuel' ? 'manual' : 'auto';
+    // Mode auto = messages envoyés sans validation : jamais sans son bouton Confirmer.
+    if (mode && mode !== 'manuel') return { error: 'Mode auto : propose_admin_action outreach_auto { restaurant }.' };
+    if (mode) patch.mode = 'manual';
     if (typeof consigne === 'string') patch.guidance = text(consigne, 500);
     if (!Object.keys(patch).length) return { error: 'mode ou consigne requis.' };
     await repos.waOutreach.update(c.phone, patch);
@@ -169,6 +171,19 @@ exports.handlers = {
 
 /** Super-actions (adminActions.service) : rien ne part sans Confirmer. `detail` = message envoyé avant les boutons. */
 exports.actions = {
+  outreach_auto: {
+    check: async p => {
+      const { contact: c, error } = await find(p.restaurant);
+      if (error) return { error };
+      if (c.stoppedAt) return { error: `${c.name} a demandé l'arrêt : plus aucun message.` };
+      return { summary: `Laisser l'agent répondre SEUL à ${c.name} : ses messages partiront sans votre validation`, params: { phone: c.phone } };
+    },
+    run: async p => {
+      const c = await repos.waOutreach.update(p.phone, { mode: 'auto' });
+      return `L'agent répond maintenant seul à ${c?.name || p.phone}. Pour reprendre la main, dites « repasse en manuel ».`;
+    },
+  },
+
   outreach_send: {
     check: async p => {
       const { toE164 } = require('./recruit.service');
@@ -271,7 +286,8 @@ exports.RULES = `- Démarcher des restaurants : c'est l'administrateur qui déci
 - Avant d'écrire à un restaurant, lis demarchageEnCours (état ci-dessous) : ce qu'il a déjà dit ne se redemande pas. Si l'administrateur croit qu'une information manque alors qu'elle y est, dis-le-lui en citant le message du restaurant. Pas de « Bonjour » dans une conversation déjà commencée.
 - Déroulé d'une conversation, une étape à la fois : 1. récupération sur place par notre livreur, et quartier (sans insister) ; 2. au bout de combien de temps une commande est prête ; 3. proposer l'application ; 4. s'il n'est pas intéressé, option de secours : son nom, son logo et son menu, commandes transmises sur WhatsApp. L'administrateur peut sauter une étape ou discuter.
 - Proposition entre parenthèses (proposer l'application, option de secours…) = message fixe, au lieu de text : outreach_reply { restaurant, question: "application" (proposer l'application) | "presentation" (expliquer comment elle marche ; s'il s'est dit intéressé par écrit, ajoute accord = ses mots exacts) | "essai" (il veut l'installer) | "menu_logo" (option de secours : nom, logo et menu) }. Il accepte par écrit pour son menu ou son logo : outreach_consent { restaurant, menu, logo, accord: ses mots exacts }.
-- outreach_guide mode auto (l'agent répond seul à ce restaurant) : SEULEMENT s'il le demande clairement ; ne le propose jamais. Une orientation pour les réponses proposées (« parle-lui d'abord du livreur ») : outreach_guide consigne.
+- Tu peux proposer de toi-même un message à un restaurant quand il y en a un d'utile (il attend une réponse, une étape suit) : toujours par propose_admin_action, JAMAIS envoyé sans son Confirmer. Pas pendant qu'il fait autre chose (photos, réglages), ni si la fenêtre de 24 h est fermée : dans ces cas, n'en parle que s'il le demande. S'il répond qu'il ne l'a pas demandé : cancel_admin_action si besoin, et n'insiste pas.
+- outreach_auto { restaurant } (l'agent répond seul à ce restaurant, sans validation) : SEULEMENT s'il le demande clairement ; ne le propose jamais. Reprendre la main : outreach_guide mode manuel. Une orientation pour les réponses proposées (« parle-lui d'abord du livreur ») : outreach_guide consigne.
 - Restaurant arrêté (STOP ou refus) : plus aucun message. outreach_reopen { restaurant } seulement s'il a réécrit depuis.
 - « Le modèle est-il validé ? », « quel numéro écrit ? » : outreach_templates. Tout couper : réglage outreach_daily_cap à 0 (1000 = sans limite) ; numéro d'envoi : outreach_sender (main ou dedicated).
 ${RELAY_RULES}

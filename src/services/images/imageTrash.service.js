@@ -57,6 +57,11 @@ exports.purgeImageTrash = async () => {
   const errors = [];
   for (const item of expired) {
     try {
+      // Même fichier posé sur plusieurs plats (ou en logo) : gardé tant qu'il sert encore.
+      if ((await repos.menus.isImageUsed(item.url)) || (await repos.fastfoods.isImageUsed(item.url))) {
+        await repos.imageTrash.markRestoredByUrl(item.url);
+        continue;
+      }
       await deleteImageFromSupabase(item.url);
       await repos.imageTrash.markPurged(item.id);
       deleted++;
