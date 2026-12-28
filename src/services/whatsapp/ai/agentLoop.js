@@ -1,6 +1,7 @@
 // Boucle commune des agents IA WhatsApp (marchand : merchantAgent.service, livreur :
 // driverAgent.service) : modèle -> outils (6 tours max) -> réponse finale en message libre,
 // et file d'attente par numéro. Doc : architecture/whatsapp-ai.md.
+const repos = require('../../../repositories');
 const { chat } = require('../../ai/openrouter.client');
 const { sendText } = require('../merchantChannel');
 
@@ -22,9 +23,20 @@ const ask = async params => {
 };
 
 /**
+ * Aucune réponse du modèle : message de repli (texte ou fonction), et cause écrite dans
+ * app_errors (scope whatsapp_ai) : elle se retrouve sans les journaux du serveur.
+ */
+const giveUp = async ({ event, ctx, fallback, code, cause }) => {
+  console.warn(`⚠️ [AI] ${event.from} : ${cause}`);
+  if (!ctx.flags.replied) await sendText(event.from, typeof fallback === 'function' ? fallback() : fallback);
+  await repos.appErrors.record({ scope: 'whatsapp_ai', code, message: cause, context: { phone: event.from, messageId: event.messageId, type: event.type, repliEnvoye: !ctx.flags.replied } });
+};
+
+/**
  * Fait répondre le modèle à `messages` (système + historique) avec les outils `tools`
  * ({ definitions, run(ctx, name, args) }). Un outil qui a déjà écrit à l'interlocuteur pose
  * `ctx.flags.replied` : le message de repli n'est alors pas envoyé.
+ * `fallback` : texte de repli, ou fonction qui le renvoie.
  * `finalize(text)` (facultatif) : dernier contrôle avant l'envoi ; renvoie { text } à envoyer,
  * { error } (rendu au modèle, qui réécrit) ou { drop: true } (rien n'est envoyé).
  */
@@ -33,7 +45,7 @@ exports.converse = async ({ event, ctx, messages, tools, ai, fallback, finalize 
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const r = await ask({ models: ai.models, messages, tools: tools.definitions, timeoutMs: ai.timeoutMs });
     if (!r.ok) {
-      if (!ctx.flags.replied) await sendText(event.from, fallback);
+      await giveUp({ event, ctx, fallback, code: 'model_failed', cause: `modèle en échec après 2 essais : ${r.error}` });
       return;
     }
     const calls = r.message.tool_calls || [];
@@ -54,8 +66,7 @@ exports.converse = async ({ event, ctx, messages, tools, ai, fallback, finalize 
         await sendText(event.from, f.text, 'ai');
       } else if (!ctx.flags.replied) {
         // Réponse vide du modèle : jamais de silence, message de repli (vécu le 18/11/2026).
-        console.warn(`⚠️ [AI] ${event.from} : réponse vide (${r.model}), repli envoyé`);
-        await sendText(event.from, fallback);
+        await giveUp({ event, ctx, fallback, code: 'empty_reply', cause: `réponse vide après 2 essais (${r.model})` });
       }
       return;
     }
@@ -66,8 +77,7 @@ exports.converse = async ({ event, ctx, messages, tools, ai, fallback, finalize 
       messages.push({ role: 'tool', tool_call_id: call.id, name: call.function?.name, content: JSON.stringify(result) });
     }
   }
-  console.warn(`⚠️ [AI] ${event.from} : ${MAX_ROUNDS} tours sans réponse finale`);
-  if (!ctx.flags.replied) await sendText(event.from, fallback);
+  await giveUp({ event, ctx, fallback, code: 'too_many_rounds', cause: `${MAX_ROUNDS} tours sans réponse finale` });
 };
 
 /** Exécute un appel d'outil avec les `handlers` donnés. Renvoie toujours un objet (erreur comprise). */

@@ -6,6 +6,7 @@
 // Utilisé par adminAgent.service.js. Doc : architecture/whatsapp-ai.md.
 const repos = require('../../../repositories');
 const actions = require('./adminActions.service');
+const { checkText } = require('./adminMenuPhotos');
 const { norm, QUESTIONS } = require('../outreach/outreachTexts');
 
 const FAKE_RE =
@@ -28,7 +29,7 @@ const readProposal = async text => {
 
 /** Contrôle de la réponse finale du modèle (converse `finalize`) : aucune proposition sans vrais boutons. */
 exports.finalize = async (ctx, text) => {
-  if (ctx.flags.replied || !FAKE_RE.test(text)) return { text };
+  if (ctx.flags.replied || !FAKE_RE.test(text)) return checkText(ctx, text); // photos annoncées = photos posées
   const params = await readProposal(text);
   if (params) {
     const r = await actions.propose({ phone: ctx.phone, action: 'outreach_reply', params });

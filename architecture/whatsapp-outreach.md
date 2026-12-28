@@ -69,10 +69,10 @@ Statuts : `to_contact`, `contacted`, `talking`, `app`, `relay_ok`, `failed`, `st
 ## Pilotage par l'administrateur (`admin/outreachAdmin.js`)
 
 Lecture et réglage : `outreach_list`, `outreach_conversation`, `outreach_templates`, `outreach_add`,
-`outreach_guide` (mode auto ou manuel, consigne). Confirmées : `outreach_send`, `outreach_reply`
+`outreach_guide` (retour en mode manuel, consigne). Confirmées : `outreach_send`, `outreach_reply`
 (réponse choisie ou dictée, ou message fixe), `outreach_consent`, `outreach_reopen` (seulement si le
-restaurant a réécrit après son arrêt). Mode `auto` (l'agent répond seul à UN restaurant) : seulement
-s'il le demande clairement.
+restaurant a réécrit après son arrêt), `outreach_auto` (l'agent répond seul à UN restaurant :
+seulement s'il le demande clairement, et après Confirmer).
 
 Compte rendu (`outreach.report`) : tous les messages échangés depuis le dernier (`reported_at`), à
 l'administrateur qui a lancé l'envoi, mot pour mot (texte long : plusieurs messages). Sa fenêtre de
