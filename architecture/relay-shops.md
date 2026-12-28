@@ -25,6 +25,8 @@ Ce fichier couvre le **socle serveur** (chantier 1). Agent relais, commandes et 
 - Posée **à la lecture** sur chaque boutique relais de la ville (`fastfoods.repo`) : les zones
   enregistrées sur la boutique ne servent que si sa ville n'a pas de grille. Changer la grille
   change toutes les boutiques relais d'un coup (signal `fastfoodsChanged`).
+- Les départs qui ne sont pas après l'ouverture de la boutique (`openTime`) sont retirés pour elle seule
+  (`openSlots`) : ouverte à 11:00, elle n'a pas le départ de 10:00 (décision du 28/12/2026).
 - Modifiée par l'agent admin (`relay_grid`, avec Confirmer) ou `PATCH /settings/relay_delivery_grid`
   (type `grid`, contrôlé). Seul `delai` / `ouverture` / `fermeture` est recopié à la création.
 - **Prix** : composé comme chez une boutique qui livre elle-même (marge par palier, arrondi vers

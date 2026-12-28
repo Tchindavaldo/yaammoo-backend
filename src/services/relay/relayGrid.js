@@ -146,11 +146,28 @@ async function getRelayGrid() {
   return grid && !validateRelayGrid(grid) ? grid : DEFAULT_RELAY_GRID;
 }
 
-/** Boutique relais avec les zones de sa ville ; autre boutique, ou ville sans grille : inchangée. */
+const minutes = h => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(h || ''));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+/** Créneaux après l'ouverture de la boutique : rien n'est prêt avant. Aucun restant : grille entière. */
+function openSlots(creneaux, openTime) {
+  const open = minutes(openTime);
+  if (open === null) return creneaux;
+  const kept = creneaux.filter(h => minutes(h) > open);
+  return kept.length ? kept : creneaux;
+}
+
+/**
+ * Boutique relais avec les zones de sa ville, sans les départs d'avant son ouverture ;
+ * autre boutique, ou ville sans grille : inchangée.
+ */
 function applyRelayGrid(fastfood, grid) {
   if (fastfood?.relayShop !== true) return fastfood;
   const city = gridCity(grid, fastfood.cities);
-  return city ? { ...fastfood, ...zonesOf(grid[city]) } : fastfood;
+  if (!city) return fastfood;
+  return { ...fastfood, ...zonesOf({ ...grid[city], creneaux: openSlots(grid[city].creneaux, fastfood.openTime) }) };
 }
 
 module.exports = { DEFAULT_RELAY_GRID, validateRelayGrid, gridCity, zonesOf, getRelayGrid, applyRelayGrid, norm };
