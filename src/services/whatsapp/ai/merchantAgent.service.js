@@ -17,7 +17,6 @@ const tools = require('./agentTools');
 const { converse, enqueue } = require('./agentLoop');
 const seen = require('./seenMessages');
 const { registerAiButtons } = require('./pendingActions.service');
-const { registerVoiceNotes } = require('./voiceNotes');
 const { storeImage, waitImages, attachRecentImages } = require('./merchantImages');
 const { isAdminPhone } = require('../admin/adminAlerts.service');
 const handoff = require('./handoffTool');
@@ -106,6 +105,5 @@ exports.registerMerchantAgent = () => {
   onInbound(logInbound);
   registerAiButtons();
   onText(onMerchantText);
-  registerVoiceNotes(); // note vocale (boutique, livreur, admin) : transcrite puis confirmée (voiceNotes.js)
   onMedia(onMerchantImage);
 };

@@ -50,19 +50,8 @@ const ACTIONS = {
   // Démarchage des restaurants (migration 115) : premier message, message dicté, reprise.
   ...require('./outreachAdmin').actions,
 
-  // Premier message à un marchand sans boutique : texte montré, puis Confirmer.
-  recruit_invite: {
-    check: async p => {
-      const c = await require('./recruit.service').checkInvite(p);
-      if (c.error) return c;
-      const who = c.name ? `${c.name} (${c.phone})` : c.phone;
-      return { detail: `Message pour ${who} :\n${c.text}`, summary: `Envoyer ce premier message à ${who}, puis laisser l'agent des boutiques le guider`, params: { phone: c.phone, name: c.name } };
-    },
-    run: async (p, admin) => {
-      const r = await require('./recruit.service').invite({ ...p, adminPhone: admin });
-      return r.ok ? `Message envoyé à ${r.phone}. L'agent des boutiques prend la suite.` : `Non envoyé : ${r.error}`;
-    },
-  },
+  // Marchands invités : premier message, puis chaque réponse.
+  ...require('./recruitAdmin').actions,
 
   support_reply: {
     check: async p => {
@@ -259,8 +248,8 @@ exports.propose = async ({ phone, action, params, message }) => {
     'ai'
   );
   if (!r.ok) return { error: "L'envoi de la demande de confirmation a échoué." };
-  // Texte corrigé pour le même restaurant : l'ancienne version ne peut plus partir.
-  if (action === 'outreach_reply') {
+  // Texte corrigé pour le même restaurant ou marchand : l'ancienne version ne peut plus partir.
+  if (['outreach_reply', 'recruit_reply'].includes(action)) {
     const older = (await repos.waAdminActions.openByPhone(phone)).filter(a => a.id !== pending.id && a.action === action && a.params?.phone === pending.params?.phone);
     for (const a of older) await repos.waAdminActions.resolveIfOpen(a.id, 'cancelled');
   }

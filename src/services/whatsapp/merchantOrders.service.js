@@ -176,6 +176,10 @@ exports.registerMerchantOrderButtons = () => {
   require('./admin/adminAgent.service').registerAdminAgent();
   // STOP d'un restaurant démarché (migration 115) : avant tous les agents des marchands.
   require('./outreach/outreachAgent.service').registerOutreachStop();
+  // Marchand invité : fichiers originaux transmis à l'administrateur.
+  require('./admin/recruitAgent.service').registerRecruitForward();
+  // Notes vocales transcrites : avant les agents de démarchage et de recrutement, qui prennent tout autre média.
+  require('./ai/voiceNotes').registerVoiceNotes();
   // Agent relais (marchands des boutiques relais, migration 109) : après l'agent admin.
   require('../relay/relayAgent.service').registerRelayAgent();
   // Agent de démarchage (migration 115) : après l'agent relais, avant celui de recrutement.
