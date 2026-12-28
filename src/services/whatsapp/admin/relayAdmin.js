@@ -207,10 +207,41 @@ exports.actions = {
       return r.ok ? `Message envoyé à ${x.contact.name}. Je vous transmets sa réponse ; s'il refuse, sa boutique est masquée.` : `Non envoyé : ${r.error}`;
     },
   },
+
+  // Le gérant reprend sa boutique (décision du 28/12/2026) : boutique normale, livrée par lui.
+  relay_claim: {
+    check: async p => {
+      const { checkClaim } = require('../../relay/relayClaim.service');
+      const c = await checkClaim(await relayOf(p.boutique));
+      if (c.error) return c;
+      const { shop, relay } = c;
+      const lines = [
+        `Passage en pro de « ${shop.name} » :`,
+        `- les codes de connexion iront au ${relay.merchantPhone}, plus chez vous ;`,
+        '- les téléphones connectés pendant le relais sont déconnectés (en une heure au plus) ;',
+        '- nom, plats, photos et commandes passées sont gardés ;',
+        c.platformAll
+          ? '- livraison : Yaammoo, car la livraison Yaammoo est activée pour toutes les boutiques ;'
+          : "- livraison : le restaurant. Il doit entrer ses quartiers et ses prix dans l'application : avant cela, aucune livraison n'est possible ;",
+        "- il reçoit ses commandes dans l'application ; l'agent relais ne lui écrit plus.",
+        c.balance > 0 ? `Attention : le compte contient ${c.balance} F, que le gérant pourra retirer.` : '',
+        c.hidden ? 'Attention : la boutique est masquée aux clients et le restera (shop_visibility).' : '',
+      ].filter(Boolean);
+      return { detail: lines.join('\n'), summary: `Passer « ${shop.name} » en pro : le gérant (${relay.merchantPhone}) reprend sa boutique`, params: { fastFoodId: shop.id } };
+    },
+    run: async p => {
+      const r = await require('../../relay/relayClaim.service').claimRelayShop(p.fastFoodId);
+      if (!r.ok) return `Non fait : ${r.error}`;
+      const zones = r.platformAll ? '' : ', puis entre ses quartiers et ses prix de livraison';
+      const failed = r.failed.length ? `\nÀ refaire à la main : ${r.failed.join(', ')}.` : '';
+      return `« ${r.shop.name} » est en pro. Dites au gérant d'installer l'application : il se connecte avec ${r.relay.merchantPhone}, reçoit le code sur son WhatsApp${zones}. Je ne lui ai rien envoyé.${failed}`;
+    },
+  },
 };
 
 /** Consignes ajoutées au message système du super agent. */
 exports.RULES = `- Créer la boutique relais d'un restaurant démarché : c'est l'administrateur qui le décide, l'agent de démarchage ne fait que rapporter ses réponses. Ordre : relay_create, relay_menu, puis relay_confirm (lien et demande de confirmation). alias = le nom affiché aux clients : par défaut son VRAI nom (celui de la liste, sans le quartier), sauf si l'administrateur en donne un autre ; realName = son vrai nom. Livraison, horaires et délai : ne les demande PAS et ne les donne pas, la grille commune de la ville s'applique toute seule (cities = [ville], absente = Yaoundé). Changer un prix de livraison, l'express ou les créneaux : relay_grid, pour toutes les boutiques relais à la fois.
 - Son menu est déjà reçu (menuRecu dans demarchageEnCours) : après relay_create, relay_menu { boutique (alias ou numéro), seulement?: [rubriques ou plats à garder] } relit toutes ses photos et montre la liste avec les prix, puis les boutons. Ne recopie pas toi-même les plats. Chaque ligne est triée : plat (avec sa catégorie : Poulet, Burger, Pizza ou sa famille), boisson (soda, eau, jus, bière, thé, bubble tea : boissons de la boutique, proposées avec chaque plat) ou extra (frites, plantain, supplément, sauce : ajouté aux plats). Une boisson ou un accompagnement n'est JAMAIS un plat. S'il corrige une ligne, son type ou un prix : relay_menu { boutique, plats: [{ nom, type: 'plat' | 'boisson' | 'extra', categorie, prix: [{ prix, description }] }] } avec les SEULES lignes concernées.
-- « demande-lui de confirmer », « envoie-lui le lien » : relay_confirm { boutique } (texte fixe : lien, commandes sur WhatsApp, paiement Mobile Money quand il confirme la commande, notre livreur récupère). Son accord écrit : outreach_consent { restaurant, menu: true, accord }. Il refuse : sa boutique est masquée toute seule s'il clique Non ou écrit STOP ; sinon shop_visibility { hidden: true }.`;
+- « demande-lui de confirmer », « envoie-lui le lien » : relay_confirm { boutique } (texte fixe : lien, commandes sur WhatsApp, paiement Mobile Money quand il confirme la commande, notre livreur récupère). Son accord écrit : outreach_consent { restaurant, menu: true, accord }. Il refuse : sa boutique est masquée toute seule s'il clique Non ou écrit STOP ; sinon shop_visibility { hidden: true }.
+- « passe X en pro », « le gérant reprend sa boutique » : relay_claim { boutique (alias ou numéro) }. La boutique devient normale, livrée par le restaurant ; les codes de connexion vont à son numéro. Seulement quand l'administrateur le demande.`;
 exports.pageCount = pageCount;

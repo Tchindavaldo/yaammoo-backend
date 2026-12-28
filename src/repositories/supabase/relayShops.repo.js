@@ -54,7 +54,7 @@ exports.create = async ({ fastFoodId, merchantPhone, realName, createdBy }) => {
   return row(data);
 };
 
-/** Change le statut (alias | claimed). */
+/** Change le statut (alias | claimed). `claimed` : services/relay/relayClaim.service.js. */
 exports.setStatus = async (fastFoodId, status) => {
   const { error } = await supabase.from(TABLE).update({ status, updated_at: new Date().toISOString() }).eq('fastfood_id', fastFoodId);
   if (error) throw error;
