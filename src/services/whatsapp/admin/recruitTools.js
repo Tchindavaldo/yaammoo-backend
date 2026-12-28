@@ -1,4 +1,4 @@
-// Outils de l'agent de recrutement WhatsApp (marchand approché, sans boutique) : vidéos
+// Outils de l'agent de recrutement WhatsApp, en mode AUTO seulement (outreach_auto) : vidéos
 // d'installation, statut du marchand, alerte aux administrateurs. `ctx` = { phone, recruit, flags }.
 // Utilisé par admin/recruitAgent.service.js. Doc : architecture/whatsapp-ai.md.
 const repos = require('../../../repositories');

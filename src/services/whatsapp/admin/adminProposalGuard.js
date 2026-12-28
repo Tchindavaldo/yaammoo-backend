@@ -16,23 +16,26 @@ const QUOTE_RE = /«\s*([^»]+?)\s*»/g;
 /** Nom sans précision entre parenthèses : « Dolcezza (Bastos) » -> « dolcezza ». */
 const shortName = c => norm(String(c.name).replace(/\([^)]*\)/g, ' ')) || norm(c.name);
 
-/** Le message exact et le restaurant d'une proposition écrite en texte ; null si l'un des deux n'est pas certain. */
+/** Le message exact et son destinataire (restaurant ou marchand invité) d'une proposition écrite en texte ; null si l'un des deux n'est pas certain. */
 const readProposal = async text => {
   const quotes = [...text.matchAll(QUOTE_RE)].map(m => m[1].trim());
   if (quotes.length !== 1 || quotes[0].length < 10) return null;
   const around = ` ${norm(text.replace(QUOTE_RE, ' '))} `;
-  const named = (await repos.waOutreach.list()).filter(c => c.firstSentAt && !c.stoppedAt && around.includes(` ${shortName(c)} `));
-  if (named.length !== 1) return null;
+  const isNamed = c => c.name && around.includes(` ${shortName(c)} `);
+  const named = (await repos.waOutreach.list()).filter(c => c.firstSentAt && !c.stoppedAt && isNamed(c));
+  const invited = (await repos.waRecruits.list(200)).filter(r => isNamed(r) && !named.some(c => c.phone === r.phone));
+  if (named.length + invited.length !== 1) return null;
+  if (invited.length) return { action: 'recruit_reply', params: { marchand: invited[0].phone, text: quotes[0] } };
   const fixed = Object.keys(QUESTIONS).find(k => norm(QUESTIONS[k].text) === norm(quotes[0]));
-  return { restaurant: named[0].phone, ...(fixed ? { question: fixed } : { text: quotes[0] }) };
+  return { action: 'outreach_reply', params: { restaurant: named[0].phone, ...(fixed ? { question: fixed } : { text: quotes[0] }) } };
 };
 
 /** Contrôle de la réponse finale du modèle (converse `finalize`) : aucune proposition sans vrais boutons. */
 exports.finalize = async (ctx, text) => {
   if (ctx.flags.replied || !FAKE_RE.test(text)) return checkText(ctx, text); // photos annoncées = photos posées
-  const params = await readProposal(text);
-  if (params) {
-    const r = await actions.propose({ phone: ctx.phone, action: 'outreach_reply', params });
+  const proposal = await readProposal(text);
+  if (proposal) {
+    const r = await actions.propose({ phone: ctx.phone, ...proposal });
     if (r.ok) {
       ctx.flags.replied = true;
       return { drop: true };
@@ -41,7 +44,7 @@ exports.finalize = async (ctx, text) => {
   }
   return {
     error:
-      "Message non envoyé : tu as ÉCRIT une proposition au lieu d'appeler propose_admin_action. Aucun bouton n'existe et rien n'est en attente. Appelle maintenant propose_admin_action (message à un restaurant : outreach_reply { restaurant, text }).",
+      "Message non envoyé : tu as ÉCRIT une proposition au lieu d'appeler propose_admin_action. Aucun bouton n'existe et rien n'est en attente. Appelle maintenant propose_admin_action (message à un restaurant : outreach_reply { restaurant, text } ; à un marchand invité : recruit_reply { marchand, text }).",
   };
 };
 

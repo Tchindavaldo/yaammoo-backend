@@ -121,6 +121,12 @@ exports.removePushToken = async (userId, { deviceId }) => {
   return { removed: (removed || []).length, count: count || 0 };
 };
 
+/** Retire tous les appareils d'un compte (boutique relais passée en pro). */
+exports.clearPushTokens = async userId => {
+  const { error } = await supabase.from(PUSH).delete().eq('user_id', userId);
+  if (error) throw error;
+};
+
 exports.cleanStaleTokens = async (userId, staleTokens) => {
   if (!staleTokens || staleTokens.length === 0) return;
   await supabase.from(PUSH).delete().eq('user_id', userId).in('token', staleTokens);

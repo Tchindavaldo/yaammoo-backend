@@ -130,7 +130,7 @@ depuis un numéro à lui, affiché « Bird Verify ». Code : `services/auth/what
 
 Tant que l'alias est actif, le code d'un numéro de marchand relais part au numéro
 `relay_login_code_phone` (l'administrateur) et Bird le vérifie sur ce numéro ; rien n'est
-marqué vérifié. Détail : [relay-shops.md](./relay-shops.md).
+marqué vérifié. Après le passage en pro (`relay_claim`), le code va au numéro du gérant. Détail : [relay-shops.md](./relay-shops.md).
 
 ## Recherche du compte : les deux formes du numéro
 

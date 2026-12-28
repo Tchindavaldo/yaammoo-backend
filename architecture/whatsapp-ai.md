@@ -158,17 +158,26 @@ au plus 100 messages relus.
 
 ## Recrutement de marchands par l'agent admin (migration 106)
 
-L'admin ne parle qu'à l'administrateur : il donne la mission à l'agent des boutiques, qui seul écrit au marchand. L'admin donne le numéro WhatsApp d'un marchand sans boutique : action `recruit_invite` (texte
+L'administrateur donne le numéro WhatsApp d'un marchand sans boutique : action `recruit_invite` (texte
 montré, **envoyé seulement après Confirmer** depuis le 28/12/2026) -> `recruit.service.invite` note le marchand dans `wa_recruits` et lui écrit
 (message libre ; hors fenêtre de 24 h, Meta refuse -> template `yam_marchand_invitation`, 1 param : prénom,
 soumis par `scripts/submit-recruit-template.js`, catégorie MARKETING, approbation Meta à attendre). Refusé : numéro invalide, réservé, admin, ou déjà une boutique WhatsApp.
-Ses réponses sont prises par l'**agent de recrutement** (`admin/recruitAgent.service.js`, après l'agent admin,
-ignore admins et boutiques) : il le guide (essai de l'app, création de la boutique), note son avancement
+**Rien ne repart sans validation** (décision du 28/12/2026), comme le démarchage en mode manuel :
+- chaque message du marchand (texte, photo, vocal transcrit, document) est transmis à l'administrateur
+  qui l'a invité (`invited_by`), mot pour mot et fichier original, avec 2 ou 3 réponses proposées
+  (`admin/recruitDraft.service.js` : texte, vidéo d'installation) ; statut et note mis à jour ;
+- « la 1 », un texte corrigé ou dicté : action `recruit_reply { marchand, text?, video? }`
+  (`admin/recruitAdmin.js`), texte exact montré puis Confirmer ; une nouvelle version annule la
+  précédente ; refusée si le marchand n'a pas écrit depuis 24 h ;
+- modèle en panne : le message est transmis quand même, sans proposition ; rien n'est écrit au marchand.
+
+**Mode auto** (`outreach_auto` confirmé, restaurant du démarchage au statut `app` seulement) : l'**agent de
+recrutement** (`admin/recruitAgent.service.js`) répond seul : il le guide, note son avancement
 (`set_recruit_status` : invited, replied, trying, shop_created, declined) et appelle `alert_admin` s'il bute. Parcours par défaut : l'app seule (jamais de mode WhatsApp proposé d'emblée). Repli, seulement si le marchand refuse ou ne s'intéresse pas à l'app : le mode WhatsApp (la boutique se crée d'abord dans l'app) ; s'il l'accepte, l'outil `request_whatsapp_mode { shopName }` passe le statut à `wants_whatsapp` et alerte le super agent admin, qui vérifie (`find_shop`) puis propose `shop_whatsapp` (confirmé par l'administrateur).
 **Vidéos d'installation** : table `wa_install_videos` (`key`, `title`, `description` = quand l'envoyer, `url` publique https
 d'un mp4, `active`, `sort`), saisie en base. `send_install_video` les envoie comme **vraie vidéo WhatsApp**
 (`type: 'video'`, légende = titre), jamais en lien : le backend **télécharge lui-même** le fichier (`url`, 100 Mo max ; limite WhatsApp : vidéo 16 Mo, donc au-delà envoi en **document** `.mp4`, qui se lit dans WhatsApp), le dépose dans le module (`POST /media`, id gardé 1 jour) puis envoie la vidéo par cet id ; le marchand doit avoir écrit depuis moins de 24 h.
-Outils admin : `recruit_list`, `recruit_conversation` (ce que le marchand a dit), `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques).
+Outils admin : `recruit_list`, `recruit_conversation` (ce que le marchand a dit), `list_install_videos` (envoi d'une vidéo : `recruit_reply { video }`).
 
 **Ajout d'une vidéo par le super-administrateur** : il envoie la vidéo sur WhatsApp à l'agent admin
 (`admin/installVideoUpload.js`, `onMedia`) ; elle est téléchargée du module, rangée dans le storage
@@ -233,8 +242,8 @@ Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp
 | `setting` | `patchSetting(key, value)` (même contrôle de type que `PATCH /settings`) |
 
 **Aucun message à un restaurant ou à un marchand sans Confirmer** (décision du 28/12/2026) :
-l'agent peut proposer un message de lui-même, jamais l'envoyer. `recruit_invite` et le mode auto
-(`outreach_auto`) passent donc par les boutons.
+l'agent peut proposer un message de lui-même, jamais l'envoyer. `recruit_invite`, `recruit_reply` et le
+mode auto (`outreach_auto`) passent donc par les boutons.
 
 **Photos de plats** (`admin/adminMenuPhotos.js`, `set_menu_photos { fastFoodId, poses: [{ images,
 plats }], mode }`, sans confirmation) : toutes les photos en un appel, une photo pour plusieurs
@@ -424,7 +433,9 @@ services/whatsapp/admin/adminMenuPhotos.js       photos des plats : pose groupé
 services/whatsapp/admin/adminActions.service.js  super-actions confirmées
 services/whatsapp/admin/recruit.service.js       invitation d'un marchand, vidéos d'installation (type video)
 services/whatsapp/admin/recruitAgent.service.js  agent de recrutement (marchand approché sans boutique)
-services/whatsapp/admin/recruitTools.js          outils de l'agent de recrutement
+services/whatsapp/admin/recruitDraft.service.js  messages d'un marchand invité transmis, réponses proposées
+services/whatsapp/admin/recruitAdmin.js          recruit_invite et recruit_reply (confirmés), consignes
+services/whatsapp/admin/recruitTools.js          outils de l'agent de recrutement (mode auto)
 schema/migrations/106_wa_recruits.sql
 services/whatsapp/ai/handoffTool.js              passage de main admin <-> boutique (admin qui a une boutique)
 utils/whatsappContactRoutesJob.js                numéros admin fixés sur la clé du backend (module)
