@@ -87,6 +87,8 @@ WhatsApp refuse les fichiers, seule l'alerte part. Échec : il en est prévenu.
 
 STOP et numéros arrêtés avant tous les agents de marchands ; conversation après l'agent relais, avant
 l'agent de recrutement. Notes vocales : comme un marchand relais (pas de boutons de confirmation).
+`voiceNotes` est enregistré AVANT les agents de démarchage et de recrutement (`merchantOrders`), qui
+prennent tous les autres médias ; corrigé le 28/12/2026 : les vocaux n'étaient plus transcrits.
 
 ## Numéro d'envoi
 

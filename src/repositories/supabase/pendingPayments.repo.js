@@ -79,6 +79,19 @@ exports.getByMwTransactionId = async mwTransactionId => {
   return fromRow(data);
 };
 
+/** Un paiement non tranché depuis `sinceIso` contient-il une commande de cette boutique ? */
+exports.hasOpenForShop = async (fastFoodId, sinceIso) => {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('payment_ref')
+    .eq('status', 'pending')
+    .gte('updated_at', sinceIso)
+    .contains('items', JSON.stringify([{ fastFoodId }]))
+    .limit(1);
+  if (error) throw error;
+  return (data || []).length > 0;
+};
+
 /** Marque le statut final (settled / cancelled). */
 exports.markSettled = async (paymentRef, status) => {
   const { error } = await supabase.from(TABLE).update({ status, updated_at: new Date().toISOString() }).eq('payment_ref', paymentRef);

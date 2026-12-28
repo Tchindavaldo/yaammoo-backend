@@ -73,7 +73,23 @@ numéro `settings_app.relay_login_code_phone` (l'administrateur), jamais au marc
 - `relay_login_code_phone` vide ou invalide : connexion refusée (« Connexion impossible pour ce
   numéro pour le moment »), avertissement dans les journaux.
 
-Statut `claimed` (le marchand reprend sa boutique, à venir) : connexion normale, alias retiré.
+Statut `claimed` (passage en pro, ci-dessous) : connexion normale, code au numéro du gérant.
+
+## Passage en pro (décision du 28/12/2026)
+
+Action `relay_claim { boutique }` du super agent admin, confirmée (`relay/relayClaim.service.js`) :
+
+- `relayShop: false`, `deliveryBy: 'fastfood'` : le **restaurant livre** par défaut, avec ses propres
+  zones (vides au départ : aucune livraison avant qu'il les entre). L'administrateur passe en
+  livraison Yaammoo comme pour toute boutique (`PATCH /fastfood/:id/delivery`, ou
+  `platform_delivery_all`) : les zones de la grille sont enregistrées sur la boutique au passage ;
+- statut `claimed` : codes au numéro du gérant, l'agent relais ne lui écrit plus ;
+- téléphones connectés pendant le relais : sessions révoquées (jeton en cours valable 1 h au plus),
+  notifications retirées ;
+- gardés : nom, plats, photos, commandes, solde (montré avant de confirmer). Aucun message au gérant.
+
+Refusé avec une commande en cours, un paiement commencé depuis moins d'une heure, ou un solde
+négatif dû à un remboursement (coût de Yaammoo en relais, il bloquerait la boutique normale).
 
 ## Heure limite des créneaux (tous les régimes)
 

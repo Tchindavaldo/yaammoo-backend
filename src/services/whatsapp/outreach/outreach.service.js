@@ -217,7 +217,7 @@ const tellAdmin = async (c, text) => {
     if (r.ok) return;
   }
   const [first, ...rest] = text.split('\n');
-  await alertAdmins({ source: 'merchant', sourcePhone: c.phone, who: `Démarchage ${c.name}`, summary: first, details: rest.join('\n').trim() });
+  await alertAdmins({ source: 'merchant', sourcePhone: c.phone, who: c.who || `Démarchage ${c.name}`, summary: first, details: rest.join('\n').trim() });
 };
 exports.tellAdmin = tellAdmin;
 

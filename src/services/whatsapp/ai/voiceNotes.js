@@ -5,7 +5,8 @@
 // elle part tout de suite à l'agent. En cas de doute seulement (décision du 18/11/2026),
 // Yaammoo renvoie « J'ai compris : … » avec Confirmer / Corriger ; confirmée, la transcription est traitée par l'agent comme un message
 // écrit (webhookEvents.dispatchText). Journal : « [vocal à confirmer] … », puis « [vocal] … »
-// ou « [vocal rejeté] … ». Enregistré par merchantAgent.registerMerchantAgent.
+// ou « [vocal rejeté] … ». Enregistré par merchantOrders.registerMerchantOrderButtons, AVANT les
+// agents de démarchage et de recrutement, qui prennent tous les autres médias.
 // Doc : architecture/whatsapp-ai.md (« Notes vocales »).
 const repos = require('../../../repositories');
 const { getAiSettings } = require('../../settings/settings.service');
@@ -65,8 +66,12 @@ const isOutreachPhone = async phone => {
   return !!c && !c.stoppedAt;
 };
 
-/** Numéro d'un super-administrateur, d'une boutique WhatsApp, d'un de ses livreurs, d'un marchand relais ou d'un restaurant démarché. */
-const known = async phone => (await isAdminPhone(phone)) || (await shopsOfPhone(phone)).length > 0 || !!(await dir.driverOfPhone(phone)) || (await isRelayPhone(phone)) || (await isOutreachPhone(phone));
+/** Marchand invité (migration 106) suivi par l'agent de recrutement : { recruit, auto }, null sinon. */
+const recruitOf = phone => require('../admin/recruitAgent.service').recruitOf(phone).catch(() => null);
+
+/** Numéro d'un super-administrateur, d'une boutique WhatsApp, d'un de ses livreurs, d'un marchand relais ou invité, ou d'un restaurant démarché. */
+const known = async phone =>
+  (await isAdminPhone(phone)) || (await shopsOfPhone(phone)).length > 0 || !!(await dir.driverOfPhone(phone)) || (await isRelayPhone(phone)) || (await isOutreachPhone(phone)) || !!(await recruitOf(phone));
 
 // Marchand relais ou restaurant démarché : pas de boutons « Confirmer / Corriger ».
 const RELAY_UNSURE = "Pardon, je n'ai pas bien entendu. Vous pouvez répéter ou l'écrire ?";
@@ -98,9 +103,12 @@ const retry = async fn => {
 /** Écoute la note : durée, transcription, puis « J'ai compris : … » avec Confirmer / Corriger. */
 const listen = async (event, ai) => {
   const { channel } = await outreachOf(event.from);
-  // Mode manuel du démarchage : jamais de réponse automatique, l'administrateur est prévenu à la place.
-  const manual = await isManualOutreach(event.from);
-  const reply = body => (manual ? require('../outreach/outreachAgent.service').reportWithDrafts(event.from, ai) : sendText(event.from, body));
+  // Démarchage en mode manuel, marchand invité : jamais de réponse automatique, l'administrateur est prévenu à la place.
+  const manualOutreach = await isManualOutreach(event.from);
+  const invited = manualOutreach || (await dir.driverOfPhone(event.from)) ? null : await recruitOf(event.from);
+  const manual = manualOutreach || (!!invited && !invited.auto);
+  const tellAdmin = () => (manualOutreach ? require('../outreach/outreachAgent.service').reportWithDrafts(event.from, ai) : require('../admin/recruitDraft.service').report(event.from, ai));
+  const reply = body => (manual ? tellAdmin() : sendText(event.from, body));
   if (!manual) await wa.markRead(event.messageId, true, channel).catch(() => {});
   if (!ai.audioModels.length || !ai.audioMaxSeconds) return reply(WRITE);
   // Le journal garde la raison : l'administrateur la lit dans le compte rendu, l'agent aussi.
@@ -143,7 +151,7 @@ const listen = async (event, ai) => {
     return null;
   }
   const outreach = !(await shopsOfPhone(event.from)).length && !(await isAdminPhone(event.from)) && !(await dir.driverOfPhone(event.from)) && (await isOutreachPhone(event.from));
-  if ((await isRelayPhone(event.from)) || outreach) {
+  if (manual || (await isRelayPhone(event.from)) || outreach) {
     await retag(event, TAG.unheard, text);
     if (manual) return reply();
     const r = await sendText(event.from, RELAY_UNSURE, outreach ? 'ai' : 'relay');
