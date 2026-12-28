@@ -5,6 +5,7 @@
 // Doc : architecture/whatsapp-ai.md.
 const repos = require('../../../repositories');
 const wa = require('../whatsappModule.client');
+const { newRows } = require('./seenMessages');
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_TO_MODEL = 4; // photos montrées au modèle par réponse
@@ -57,10 +58,9 @@ exports.waitImages = phone => Promise.all([...(inflight.get(phone) || [])]);
  * Montre au modèle les photos reçues depuis la dernière réponse de Yaammoo : le dernier
  * message `user` devient texte + images (les plus récentes, MAX_TO_MODEL au plus).
  */
-exports.attachRecentImages = (messages, history) => {
-  const lastOut = history.map(h => h.direction).lastIndexOf('out');
-  const urls = history
-    .slice(lastOut + 1)
+exports.attachRecentImages = (messages, history, late = []) => {
+  // `late` : arrivées pendant la réponse précédente, donc rangées avant elle (seenMessages.js).
+  const urls = newRows(history, late)
     .filter(h => h.direction === 'in')
     .flatMap(h => exports.imagesIn(h.body))
     .slice(-MAX_TO_MODEL);

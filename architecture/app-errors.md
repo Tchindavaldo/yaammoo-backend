@@ -29,6 +29,9 @@ Scope `order_cancel`, code `auto_cancel_no_payment_trace` : commande non livrée
 (`pending_payments`, numéro du payeur) manque (`utils/orderAutoCancelJob.js`). Une alerte
 par commande (`existsForOrder`). L'admin vérifie le paiement avant toute annulation.
 
+Scope `whatsapp_ai` (28/12/2026) : un agent WhatsApp n'a pas pu répondre et a envoyé son message de
+repli (`ai/agentLoop.js`) ; code `model_failed`, `empty_reply` ou `too_many_rounds`.
+
 Lecture des cas ouverts :
 
 ```sql

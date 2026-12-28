@@ -24,10 +24,10 @@ const intro = name => `Bonjour${name ? ` ${name}` : ''}, c'est Yaammoo, l'applic
 const toE164 = async raw => normalizePhoneNumber(String(raw || ''), (await getOtpSettings()).defaultCountryCode);
 
 /**
- * Premier contact avec un marchand sans boutique. Refuse un numéro invalide, réservé,
- * administrateur ou qui a déjà une boutique WhatsApp. Renvoie { ok, phone } ou { error }.
+ * Contrôle d'un premier contact : refuse un numéro invalide, réservé, administrateur ou qui a
+ * déjà une boutique WhatsApp. Renvoie { phone, name, text } (message exact) ou { error }.
  */
-exports.invite = async ({ phone: raw, name, adminPhone }) => {
+exports.checkInvite = async ({ phone: raw, name }) => {
   const phone = await toE164(raw);
   if (!phone) return { error: 'Numéro invalide.' };
   if (await isReservedPhone(phone)) return { error: RESERVED };
@@ -38,8 +38,16 @@ exports.invite = async ({ phone: raw, name, adminPhone }) => {
   if (outreach?.stoppedAt) return { error: `${outreach.name} a demandé l'arrêt des messages.` };
   if (outreach && !outreach.appConsentAt) return { error: `${outreach.name} est dans la liste du démarchage et n'a pas encore accepté qu'on lui présente l'application : passe par outreach_send ou outreach_reply.` };
   const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 60) : null;
-  await repos.waRecruits.upsert({ phone, name: cleanName, status: 'invited', invitedBy: adminPhone });
-  const r = await send({ to: phone, type: 'text', reference: `recruit_${phone}`, text: { body: intro(cleanName) } }, 'Invitation marchand', 'ai');
+  return { phone, name: cleanName, text: intro(cleanName) };
+};
+
+/** Premier message, après Confirmer (action recruit_invite). Renvoie { ok, phone } ou { error }. */
+exports.invite = async ({ phone: raw, name, adminPhone }) => {
+  const checked = await exports.checkInvite({ phone: raw, name });
+  if (checked.error) return checked;
+  const { phone } = checked;
+  await repos.waRecruits.upsert({ phone, name: checked.name, status: 'invited', invitedBy: adminPhone });
+  const r = await send({ to: phone, type: 'text', reference: `recruit_${phone}`, text: { body: checked.text } }, 'Invitation marchand', 'ai');
   return r.ok ? { ok: true, phone, info: 'Premier message envoyé (hors fenêtre de 24 h, un modèle prend le relais si Meta refuse).' } : { error: `Envoi refusé : ${r.data?.message || r.status}` };
 };
 

@@ -9,6 +9,7 @@ const msg = require('../merchantMessages');
 const recruit = require('./recruit.service');
 const installVideo = require('./installVideoUpload');
 const outreachAdmin = require('./outreachAdmin');
+const menuPhotos = require('./adminMenuPhotos');
 
 const when = iso => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Douala', dateStyle: 'short', timeStyle: 'short' }) : null);
 const cut = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
@@ -40,17 +41,10 @@ exports.definitions = [
     ['action', 'params']
   ),
   fn('confirm_admin_action', "Exécute une action en attente que l'administrateur vient de confirmer PAR ÉCRIT (« oui », « vas-y »).", { actionId: { type: 'string' } }, ['actionId']),
-  fn('recruit_invite', "Confie à l'agent des boutiques la mission d'approcher un marchand sans boutique (son numéro) : c'est CET agent, pas toi, qui lui écrit, le guide (essai de l'app, création de la boutique) et lui envoie les vidéos d'installation. Pas de confirmation requise : l'administrateur l'a demandé.", { phone: { type: 'string', description: 'Numéro WhatsApp du marchand' }, name: { type: 'string', description: 'Son prénom ou nom, si connu' } }, ['phone']),
   fn('recruit_list', 'Marchands approchés et leur avancement (invited, replied, trying, shop_created, declined).'),
   fn('recruit_conversation', "Conversation de l'agent des boutiques avec un marchand approché : ce qui s'est dit, s'il est d'accord, s'il a essayé l'app (30 derniers messages).", { phone: { type: 'string' } }, ['phone']),
   fn('list_install_videos', "Vidéos d'installation en base (clé, titre, quand l'envoyer)."),
-  fn('shop_menus', "Plats d'une boutique (id, nom, prix, disponible, nombre de vraies photos ; photo provisoire comptée à 0).", { fastFoodId: { type: 'string' } }, ['fastFoodId']),
-  fn('set_menu_photos', "Pose des photos qu'il vient d'envoyer sur un plat d'une boutique (3 au plus). images = adresses exactes vues dans la conversation ([image https://…]).", {
-    fastFoodId: { type: 'string' },
-    plat: { type: 'string', description: 'Id ou nom exact du plat (shop_menus)' },
-    images: { type: 'array', items: { type: 'string' } },
-    mode: { type: 'string', enum: ['ajouter', 'remplacer'], description: 'ajouter : à la suite des vraies photos déjà posées ; remplacer : seulement celles-ci' },
-  }, ['fastFoodId', 'plat', 'images', 'mode']),
+  ...menuPhotos.definitions,
   fn('set_shop_logo', "Pose ou remplace le logo d'une boutique, tout de suite. image = adresse exacte vue dans la conversation ([image https://…]) : envoyée par l'administrateur, ou par le marchand de cette boutique.", { fastFoodId: { type: 'string' }, image: { type: 'string' } }, ['fastFoodId', 'image']),
   fn('relay_list', "Boutiques relais (agent relais) : alias, numéro et nom du marchand, où en est son menu (demandé, liste à confirmer, plats créés)."),
   fn('relay_conversation', "Conversation de l'agent relais avec le marchand d'une boutique relais (30 derniers messages).", { phone: { type: 'string', description: 'Numéro du marchand' } }, ['phone']),
@@ -66,42 +60,14 @@ exports.definitions = [
   fn('cancel_admin_action', "Annule une action en attente que l'administrateur refuse.", { actionId: { type: 'string' } }, ['actionId']),
 ];
 
-// Photos de plats posées par l'administrateur (3 au plus par plat).
-const MAX_MENU_PHOTOS = 3;
-const pnorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const realPhotos = (menu, provisional) => [menu.coverImage, ...(menu.images || [])].filter((u, i, a) => u && u !== provisional && a.indexOf(u) === i);
-
 const handlers = {
   ...outreachAdmin.handlers,
-  shop_menus: async (ctx, { fastFoodId }) => {
-    const shop = await repos.fastfoods.getById(fastFoodId).catch(() => null);
-    if (!shop) return { error: 'Boutique introuvable (find_shop).' };
-    const { defaultMenuImage } = require('../ai/menuActions');
-    const provisional = await defaultMenuImage();
-    const menus = await repos.menus.getByFastFood(fastFoodId);
-    return { boutique: shop.name, plats: menus.map(m => ({ id: m.id, nom: m.name || m.titre, prix: (m.prices || []).map(p => p.price), disponible: m.status !== 'unavailable', photos: realPhotos(m, provisional).length })) };
+  ...menuPhotos.handlers,
+  set_shop_logo: async (ctx, { fastFoodId, image }) => {
+    const r = await require('../ai/shopLogo').setShopLogo({ fastFoodId, image, phone: ctx.phone, byAdmin: true });
+    if (r.ok) ctx.flags.logoSet = true;
+    return r;
   },
-  set_menu_photos: async (ctx, { fastFoodId, plat, images, mode }) => {
-    const list = (Array.isArray(images) ? images : []).filter(u => typeof u === 'string' && u.trim()).map(u => u.trim());
-    if (!list.length) return { error: 'Aucune image.' };
-    // Seules les photos envoyées par CET administrateur ces 3 derniers jours.
-    const sinceIso = new Date(Date.now() - 3 * 864e5).toISOString();
-    const { imagesIn } = require('../ai/merchantImages');
-    const history = await repos.waConversations.listByPhone(ctx.phone, { sinceIso, limit: 300 });
-    const received = new Set(history.filter(h => h.direction === 'in').flatMap(h => imagesIn(h.body)));
-    const unknown = list.filter(u => !received.has(u));
-    if (unknown.length) return { error: "Image non reçue de lui (copie l'adresse exacte de [image …]).", images: unknown };
-    const menus = await repos.menus.getByFastFood(fastFoodId);
-    const menu = menus.find(m => m.id === plat) || menus.find(m => pnorm(m.name || m.titre) === pnorm(plat));
-    if (!menu) return { error: `Plat « ${plat} » introuvable (shop_menus).` };
-    const { defaultMenuImage } = require('../ai/menuActions');
-    const provisional = await defaultMenuImage();
-    const merged = (mode === 'ajouter' ? [...realPhotos(menu, provisional), ...list] : list).filter((u, i, a) => a.indexOf(u) === i).slice(-MAX_MENU_PHOTOS);
-    const { updateMenuService } = require('../../menu/updateMenu.service');
-    const r = await updateMenuService(menu.id, { coverImage: merged[0], coverImageHasBackground: true, images: merged });
-    return r.success ? { ok: true, plat: menu.name || menu.titre, photos: merged.length, info: merged.length < MAX_MENU_PHOTOS ? `Il peut encore envoyer ${MAX_MENU_PHOTOS - merged.length} photo(s) pour ce plat.` : 'Le plat a ses 3 photos.' } : { error: r.message };
-  },
-  set_shop_logo: (ctx, { fastFoodId, image }) => require('../ai/shopLogo').setShopLogo({ fastFoodId, image, phone: ctx.phone, byAdmin: true }),
   relay_list: async () => {
     const { listRelayShops } = require('../../relay/relayShop.service');
     return { boutiquesRelais: (await listRelayShops()).map(r => ({ fastFoodId: r.fastFoodId, alias: r.alias, marchand: r.merchantPhone, nom: r.realName, statut: r.status, menu: r.menuState, depuis: when(r.createdAt) })) };
@@ -204,8 +170,6 @@ const handlers = {
     ctx.flags.switched = vers;
     return { ok: true, info: `C'est fait : ses messages suivants vont sur ${vers}. Dis-le-lui en une phrase (pour revenir : « passe en ${envName || 'prod'} »). Ce qu'on lui envoie d'ici lui arrive toujours.` };
   },
-
-  recruit_invite: async (ctx, { phone, name }) => recruit.invite({ phone, name, adminPhone: ctx.phone }),
 
   recruit_list: async () => ({ marchands: (await repos.waRecruits.list(30)).map(r => ({ phone: r.phone, nom: r.name, statut: r.status, note: r.note, maj: when(r.updatedAt) })) }),
 

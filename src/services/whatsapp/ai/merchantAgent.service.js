@@ -15,6 +15,7 @@ const { loadShopOrders } = require('./agentOrders');
 const { systemPrompt, historyMessages } = require('./agentPrompt');
 const tools = require('./agentTools');
 const { converse, enqueue } = require('./agentLoop');
+const seen = require('./seenMessages');
 const { registerAiButtons } = require('./pendingActions.service');
 const { registerVoiceNotes } = require('./voiceNotes');
 const { storeImage, waitImages, attachRecentImages } = require('./merchantImages');
@@ -44,9 +45,11 @@ const buildCtx = async (phone, shops, ai) => {
 const buildMessages = async (ctx, ai) => {
   const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
   const [history, pending] = await Promise.all([repos.waConversations.listByPhone(ctx.phone, { sinceIso, limit: ai.historyMax }), repos.waAiPendingActions.openByPhone(ctx.phone)]);
+  const late = seen.lateRows(ctx.phone, history); // arrivés pendant la réponse précédente
+  seen.mark(ctx.phone, history);
   const messages = [{ role: 'system', content: systemPrompt({ shops: ctx.shops, views: ctx.views, counts: ctx.counts, pending, pageSize: ctx.pageSize, payoutReady: ctx.payoutReady }) }, ...historyMessages(history)];
   // Photos reçues depuis la dernière réponse (carte du menu, photo d'un plat) : vues par le modèle.
-  return attachRecentImages(messages, history);
+  return attachRecentImages(seen.withLate(messages, late), history, late);
 };
 
 /**
@@ -55,6 +58,8 @@ const buildMessages = async (ctx, ai) => {
  * alors au même message (migration 100, handoffTool.js).
  */
 const runAgent = async (event, shops, ai) => {
+  await seen.settle(event); // photos d'affilée : lues ensemble
+  if (seen.answered(event)) return; // déjà traité avec le message précédent
   await wa.markRead(event.messageId, true); // coches bleues + « en train d'écrire »
   await waitImages(event.from); // photos en cours de rangement : leur adresse doit être au journal
   const canHandoff = !event.handedOff && (await isAdminPhone(event.from));

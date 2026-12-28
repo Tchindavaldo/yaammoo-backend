@@ -3,7 +3,7 @@
 Ce fichier est **versionné** : ses règles s'appliquent automatiquement sur tout
 PC où le projet est cloné/pull, dans n'importe quelle session Claude Code.
 
-> **26 règles numérotées R1 → R26.** Toute nouvelle règle ajoutée à ce fichier
+> **27 règles numérotées R1 → R27.** Toute nouvelle règle ajoutée à ce fichier
 > DOIT recevoir le numéro suivant (R20, R21, …) et le total ci-dessus doit être
 > mis à jour. On cite une règle par son numéro (ex. « R1 » pour le style de réponse).
 
@@ -606,3 +606,31 @@ Un déploiement se fait **uniquement** par les workflows GitHub Actions, jamais 
 
 Pousser la branche d'abord, puis déclencher le workflow (outil GitHub
 `actions_run_trigger`) et suivre le run jusqu'au verdict.
+
+## R27 — INTERDIT d'exécuter quoi que ce soit sur les machines Fly (OBLIGATOIRE)
+
+**Aucune commande, aucun script, aucun envoi de fichier par une machine Fly du
+backend, en PROD comme en TEST.** La machine de prod n'a que 256 Mo de mémoire :
+chaque programme lancé dessus prend la place du serveur des vrais clients.
+
+INTERDIT, même « juste une fois », même en lecture, même pour une petite tâche :
+
+- `POST https://api.machines.dev/v1/apps/<app>/machines/<id>/exec` ;
+- `flyctl ssh console`, `flyctl ssh sftp`, `flyctl machine exec`, ou équivalent ;
+- `node -e …` ou un script du dépôt lancé sur la machine ;
+- des appels en rafale ou en parallèle aux routes du backend de prod.
+
+À la place, avec les accès déjà disponibles :
+
+| Besoin | Moyen |
+|---|---|
+| Lire ou écrire en base | API de gestion Supabase (`api.supabase.com`), règles R23 |
+| Envoyer une image ou un fichier | API Supabase (stockage), **jamais** à travers le backend |
+| Lire les journaux | API de gestion Supabase ou tableau de bord Fly |
+| Déployer | GitHub Actions (R26) |
+
+Si rien de tout cela ne suffit : **s'arrêter et demander** à l'utilisateur, ne
+jamais se rabattre sur la machine Fly.
+
+> Vécu le 28/12/2026 : 10 images envoyées par la machine de prod, 3 à la fois.
+> Les programmes ont rempli la mémoire et le serveur de prod ne répondait plus.

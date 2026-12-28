@@ -282,6 +282,13 @@ exports.getMerchantStats = async (fastFoodId, from, to, bucket) => {
   return data;
 };
 
+/** true si cette image est encore le logo d'une boutique (corbeille d'images). */
+exports.isImageUsed = async url => {
+  const { count, error } = await supabase.from('fastfoods').select('id', { count: 'exact', head: true }).eq('image', url);
+  if (error) throw error;
+  return count > 0;
+};
+
 /**
  * Renommage d'une ville (PATCH /cities/:id) : remplace l'ancien nom par le
  * nouveau dans `cities` de chaque boutique qui le dessert. Renvoie les ids touches.

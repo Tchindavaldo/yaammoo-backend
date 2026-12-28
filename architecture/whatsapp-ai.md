@@ -58,7 +58,14 @@ Lecture : `settings.service.getAiSettings()` (IA coupée si `ai_models` est vide
    `out` = assistant, horodatés, fusionnés par rôle). Boucle modèle → outils (6 tours max),
    puis la réponse finale part en message libre (`author: 'ai'`). Si OpenRouter échoue
    (ou ne répond rien), l'appel est refait une fois ; au second échec,
-   le marchand reçoit un message de repli qui l'oriente vers les boutons.
+   le marchand reçoit un message de repli qui l'oriente vers les boutons. La cause de chaque
+   repli est écrite dans `app_errors` (scope `whatsapp_ai` ; code `model_failed`, `empty_reply`
+   ou `too_many_rounds`).
+   **Messages envoyés d'affilée** (`ai/seenMessages.js`, agents boutique et admin, 28/12/2026) :
+   3 s d'attente après une photo pour les lire ensemble ; un message déjà montré au modèle ne
+   déclenche pas de 2e passage ; un message (ou une photo) arrivé pendant une réponse est rappelé
+   au passage suivant. Vécu : 2e passage sans rien à faire, modèle hors délai deux fois (30 s),
+   « Je n'ai pas pu traiter votre message » sans raison visible.
 
 ## Outils (`ai/agentTools.js`)
 
@@ -151,8 +158,8 @@ au plus 100 messages relus.
 
 ## Recrutement de marchands par l'agent admin (migration 106)
 
-L'admin ne parle qu'à l'administrateur : il donne la mission à l'agent des boutiques, qui seul écrit au marchand. L'admin donne le numéro WhatsApp d'un marchand sans boutique : outil `recruit_invite` (sans
-confirmation) -> `recruit.service.invite` note le marchand dans `wa_recruits` et lui écrit
+L'admin ne parle qu'à l'administrateur : il donne la mission à l'agent des boutiques, qui seul écrit au marchand. L'admin donne le numéro WhatsApp d'un marchand sans boutique : action `recruit_invite` (texte
+montré, **envoyé seulement après Confirmer** depuis le 28/12/2026) -> `recruit.service.invite` note le marchand dans `wa_recruits` et lui écrit
 (message libre ; hors fenêtre de 24 h, Meta refuse -> template `yam_marchand_invitation`, 1 param : prénom,
 soumis par `scripts/submit-recruit-template.js`, catégorie MARKETING, approbation Meta à attendre). Refusé : numéro invalide, réservé, admin, ou déjà une boutique WhatsApp.
 Ses réponses sont prises par l'**agent de recrutement** (`admin/recruitAgent.service.js`, après l'agent admin,
@@ -161,7 +168,7 @@ ignore admins et boutiques) : il le guide (essai de l'app, création de la bouti
 **Vidéos d'installation** : table `wa_install_videos` (`key`, `title`, `description` = quand l'envoyer, `url` publique https
 d'un mp4, `active`, `sort`), saisie en base. `send_install_video` les envoie comme **vraie vidéo WhatsApp**
 (`type: 'video'`, légende = titre), jamais en lien : le backend **télécharge lui-même** le fichier (`url`, 100 Mo max ; limite WhatsApp : vidéo 16 Mo, donc au-delà envoi en **document** `.mp4`, qui se lit dans WhatsApp), le dépose dans le module (`POST /media`, id gardé 1 jour) puis envoie la vidéo par cet id ; le marchand doit avoir écrit depuis moins de 24 h.
-Outils admin : `recruit_invite`, `recruit_list`, `recruit_conversation` (ce que le marchand a dit), `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques).
+Outils admin : `recruit_list`, `recruit_conversation` (ce que le marchand a dit), `list_install_videos` (l'envoi des vidéos est réservé à l'agent des boutiques).
 
 **Ajout d'une vidéo par le super-administrateur** : il envoie la vidéo sur WhatsApp à l'agent admin
 (`admin/installVideoUpload.js`, `onMedia`) ; elle est téléchargée du module, rangée dans le storage
@@ -224,6 +231,16 @@ Super-administrateurs = numéros de `ai_admin_phones`. Code : `services/whatsapp
 | `receipt_ask` | livraison sans scan : question au client (notification, chat support, WhatsApp), [orders.md](./orders.md) « Livraison sans scan » |
 | `receipt_release` | commandes dont le client a confirmé la réception : `delivered` + versement comme après un scan |
 | `setting` | `patchSetting(key, value)` (même contrôle de type que `PATCH /settings`) |
+
+**Aucun message à un restaurant ou à un marchand sans Confirmer** (décision du 28/12/2026) :
+l'agent peut proposer un message de lui-même, jamais l'envoyer. `recruit_invite` et le mode auto
+(`outreach_auto`) passent donc par les boutons.
+
+**Photos de plats** (`admin/adminMenuPhotos.js`, `set_menu_photos { fastFoodId, poses: [{ images,
+plats }], mode }`, sans confirmation) : toutes les photos en un appel, une photo pour plusieurs
+plats. Après l'écriture, la base est relue. Le compte rendu (posées, échecs avec leur raison, photos
+reçues non utilisées) est écrit par le code et remplace ce que le modèle en dit ; « photo posée »
+sans aucune pose est refusé (`checkText`, appelé par `adminProposalGuard.finalize`).
 
 **Logo d'une boutique** (`set_shop_logo { fastFoodId, image }`, sans confirmation) : image reçue de
 l'administrateur (3 jours) ou du marchand de cette boutique, relais compris (30 jours) ;
@@ -401,7 +418,9 @@ services/whatsapp/ai/escalationTool.js           alert_admin (boutique, livreur)
 services/whatsapp/menu/dailyMenu.service.js      liste du jour, template, bouton Voir mon menu
 services/whatsapp/admin/adminAlerts.service.js   alertes, numéros admin, fenêtre de 24 h
 services/whatsapp/admin/adminAgent.service.js    agent admin (consignes, état)
+services/whatsapp/ai/seenMessages.js             messages déjà montrés au modèle, photos d'affilée
 services/whatsapp/admin/adminTools.js            outils de l'agent admin
+services/whatsapp/admin/adminMenuPhotos.js       photos des plats : pose groupée, relecture, compte rendu
 services/whatsapp/admin/adminActions.service.js  super-actions confirmées
 services/whatsapp/admin/recruit.service.js       invitation d'un marchand, vidéos d'installation (type video)
 services/whatsapp/admin/recruitAgent.service.js  agent de recrutement (marchand approché sans boutique)

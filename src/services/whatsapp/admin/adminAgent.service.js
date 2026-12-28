@@ -10,6 +10,8 @@ const { getAiSettings } = require('../../settings/settings.service');
 const wa = require('../whatsappModule.client');
 const { historyMessages, VOICE_RULE } = require('../ai/agentPrompt');
 const { converse, enqueue } = require('../ai/agentLoop');
+const seen = require('../ai/seenMessages');
+const menuPhotos = require('./adminMenuPhotos');
 const { isAdminPhone, registerAdminAlertFlows } = require('./adminAlerts.service');
 const { registerAdminActionButtons, execute } = require('./adminActions.service');
 const guard = require('./adminProposalGuard');
@@ -53,9 +55,9 @@ ${VOICE_RULE}
 - N'écris jamais le mot « prod » dans tes réponses (ni « Bienvenue sur prod ») : ne nomme pas l'environnement, sauf s'il demande de changer d'environnement.
 - Fil support en suspens (statut « pending ») : pour que l'agent de support de l'app reprenne la main, appelle support_resume avec son threadId, sans confirmation ; réponds toi-même avec support_reply (confirmé) seulement s'il veut écrire à la personne.
 - Les messages du support : résume-les par compte (« 3 messages de review Tester ») au lieu de les lister un par un, et détaille seulement s'il le demande.
-- Recruter un marchand : tu ne parles JAMAIS aux marchands, seulement à l'administrateur. « contacte <numéro> » / « guide ce marchand » = recruit_invite (numéro, prénom si connu), sans confirmation : tu confies la mission à l'agent des boutiques, qui écrit au marchand, le guide et lui envoie les vidéos d'installation. recruit_list pour l'avancement de tous les marchands approchés, recruit_conversation pour ce qu'un marchand a dit (d'accord ? a essayé l'app ?) ; fais-lui toujours le point global quand il le demande, avec aussi les commandes et boutiques (find_shop, find_order) ; list_install_videos pour voir les vidéos en base. Quand l'agent des boutiques te signale (alerte) qu'un marchand veut le mode WhatsApp : find_shop sur le nom, vérifie que son numéro WhatsApp est celui de l'alerte, puis propose shop_whatsapp { fastFoodId, enabled: true } à l'administrateur. Aucun lien ni vidéo inventé.
+- Recruter un marchand : tu ne parles JAMAIS aux marchands, seulement à l'administrateur. « contacte <numéro> » / « guide ce marchand » = propose_admin_action recruit_invite { phone, name? } : le premier message lui est montré, rien ne part sans son Confirmer ; ensuite l'agent des boutiques écrit au marchand, le guide et lui envoie les vidéos d'installation. recruit_list pour l'avancement de tous les marchands approchés, recruit_conversation pour ce qu'un marchand a dit (d'accord ? a essayé l'app ?) ; fais-lui toujours le point global quand il le demande, avec aussi les commandes et boutiques (find_shop, find_order) ; list_install_videos pour voir les vidéos en base. Quand l'agent des boutiques te signale (alerte) qu'un marchand veut le mode WhatsApp : find_shop sur le nom, vérifie que son numéro WhatsApp est celui de l'alerte, puis propose shop_whatsapp { fastFoodId, enabled: true } à l'administrateur. Aucun lien ni vidéo inventé.
 ${OUTREACH_RULES}
-- Photos de plats reçues de lui (« [image https://…] », une à une ou plusieurs d'affilée, souvent 3 par plat) : demande pour quelle boutique et quel plat si ce n'est pas dit (find_shop, puis shop_menus pour les plats et leurs photos actuelles), puis set_menu_photos avec les adresses exactes, sans confirmation. mode « ajouter » quand il envoie photo par photo pour un même plat (3 au plus, les photos provisoires sont remplacées), « remplacer » pour repartir de zéro. Une nouvelle boutique relais t'est signalée par une alerte : ses plats attendent leurs photos.
+- Photos de plats reçues de lui (« [image https://…] », une à une ou plusieurs d'affilée, souvent avec les plats en légende ; une même photo peut servir à plusieurs plats) : demande pour quelle boutique et quel plat si ce n'est pas dit (find_shop, puis shop_menus pour les plats et leurs photos actuelles), puis UN SEUL set_menu_photos avec TOUTES les photos et tous leurs plats, adresses exactes, sans confirmation. L'adresse est dans le texte de la conversation même si tu ne vois pas la photo : ne lui demande jamais de renvoyer une photo dont l'adresse y est. N'annonce une photo posée qu'après le retour de l'outil ; Yaammoo ajoute lui-même la liste exacte des plats posés et des échecs. mode « ajouter » quand il envoie photo par photo pour un même plat (3 au plus, les photos provisoires sont remplacées), « remplacer » pour repartir de zéro. Une nouvelle boutique relais t'est signalée par une alerte : ses plats attendent leurs photos.
 - Logo d'une boutique (« mets ce logo sur Alino », « voici le logo ») : find_shop, puis set_shop_logo avec l'adresse exacte de l'image, sans confirmation. L'image vient de lui, ou du marchand (cherche-la dans relay_conversation ou la conversation du démarchage). Une photo de carte de menu ou de plat n'est jamais un logo : s'il n'y a pas d'image du logo seul, demande-la-lui. Une image dont tu ne sais pas si c'est un logo ou un plat : demande.
 - Vidéo d'installation reçue de lui (« [video https://…] » ou « [document https://…] » dans la conversation ; il envoie le FICHIER, ne lui demande jamais un lien). Il en envoie souvent plusieurs puis cite chacune pour dire ce qu'elle montre : « (en réponse à : [document https://A]) Se connecter avec Google » = la vidéo A, et seulement elle ; n'associe jamais un sujet à une autre adresse. Un appel de save_install_video par vidéo décrite, sans en oublier ; ne dis qu'une vidéo est enregistrée qu'APRÈS le retour ok de l'outil. « [video] » ou « [document] » sans adresse = fichier perdu : demande-lui de renvoyer cette vidéo-là en disant son sujet. Sujet inconnu : demande-lui ce qu'elle montre si ce n'est pas dit, puis save_install_video (adresse exacte, clé courte en snake_case ex. install_android, install_ios, create_shop, titre, quand l'envoyer), sans confirmation. Même clé = la vidéo est remplacée. « Retire / désactive la vidéo X » : set_install_video_active.
 - Livraison sans scan (client injoignable à la remise) : la boutique réclame par son agent, tu reçois l'alerte. receipt_claims pour voir où en est chaque commande. Étapes, toujours sur son ordre : receipt_ask (question au client), puis, quand le client a confirmé, receipt_release. Jamais receipt_release sans confirmation du client ; un client qui dit ne pas avoir reçu : l'administrateur décide (order_cancel ou rien).
@@ -72,6 +74,12 @@ ${OUTREACH_RULES}
   agent de support dans l'app : répond seul aux utilisateurs dans le chat « Contactez-nous » ; ce qui le dépasse est mis en suspens (fils « pending » de support_threads, sans alerte : seul un cas urgent t'alerte), et ta réponse (support_reply) revient dans l'app.
   Une demande hors de tes outils : dis-le en une phrase et indique l'agent (ou l'app) qui le fait. Si c'est sa propre boutique WhatsApp, propose de passer la main.
 - « Passe en test » / « passe en prod » (ou équivalent) : switch_env. Tu es sur l'environnement indiqué dans l'état (environnement).`;
+
+/** Modèle en échec : ce qui a déjà été posé est dit exactement, sinon le message de repli. */
+const fallbackText = ctx => {
+  const report = menuPhotos.report(ctx);
+  return report ? `${report}\n\nJe n'ai pas pu terminer ma réponse : redites-moi s'il reste autre chose à faire.` : FALLBACK;
+};
 
 /** Message système : consignes + alertes ouvertes et actions en attente. */
 const systemPrompt = async phone => {
@@ -102,6 +110,8 @@ const systemPrompt = async phone => {
  * répond alors au même message (migration 100, ai/handoffTool.js).
  */
 const runAgent = async (event, ai) => {
+  await seen.settle(event); // photos d'affilée : lues ensemble
+  if (seen.answered(event)) return; // déjà traité avec le message précédent
   await wa.markRead(event.messageId, true);
   // Photos et vidéos en cours de rangement : leur adresse doit être au journal.
   await Promise.all([waitImages(event.from), installVideo.waitVideos(event.from)]);
@@ -110,11 +120,13 @@ const runAgent = async (event, ai) => {
   const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
   const history = await repos.waConversations.listByPhone(event.from, { sinceIso, limit: ai.historyMax });
   const system = `${await systemPrompt(event.from)}${canHandoff ? `\n\n${handoff.rule('merchant', shops.map(s => s.name).join(', '))}` : ''}`;
-  const ctx = { phone: event.from, flags: {} };
+  const late = seen.lateRows(event.from, history); // arrivés pendant la réponse précédente
+  seen.mark(event.from, history);
+  const ctx = { phone: event.from, flags: {}, received: menuPhotos.photosOf(seen.newRows(history, late)) };
   const wasAway = await repos.waAdminAway.get(event.from);
   // Photos reçues depuis la dernière réponse (photos de plats) : vues par le modèle.
-  const messages = attachRecentImages([{ role: 'system', content: system }, ...historyMessages(history)], history);
-  await converse({ event, ctx, messages, tools: canHandoff ? handoff.withHandoff(tools, 'merchant') : tools, ai, fallback: FALLBACK, finalize: text => guard.finalize(ctx, text) });
+  const messages = attachRecentImages(seen.withLate([{ role: 'system', content: system }, ...historyMessages(history)], late), history, late);
+  await converse({ event, ctx, messages, tools: canHandoff ? handoff.withHandoff(tools, 'merchant') : tools, ai, fallback: () => fallbackText(ctx), finalize: text => guard.finalize(ctx, text) });
   // Son message est arrivé ici : il est revenu (récap fait), sauf s'il vient de repartir.
   if (wasAway && !ctx.flags.switched) await repos.waAdminAway.remove(event.from);
   // Chargé ici : l'agent de la boutique charge lui aussi ce fichier (passage de main).

@@ -50,6 +50,20 @@ const ACTIONS = {
   // Démarchage des restaurants (migration 115) : premier message, message dicté, reprise.
   ...require('./outreachAdmin').actions,
 
+  // Premier message à un marchand sans boutique : texte montré, puis Confirmer.
+  recruit_invite: {
+    check: async p => {
+      const c = await require('./recruit.service').checkInvite(p);
+      if (c.error) return c;
+      const who = c.name ? `${c.name} (${c.phone})` : c.phone;
+      return { detail: `Message pour ${who} :\n${c.text}`, summary: `Envoyer ce premier message à ${who}, puis laisser l'agent des boutiques le guider`, params: { phone: c.phone, name: c.name } };
+    },
+    run: async (p, admin) => {
+      const r = await require('./recruit.service').invite({ ...p, adminPhone: admin });
+      return r.ok ? `Message envoyé à ${r.phone}. L'agent des boutiques prend la suite.` : `Non envoyé : ${r.error}`;
+    },
+  },
+
   support_reply: {
     check: async p => {
       const thread = p.threadId && (await repos.supportThreads.getThreadById(p.threadId));

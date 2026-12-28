@@ -70,6 +70,15 @@ exports.availableCountByFastFood = async () => {
   return counts;
 };
 
+/** true si cette image est encore affichée par au moins un plat (couverture, image ou galerie). */
+exports.isImageUsed = async url => {
+  const count = () => supabase.from(TABLE).select('id', { count: 'exact', head: true });
+  const results = await Promise.all([count().eq('cover_image', url), count().eq('image', url), count().filter('images', 'cs', JSON.stringify([url]))]);
+  const failed = results.find(r => r.error);
+  if (failed) throw failed.error;
+  return results.some(r => r.count > 0);
+};
+
 exports.update = async (id, fields) => {
   const existing = await exports.getById(id);
   if (!existing) throw new Error(`Menu ${id} introuvable`);
