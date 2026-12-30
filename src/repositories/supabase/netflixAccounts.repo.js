@@ -51,10 +51,13 @@ exports.getByQezalyId = qezalyId => one(supabase.from(TABLE).select('*').eq('qez
 /** Comptes prêts, fin d'abonnement la plus proche d'abord. */
 exports.listFree = () => many(supabase.from(TABLE).select('*').eq('status', 'free').order('paid_until', { ascending: true }));
 
-/** Comptes à faire avancer : bonus terminé, ou étape à relire. */
+/** Comptes à faire avancer : bonus terminé, abonnement à prolonger, ou étape à relire. */
 exports.listDue = async nowIso => {
-  const [ended, waiting] = await Promise.all([many(supabase.from(TABLE).select('*').eq('status', 'in_use').lte('ends_at', nowIso)), many(supabase.from(TABLE).select('*').in('status', ['preparing', 'securing']).lte('next_check_at', nowIso))]);
-  return [...ended, ...waiting];
+  const [ended, waiting] = await Promise.all([
+    many(supabase.from(TABLE).select('*').eq('status', 'in_use').lte('ends_at', nowIso)),
+    many(supabase.from(TABLE).select('*').in('status', ['preparing', 'in_use', 'securing']).lte('next_check_at', nowIso)),
+  ]);
+  return [...new Map([...ended, ...waiting].map(a => [a.id, a])).values()];
 };
 
 /** Écrit seulement si le compte est encore dans l'état `from` ; null si un autre appel est passé avant. */

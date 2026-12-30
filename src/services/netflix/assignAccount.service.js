@@ -1,15 +1,15 @@
-// Bonus Netflix réclamé : réserve un compte Yaammoo pour ce client (compte déjà payé et libre,
-// sinon compte libre à réabonner, sinon nouveau compte), puis lance la suite.
+// Bonus Netflix réclamé : réserve un compte Yaammoo pour ce client, puis lance la suite. Un compte
+// libre passe toujours avant un nouveau : déjà payé pour tout le bonus, sinon à prolonger pendant
+// le bonus (extendAccount.service), sinon à réabonner tout de suite.
 // Utilisé par claimBonus.service. Doc : architecture/bonus-netflix.md.
 const repos = require('../../repositories');
 const { generateId } = require('../../repositories/idGen');
 const { isConfigured } = require('../../config/qezaly');
 const { alertAdmins } = require('../whatsapp/admin/adminAlerts.service');
+const { isRenewable } = require('./extendAccount.service');
 const { advanceAccount } = require('./accountLifecycle.service');
 
 const DAY_MS = 24 * 3600e3;
-/** Qezaly ne réabonne un compte qu'à 7 jours ou moins de la fin. */
-const RENEWABLE_MS = 7 * DAY_MS;
 
 /**
  * Livré tout seul : bonus Netflix de la plateforme. `status_view` en est exclu,
@@ -26,13 +26,16 @@ async function reserve(request, bonus) {
 
   // `updateFrom` ne réussit que pour un seul client : un compte pris entre-temps est passé.
   const free = await repos.netflixAccounts.listFree();
-  for (const account of free.filter(a => left(a, now) >= needed)) {
+  const enough = free.filter(a => left(a, now) >= needed);
+  // Trop court : le client l'a tout de suite, en commençant par le compte auquel il reste le plus de jours.
+  const toExtend = free.filter(a => left(a, now) < needed && !isRenewable(a, now)).reverse();
+  for (const account of [...enough, ...toExtend]) {
     const taken = await repos.netflixAccounts.updateFrom(account.id, 'free', { ...client, orderReference: null });
     if (taken) return taken;
   }
   // Référence tirée au hasard : l'id de la réclamation contient celui du client.
   const order = { orderReference: generateId(), orderRequestedAt: null };
-  for (const account of free.filter(a => left(a, now) <= RENEWABLE_MS)) {
+  for (const account of free.filter(a => left(a, now) < needed && isRenewable(a, now))) {
     const taken = await repos.netflixAccounts.updateFrom(account.id, 'free', { ...client, ...order });
     if (taken) return taken;
   }

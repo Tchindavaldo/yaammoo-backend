@@ -23,15 +23,27 @@ réclamation peut débiter la carte.
 | État | Sens | Suite |
 |---|---|---|
 | `preparing` | Réservé à une réclamation, abonnement en cours | Actif : accès envoyés au client → `in_use` |
-| `in_use` | Chez un client jusqu'à `ends_at` | Fin du bonus : client prévenu → `securing` |
+| `in_use` | Chez un client jusqu'à `ends_at`, prolongé si besoin | Fin du bonus : client prévenu → `securing` |
 | `securing` | Nouveau mot de passe, tous les appareils déconnectés | Fait → `free` ; 3 échecs → `blocked` |
 | `free` | Prêt pour un autre client | Réservé par la prochaine réclamation |
 | `blocked` | Non sécurisé : jamais redonné | Administrateur prévenu |
 
-**Choix du compte** (`assignAccount.service`) : compte libre déjà payé pour toute la durée du bonus
-(`claimDuration`) ; sinon compte libre à 7 jours ou moins de la fin, réabonné ; sinon nouveau compte.
+**Choix du compte** (`assignAccount.service`), un compte libre passant toujours avant un nouveau :
 
-- `ends_at` = première des deux fins : bonus ou abonnement.
+| Compte libre | Exemple (bonus de 30 jours) | Ce qui se passe |
+|---|---|---|
+| Payé pour tout le bonus | 31 jours restants | Donné tel quel, aucun débit |
+| Trop court, plus de 7 jours restants | 23 jours restants | Donné tout de suite, puis **prolongé d'un mois** 7 jours avant la coupure |
+| 7 jours ou moins, ou terminé | 5 jours restants | **Réabonné d'abord** (les 5 jours sont gardés), puis donné |
+| Aucun | | Nouveau compte |
+
+**Prolongation** (`extendAccount.service`) : même compte, même e-mail, un mois de plus, répétée tant
+que l'abonnement finit avant le bonus. Qezaly réactive un abonnement dont le renouvellement était
+coupé, puis le recoupe. 7 jours : Qezaly refuse de réabonner plus tôt. Si le mot de passe a changé, le
+client reçoit le nouveau. Les jours restants après le bonus servent au client suivant.
+
+- `ends_at` = fin du bonus. Seule exception : un mois payé exprès pour ce client et plus court que le
+  bonus de 3 jours au plus (février) vaut « 1 mois », il finit avec l'abonnement.
 - Débit unique : `order_reference` (tirée au hasard) est renvoyée telle quelle à chaque réessai.
 - `updateFrom(id, état attendu, …)` : deux traitements ne prennent jamais le même compte.
 - `netflix_account_uses` garde qui a utilisé quel compte, et quand. Le mot de passe n'est que dans
@@ -43,10 +55,11 @@ réclamation peut débiter la carte.
 |---|---|
 | `services/netflix/assignAccount.service.js` | Réclamation → réserve un compte |
 | `services/netflix/accountLifecycle.service.js` | `advanceAccount` : fait l'étape suivante, rejouable |
+| `services/netflix/extendAccount.service.js` | Abonnement plus court que le bonus : un mois de plus |
 | `services/netflix/accountEvents.service.js` | Événements reçus → notification au client |
 | `services/netflix/qezaly.client.js` | Appels signés, vérification de signature |
 | `services/bonus/deliverCredentials.service.js` | Remise des accès, commune avec la livraison à la main |
-| `utils/netflixAccountsJob.js` | Toutes les 10 min : fins de bonus, réessais, événements perdus |
+| `utils/netflixAccountsJob.js` | Toutes les 10 min : fins de bonus, prolongations, réessais, événements perdus |
 
 Backend de test en auto-stop : la tâche ne tourne que machine allumée.
 
@@ -67,6 +80,7 @@ Compte chez personne (`free`, `securing`…) : rien n'est envoyé. Un code n'est
 ## Alertes au super-administrateur (WhatsApp, source `netflix`)
 
 - Netflix bloque l'ouverture ou le réabonnement (une alerte ; réparé dans Qezaly, la livraison repart seule).
-- Qezaly ne répond pas après 3 essais pour un client qui attend, ou 24 h après la fin d'un bonus.
+- Netflix refuse la prolongation du compte d'un client en cours.
+- Qezaly ne répond pas après 3 essais pour un client qui attend ou à prolonger, ou 24 h après la fin d'un bonus.
 - Remise à zéro impossible après 3 essais.
 - Aucun compte n'a pu être préparé : livrer à la main.

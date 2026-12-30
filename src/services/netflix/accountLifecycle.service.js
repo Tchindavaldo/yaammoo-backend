@@ -4,6 +4,7 @@
 // Doc : architecture/bonus-netflix.md.
 const repos = require('../../repositories');
 const qezaly = require('./qezaly.client');
+const { extendIfNeeded, bonusEnd, nextUseCheck } = require('./extendAccount.service');
 const { deliverCredentials } = require('../bonus/deliverCredentials.service');
 const { computeExpiresAt } = require('../bonus/enrichBonusForUser');
 const { notifyBonusUser } = require('../bonus/notifyBonusUser');
@@ -17,6 +18,12 @@ const RETRY_MS = HOUR_MS;
 const MAX_ATTEMPTS = 3;
 
 const ENDED = { title: 'Votre bonus Netflix est terminé', body: 'Merci d’avoir commandé sur Yaammoo. Retrouvez vos prochains bonus dans l’application.' };
+
+const UNREACHABLE = {
+  preparing: 'un client attend son bonus, Qezaly ne répond pas',
+  in_use: 'prolongation impossible pour le client en cours, Qezaly ne répond pas',
+  securing: 'remise à zéro impossible, Qezaly ne répond pas',
+};
 
 const db = repos.netflixAccounts;
 const at = ms => new Date(Date.now() + ms).toISOString();
@@ -43,10 +50,20 @@ async function handOver(account, view) {
 
   // Déjà `approved` avec ces accès : étape reprise après une coupure, on ne prévient pas le client deux fois.
   const startsAt = entry?.status === 'approved' ? entry.validityStartsAt : (await deliverCredentials(request, bonus, { login: view.email, password: view.password }, 'qezaly')).payload.startsAt;
-  // L'abonnement peut finir avant le bonus (mois courts) : le compte se libère à la première des deux fins.
-  const ends = [computeExpiresAt(startsAt, bonus.claimDuration), view.paid_until].filter(Boolean).sort((a, b) => new Date(a) - new Date(b))[0];
+  // Compte déjà entamé : le bonus garde toute sa durée, extendIfNeeded prolongera l'abonnement à temps.
+  const ends = bonusEnd(computeExpiresAt(startsAt, bonus.claimDuration), view.paid_until, !!account.orderReference);
   await db.recordUse({ requestId: request.id, accountId: account.id, userId: request.userId, bonusId: bonus.id, startsAt, endsAt: ends });
-  await db.updateFrom(account.id, 'preparing', { status: 'in_use', email: view.email, paidUntil: view.paid_until, endsAt: ends, attempts: 0, alertedAt: null });
+  await db.updateFrom(account.id, 'preparing', {
+    status: 'in_use',
+    email: view.email,
+    paidUntil: view.paid_until,
+    endsAt: ends,
+    orderReference: null,
+    orderRequestedAt: null,
+    attempts: 0,
+    alertedAt: null,
+    nextCheckAt: nextUseCheck(ends, view.paid_until),
+  });
 }
 
 const release = (account, view) =>
@@ -90,6 +107,13 @@ async function prepare(account) {
   await db.updateFrom(account.id, 'preparing', { attempts: 0, nextCheckAt: at(CHECK_MS) });
 }
 
+/** Client en cours : l'abonnement est prolongé s'il finit avant son bonus. */
+async function use(account) {
+  if ((await extendIfNeeded(account)) !== 'blocked') return;
+  const last = new Date(account.paidUntil).toLocaleDateString('fr-FR', { timeZone: 'Africa/Douala' });
+  await alertOnce(account, 'Netflix refuse la prolongation de ce compte', `Son client serait coupé le ${last}, avant la fin de son bonus. Reprenez la commande dans Qezaly.`);
+}
+
 /** Entre deux clients : nouveau mot de passe, tous les appareils déconnectés. */
 async function secure(account) {
   if (!account.secureTaskId) {
@@ -119,27 +143,28 @@ async function secureFailed(account) {
 
 /**
  * Qezaly ne répond pas ou refuse : on réessaie. L'administrateur est prévenu au troisième échec
- * si un client attend, au bout d'un jour pour une remise à zéro (`attempts` y compte les essais
- * de l'agent de Qezaly, pas les pannes).
+ * si un client attend ou doit être prolongé, au bout d'un jour pour une remise à zéro (`attempts`
+ * y compte les essais de l'agent de Qezaly, pas les pannes).
  */
 async function failed(account, error) {
   if (error.code !== 'account_busy') console.error(`❌ [NETFLIX] compte ${account.id} (${account.status}) : ${error.code || ''} ${error.message}`);
-  const preparing = account.status === 'preparing';
-  const attempts = account.attempts + (preparing ? 1 : 0);
+  const securing = account.status === 'securing';
+  const attempts = account.attempts + (securing ? 0 : 1);
   const saved = await db.updateFrom(account.id, account.status, { attempts, nextCheckAt: at(CHECK_MS) });
-  const late = preparing ? attempts >= MAX_ATTEMPTS : Date.now() - new Date(account.endsAt).getTime() > 24 * HOUR_MS;
-  if (saved && late) await alertOnce(saved, preparing ? 'un client attend son bonus, Qezaly ne répond pas' : 'remise à zéro impossible, Qezaly ne répond pas', `Erreur : ${error.message}`);
+  const late = securing ? Date.now() - new Date(account.endsAt).getTime() > 24 * HOUR_MS : attempts >= MAX_ATTEMPTS;
+  if (saved && late) await alertOnce(saved, UNREACHABLE[account.status], `Erreur : ${error.message}`);
 }
 
 async function step(id) {
   let account = await db.getById(id);
   if (account?.status === 'in_use' && new Date(account.endsAt) <= new Date()) {
-    account = await db.updateFrom(id, 'in_use', { status: 'securing', secureTaskId: null, attempts: 0, alertedAt: null, nextCheckAt: new Date().toISOString() });
+    account = await db.updateFrom(id, 'in_use', { status: 'securing', secureTaskId: null, orderReference: null, orderRequestedAt: null, attempts: 0, alertedAt: null, nextCheckAt: new Date().toISOString() });
     if (account) await notifyBonusUser(account.userId, ENDED);
   }
-  if (!account || !['preparing', 'securing'].includes(account.status)) return;
+  const next = { preparing: prepare, in_use: use, securing: secure }[account?.status];
+  if (!next) return;
   try {
-    await (account.status === 'preparing' ? prepare(account) : secure(account));
+    await next(account);
   } catch (e) {
     // État relu : l'étape a pu écrire avant d'échouer.
     await failed((await db.getById(id)) || account, e);
@@ -156,7 +181,7 @@ exports.advanceAccount = id => {
   return run;
 };
 
-/** Comptes dont le bonus est fini, ou dont l'étape est à relire. */
+/** Comptes dont le bonus est fini, l'abonnement à prolonger, ou l'étape à relire. */
 exports.advanceDueAccounts = async () => {
   for (const account of await db.listDue(new Date().toISOString())) {
     await exports.advanceAccount(account.id).catch(e => console.error(`❌ [NETFLIX] compte ${account.id} : ${e.message}`));
