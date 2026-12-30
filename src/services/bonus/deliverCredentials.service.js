@@ -12,7 +12,7 @@ const repos = require('../../repositories');
 const { getIO } = require('../../socket');
 const { reliableEmit } = require('../../utils/reliableEmit');
 const { generateBonusCode } = require('./bonusCode.util');
-const { deriveRequestState, computeExpiresAt } = require('./enrichBonusForUser');
+const { deriveRequestState, expiresAtOf } = require('./enrichBonusForUser');
 const { notifyBonusUser } = require('./notifyBonusUser');
 
 /**
@@ -20,9 +20,10 @@ const { notifyBonusUser } = require('./notifyBonusUser');
  * @param {Object} bonus
  * @param {Object} rewardCredentials
  * @param {string} sentBy uid de l'administrateur ou du marchand, `qezaly` si automatique
+ * @param {string} [endsAt] fin réelle des accès, si elle ne vaut pas « départ + durée du bonus »
  * @returns {Promise<{ payload: Object, isCorrection: boolean }|null>} null : rien à livrer
  */
-exports.deliverCredentials = async (request, bonus, rewardCredentials, sentBy) => {
+exports.deliverCredentials = async (request, bonus, rewardCredentials, sentBy, endsAt) => {
   // Cible : la dernière entrée en attente. À défaut, la dernière déjà livrée —
   // corriger/compléter des identifiants après coup est un besoin réel (ex. un
   // bonus passé `requiresProfile` alors que d'anciennes livraisons n'ont pas de
@@ -49,6 +50,7 @@ exports.deliverCredentials = async (request, bonus, rewardCredentials, sentBy) =
     // claim. Figé à la PREMIÈRE livraison (`??`) : une correction ultérieure
     // des identifiants ne doit pas prolonger la fenêtre.
     validityStartsAt: entries[updateIndex]?.validityStartsAt ?? now,
+    ...(endsAt ? { validityEndsAt: endsAt } : {}),
   };
 
   // Sur une correction, le user a pu déjà consommer des utilisations : on
@@ -71,7 +73,7 @@ exports.deliverCredentials = async (request, bonus, rewardCredentials, sentBy) =
     claimedAt: finalState.claimedAt,
     // Départ réel de la validité = cette livraison (figé si correction).
     startsAt: finalState.startsAt,
-    expiresAt: computeExpiresAt(finalState.startsAt, bonus.claimDuration),
+    expiresAt: expiresAtOf(finalState, bonus.claimDuration),
   };
 
   // Room nommée par l'uid, sans préfixe (cf. CLAUDE.md / socket.js).
