@@ -71,7 +71,7 @@ const ACTIONS = {
   reply_alert: {
     check: async p => {
       const alert = p.alertId && (await repos.waAdminAlerts.getById(p.alertId));
-      if (!alert?.sourcePhone) return { error: alert ? 'Alerte du support : utilise support_reply avec son threadId.' : 'Alerte introuvable.' };
+      if (!alert?.sourcePhone) return { error: alert ? 'Alerte sans numéro WhatsApp. Support : utilise support_reply avec son threadId. Netflix : personne à qui répondre.' : 'Alerte introuvable.' };
       if (!text(p.text, 2000)) return { error: 'Texte du message requis.' };
       return { summary: `Envoyer à ${alert.summary.split(' : ')[0]} (${alert.sourcePhone}) : « ${text(p.text, 300)} »` };
     },

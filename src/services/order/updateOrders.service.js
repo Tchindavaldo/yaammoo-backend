@@ -32,6 +32,7 @@ const { assignNumbers } = require('./orderNumber.service');
 const { notifyNewOrders } = require('../whatsapp/merchantOrders.service');
 const { requiresCancelRequest, requestCancel, cancelRequestOnTransition } = require('./cancelRequest.service');
 const { closeRelayBeforeCancel } = require('../relay/relayCancel');
+const { emitBonusStats } = require('../bonus/emitBonusStats');
 
 const buildTransitionNotif = ({ prevStatus, newStatus, order, merchantUserId }) => {
   const menuName = order.menu?.name || order.menu?.titre || 'Menu';
@@ -311,6 +312,10 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
     for (const order of becameDelivered) {
       await creditDriverForOrder({ order }).catch(e => console.error('[updateOrders] course livreur non versée —', e.message));
     }
+
+    // Bonus : le solde bouge quand une commande est payée, livrée ou annulée (ne rejette jamais).
+    const bonusMoves = transitions.filter(t => ['pending', 'delivered'].includes(t.newStatus) || isCancelStatus(t.newStatus));
+    for (const uid of new Set(bonusMoves.map(t => t.order.userId))) emitBonusStats(uid);
 
     // ── Annulation d'une commande PAYÉE : remboursement + reprise marchand ──
     // (un retrait du panier, depuis `pendingToBuy`, n'a rien coûté).

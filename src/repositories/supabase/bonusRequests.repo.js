@@ -138,6 +138,10 @@ exports.createCurrent = async data => {
   // certains retours dans un tableau : on normalise plutôt que de supposer.
   if (!error) return m.bonusRequest.fromSupabase(Array.isArray(row) ? row[0] : row);
 
+  // Toute autre erreur (doublon, réseau) remonte : le repli démoterait la
+  // réclamation courante avant d'échouer à son tour.
+  if (!['42883', 'PGRST202'].includes(error.code)) throw error;
+
   // Repli si la migration 030 n'est pas encore appliquée (fonction absente) :
   // même effet, mais en deux appels — donc non atomique.
   console.warn('bonus_request_open_cycle indisponible, repli non atomique:', error.message);

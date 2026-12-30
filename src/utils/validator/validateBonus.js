@@ -94,7 +94,7 @@ function validateCriteria(criteria, errors) {
     return;
   }
 
-  const { kind, target, period, schedule } = criteria;
+  const { kind, target, period, schedule, firstOrder } = criteria;
 
   if (!kind || !criteriaKinds.includes(kind)) {
     errors.push({
@@ -102,6 +102,14 @@ function validateCriteria(criteria, errors) {
       message: `"criteria.kind" est requis et doit être l'un de [${criteriaKinds.join(', ')}]`,
     });
     return; // sans kind valide, inutile de valider target/period
+  }
+
+  if (firstOrder != null) {
+    if (typeof firstOrder !== 'boolean') {
+      errors.push({ field: 'criteria.firstOrder', message: '"criteria.firstOrder" doit être un booléen' });
+    } else if (firstOrder && (kind !== 'order_count' || target !== 1)) {
+      errors.push({ field: 'criteria.firstOrder', message: '"criteria.firstOrder" exige kind=order_count et target=1' });
+    }
   }
 
   // Kinds sans palier chiffré (status_view) : `target` doit rester vide — accepter

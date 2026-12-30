@@ -79,6 +79,13 @@ exports.mobilewalletWebhook = async (req, res) => {
 
 ---
 
+## Qezaly Webhook (comptes Netflix des bonus)
+
+`POST /qezaly/webhook`, signature horodatée sur le corps brut, monté avant `express.json` :
+voir [bonus-netflix.md](./bonus-netflix.md).
+
+---
+
 ## MobileWallet Webhook
 
 ### Endpoint

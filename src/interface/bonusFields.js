@@ -46,6 +46,9 @@ exports.bonusFields = {
 // externe (poster le flyer Yaammoo en statut WhatsApp), vérifiée manuellement par
 // un admin à la livraison des identifiants. `target` doit être absent ou null ;
 // `period` reste requis (fenêtre de re-réclamation, ex. `day`).
+// `firstOrder: true` (order_count, target 1) : bonus de bienvenue. Compte les commandes
+// LIVRÉES depuis toujours, hors pot commun, et ne se réclame qu'UNE fois par client.
+// `period` reste requis (l'app lit le compteur de cette fenêtre).
 exports.criteriaKinds = ['order_count', 'amount_spent', 'status_view'];
 exports.criteriaPeriods = ['day', 'week', 'month'];
 

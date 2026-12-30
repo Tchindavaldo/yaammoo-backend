@@ -8,7 +8,7 @@
 //   4. l'état de la demande de CE user (requestStatus, claimedAt, usageCount, redeemed)
 // ============================================================================
 
-const { computeBonusStats, applyConsumption, CLAIMED_STATUSES } = require('./bonusStats.util');
+const { statsForBonus, CLAIMED_STATUSES } = require('./bonusStats.util');
 const { evaluateDownload, resolveCampaign, canUploadProof } = require('./statusViewSchedule.util');
 
 // Statuts d'une entrée de demande considérés comme "réclamé/accordé".
@@ -195,8 +195,7 @@ function enrichBonusForUser(bonus, ctx) {
 
   // Solde affiché = brut (commandes) − paliers consommés sur la fenêtre.
   // Pot commun : on déduit les réclamations de TOUS les bonus du user.
-  const rawStats = computeBonusStats(orders, { fastFoodId, now });
-  const bonusStats = applyConsumption(rawStats, bonus, userRequests, orders, now);
+  const bonusStats = statsForBonus(bonus, orders, userRequests, now);
 
   const expiresAt = computeExpiresAt(requestState.startsAt, bonus.claimDuration);
   const expired = expiresAt ? new Date(expiresAt) < now : false;
