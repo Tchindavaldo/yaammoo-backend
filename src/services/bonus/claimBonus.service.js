@@ -3,13 +3,13 @@
 // ============================================================================
 // Flux (auto-approuvé + vérification d'éligibilité côté backend) :
 //   1. Charge la définition du bonus (404 si absent) ; refuse si inactif.
-//   2. Vérifie que le palier est atteint (welcome = toujours éligible).
+//   2. Vérifie que le palier est atteint (`firstOrder` : une commande livrée, une seule fois).
 //   3. Empêche une double réclamation active (déjà pending/approved non consommé).
 //   4. Ajoute une entrée `approved` dans le bonus_request du user → `claimedAt`.
 //   5. Notifie le user (best-effort).
 // ============================================================================
 const repos = require('../../repositories');
-const { isBonusEligible, measureConsumption, collectSpentOrderIds } = require('./bonusStats.util');
+const { isBonusEligible, isFirstOrderBonus, hasClaimedBonus, measureConsumption, collectSpentOrderIds } = require('./bonusStats.util');
 const { emitBonusStats } = require('./emitBonusStats');
 const { deriveRequestState, computeExpiresAt, pickCurrentRequest } = require('./enrichBonusForUser');
 const { generateUniqueBonusCode } = require('./bonusCode.util');
@@ -127,6 +127,11 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
       return { success: false, status: 409, message: 'Vous avez déjà une réclamation active pour ce bonus.' };
     }
 
+    const firstOrder = isFirstOrderBonus(bonus);
+    if (firstOrder && hasClaimedBonus(bonus, userRequests)) {
+      return { success: false, status: 409, message: 'Vous avez déjà profité de ce bonus. Il est offert une seule fois.' };
+    }
+
     // Bonus à preuve (`status_view`) : pas de palier de commandes, mais une vidéo
     // obligatoire + le délai d'affichage du statut. On contrôle AVANT d'uploader
     // quoi que ce soit, pour ne pas stocker un fichier d'un claim qui sera refusé.
@@ -151,7 +156,7 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
       return {
         success: false,
         status: 400,
-        message: `Palier non atteint (${metric}/${target}).`,
+        message: firstOrder ? 'Ce bonus se débloque quand votre première commande est livrée.' : `Palier non atteint (${metric}/${target}).`,
       };
     }
 
@@ -200,7 +205,10 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
 
     // TOUJOURS une nouvelle ligne : `createCurrent` démote le cycle précédent
     // (il devient de l'historique consultable) avant d'insérer celle-ci.
+    // `firstOrder` : id fixe par client. Deux appuis simultanés donnent le même id,
+    // la clé primaire refuse le second.
     const saved = await repos.bonusRequests.createCurrent({
+      ...(firstOrder ? { id: `${bonusId}_${userId}` } : {}),
       userId,
       bonusId,
       status: statusArray,
@@ -259,6 +267,7 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
       data: { ...claimState, bonusStats },
     };
   } catch (error) {
+    if (error?.code === '23505') return { success: false, status: 409, message: 'Vous avez déjà une réclamation active pour ce bonus.' };
     console.error('Erreur dans claimBonusService:', error);
     return { success: false, status: 500, message: error.message || 'Erreur serveur lors de la réclamation.' };
   }

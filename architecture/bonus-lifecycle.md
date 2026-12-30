@@ -19,10 +19,18 @@ Auto-approuvé, avec vérification d'éligibilité côté backend (source de vé
 3. **Éligibilité** (`bonusStats.util:isBonusEligible`) :
    - `order_count` → `bonusStats[period].count >= criteria.target`.
    - `amount_spent` → `bonusStats[period].amount >= criteria.target`.
+   - `criteria.firstOrder` (**bonus de bienvenue**) → au moins une commande **livrée**,
+     toutes dates confondues, et **une seule réclamation par client, pour toujours**
+     (409 ensuite ; id de réclamation fixe `<bonusId>_<userId>`, la clé primaire bloque
+     un double appui). Hors pot commun : il ne dépense aucune commande et n'est pas
+     réduit par les autres bonus. Servi à l'app dans `bonusStats` (1 puis 0 une fois
+     réclamé) : aucune mise à jour de l'app nécessaire.
    - `status_view` → **toujours éligible** (aucun palier de commandes ; la preuve
      est l'action externe, contrôlée par l'admin avant livraison des accès).
    - sinon → 400 « Palier non atteint (metric/target) ».
 4. **Anti-doublon** : 409 si une réclamation est déjà `pending` ou `approved` non consommée.
+   Une fois le bonus épuisé ou expiré, le client peut le reprendre s'il a atteint le palier
+   avec de **nouveaux** achats (sauf `firstOrder`).
 5. Ajoute une entrée `{status:'approved', target, period, createdAt}` dans le
    `bonus_request`. Nouvelle demande →
    `create` avec `usageCount:0, redeemed:false`.
