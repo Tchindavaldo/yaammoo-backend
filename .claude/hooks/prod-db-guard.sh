@@ -22,7 +22,8 @@ set -uo pipefail
 . "$(dirname "$0")/lib-payload.sh"
 
 PROD_REF='vcuskusfywrigdrkgnur'
-TEST_REF='xaocrcxnueqxnyfqaayf' # base de test yamo@, seul autre projet autorisé
+TEST_REF='xaocrcxnueqxnyfqaayf' # base de test yamo@
+QEZALY_REF='yltzgwvtqplzcavligkk' # base Qezaly (vrais clients) : autorisée, mêmes règles que la prod
 TTL=900
 payload=$(cat)
 tool=$(payload_get "$payload" '.tool_name') || payload_die
@@ -120,7 +121,7 @@ if [ "$via" = "api" ]; then
     && deny "création de projet"
   # 4. Seuls la prod et le projet de test yamo connus peuvent être visés.
   printf '%s' "$lc" | grep -qE 'api\.supabase\.com/v1/projects/[a-z0-9]+' \
-    && ! printf '%s' "$lc" | grep -qE "api\.supabase\.com/v1/projects/($PROD_REF|$TEST_REF)" \
+    && ! printf '%s' "$lc" | grep -qE "api\.supabase\.com/v1/projects/($PROD_REF|$TEST_REF|$QEZALY_REF)" \
     && deny "projet inconnu sur le compte de prod"
 fi
 
