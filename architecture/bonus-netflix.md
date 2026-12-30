@@ -1,0 +1,72 @@
+# Bonus Netflix — comptes livrés automatiquement (Qezaly)
+
+> **Prérequis** : [bonus.md](./bonus.md) et [bonus-lifecycle.md](./bonus-lifecycle.md).
+> Contrat complet côté Qezaly : `qezaly-backend/API.md`, section « Partenaires ».
+
+Les comptes Netflix appartiennent à **Yaammoo**. Qezaly ouvre, paie (carte, offre Mobile, 1 mois)
+et sécurise les comptes. Il ne reçoit **ni nom, ni numéro, ni identifiant de client** : seule la
+base Yaammoo sait qui utilise quel compte. Un compte sert à plusieurs clients, **l'un après
+l'autre**, jamais à deux en même temps.
+
+## Quels bonus
+
+`isAutomaticNetflix` : `type = netflix`, bonus de la plateforme (`fastFoodId` null),
+`requiresRewardCredentials`, critère autre que `status_view` (l'administrateur regarde d'abord la
+vidéo), et Qezaly configuré (`QEZALY_*`, [config-secrets.md](./config-secrets.md)). Sinon :
+livraison à la main, inchangée. Le client a tout le compte : `requiresProfile = false`.
+
+Les anciennes réclamations en attente ne partent jamais toutes seules : seule une **nouvelle**
+réclamation peut débiter la carte.
+
+## Vie d'un compte (`netflix_accounts`, migration 123)
+
+| État | Sens | Suite |
+|---|---|---|
+| `preparing` | Réservé à une réclamation, abonnement en cours | Actif : accès envoyés au client → `in_use` |
+| `in_use` | Chez un client jusqu'à `ends_at` | Fin du bonus : client prévenu → `securing` |
+| `securing` | Nouveau mot de passe, tous les appareils déconnectés | Fait → `free` ; 3 échecs → `blocked` |
+| `free` | Prêt pour un autre client | Réservé par la prochaine réclamation |
+| `blocked` | Non sécurisé : jamais redonné | Administrateur prévenu |
+
+**Choix du compte** (`assignAccount.service`) : compte libre déjà payé pour toute la durée du bonus
+(`claimDuration`) ; sinon compte libre à 7 jours ou moins de la fin, réabonné ; sinon nouveau compte.
+
+- `ends_at` = première des deux fins : bonus ou abonnement.
+- Débit unique : `order_reference` (tirée au hasard) est renvoyée telle quelle à chaque réessai.
+- `updateFrom(id, état attendu, …)` : deux traitements ne prennent jamais le même compte.
+- `netflix_account_uses` garde qui a utilisé quel compte, et quand. Le mot de passe n'est que dans
+  la réclamation du client, comme pour une livraison à la main.
+
+## Code
+
+| Fichier | Rôle |
+|---|---|
+| `services/netflix/assignAccount.service.js` | Réclamation → réserve un compte |
+| `services/netflix/accountLifecycle.service.js` | `advanceAccount` : fait l'étape suivante, rejouable |
+| `services/netflix/accountEvents.service.js` | Événements reçus → notification au client |
+| `services/netflix/qezaly.client.js` | Appels signés, vérification de signature |
+| `services/bonus/deliverCredentials.service.js` | Remise des accès, commune avec la livraison à la main |
+| `utils/netflixAccountsJob.js` | Toutes les 10 min : fins de bonus, réessais, événements perdus |
+
+Backend de test en auto-stop : la tâche ne tourne que machine allumée.
+
+## Webhook `POST /qezaly/webhook`
+
+Signature : `X-Partner-Signature: sha256=HMAC_SHA256(secret, "<X-Partner-Timestamp>.POST./qezaly/webhook.<corps brut>")`,
+5 minutes maximum. Même calcul pour nos appels, avec `X-Partner` et le chemin complet (`/api/partners/…`).
+Réponses : 200 `{ success, handled }`, 400, 401, 500 (Qezaly renvoie, 3 essais).
+
+| `event` | Effet |
+|---|---|
+| `account.changed` | Relit le compte chez Qezaly et avance (en arrière-plan) |
+| `account.code` | Code ou lien de connexion → push au client **qui a le compte en ce moment** |
+| `account.reminder` | Étapes 1 et 2 → push, si le bonus finit avec l'abonnement (écart de 3 jours au plus). Étape 3 ignorée : la fin du bonus est annoncée par `accountLifecycle` |
+
+Compte chez personne (`free`, `securing`…) : rien n'est envoyé. Un code n'est jamais journalisé.
+
+## Alertes au super-administrateur (WhatsApp, source `netflix`)
+
+- Netflix bloque l'ouverture ou le réabonnement (une alerte ; réparé dans Qezaly, la livraison repart seule).
+- Qezaly ne répond pas après 3 essais pour un client qui attend, ou 24 h après la fin d'un bonus.
+- Remise à zéro impossible après 3 essais.
+- Aucun compte n'a pu être préparé : livrer à la main.

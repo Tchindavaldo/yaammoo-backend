@@ -11,7 +11,7 @@ const { onButton } = require('../webhookEvents.service');
 const { send, sendText } = require('../merchantChannel');
 
 const WINDOW_MS = 24 * 3600e3 - 10 * 60e3; // marge de 10 min avant la fermeture de la fenêtre
-const SOURCE_LABEL = { merchant: 'boutique', driver: 'livreur', support: 'support' };
+const SOURCE_LABEL = { merchant: 'boutique', driver: 'livreur', support: 'support', netflix: 'comptes Netflix' };
 const oneLine = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 /** Numéros E.164 des super-administrateurs. */
@@ -38,7 +38,8 @@ const alertText = a =>
     a.summary,
     a.details && a.details !== a.summary ? `\n${a.details}` : null,
     `\nRéf. alerte : ${a.id}${a.sourcePhone ? ` · WhatsApp ${a.sourcePhone}` : ''}${a.threadId ? ` · fil support ${a.threadId}` : ''}`,
-    'Dites-moi quoi répondre ou quoi faire : je vous proposerai l’action à confirmer.',
+    // Compte Netflix (services/netflix/) : l'alerte dit déjà quoi faire.
+    a.source === 'netflix' ? null : 'Dites-moi quoi répondre ou quoi faire : je vous proposerai l’action à confirmer.',
   ]
     .filter(Boolean)
     .join('\n');

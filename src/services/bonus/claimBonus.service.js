@@ -13,7 +13,8 @@ const { isBonusEligible, isFirstOrderBonus, hasClaimedBonus, measureConsumption,
 const { emitBonusStats } = require('./emitBonusStats');
 const { deriveRequestState, computeExpiresAt, pickCurrentRequest } = require('./enrichBonusForUser');
 const { generateUniqueBonusCode } = require('./bonusCode.util');
-const { postNotificationService } = require('../notification/request/postNotification.service');
+const { notifyBonusUser } = require('./notifyBonusUser');
+const { isAutomaticNetflix, startNetflixBonus } = require('../netflix/assignAccount.service');
 const { uploadFileToSupabase } = require('../storage/uploadFile.service');
 const { targetlessCriteriaKinds } = require('../../interface/bonusFields');
 const { computeClaimableAt } = require('./statusViewSchedule.util');
@@ -69,28 +70,6 @@ async function checkProofDelay(userId, bonus) {
     };
   }
   return { blocked: false };
-}
-
-// Le message diffère selon l'issue : un bonus à livraison manuelle n'est pas
-// encore utilisable, promettre le contraire serait trompeur.
-async function notifyUser(userId, pending) {
-  try {
-    const user = await repos.users.getUserByIdSafe(userId);
-    if (!user) return;
-    const { fcm, apns } = repos.users.collectUserTokens(user);
-    await postNotificationService({
-      data: {
-        title: 'Bonus',
-        body: pending ? 'Votre réclamation est en cours de traitement ⏳' : 'Votre bonus a été réclamé avec succès ',
-        type: 'Bonus',
-      },
-      tokens: fcm,
-      apnsTokens: apns,
-      userId,
-    });
-  } catch (err) {
-    console.error('claimBonus: notification échouée (non bloquant):', err.message);
-  }
 }
 
 /**
@@ -256,7 +235,14 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
     } catch (err) {
       console.error('claimBonus: émission socket échouée (non bloquant):', err.message);
     }
-    await notifyUser(userId, needsRewardCredentials);
+    // Le message diffère selon l'issue : un bonus à livraison manuelle n'est pas
+    // encore utilisable, promettre le contraire serait trompeur.
+    await notifyBonusUser(userId, {
+      title: 'Bonus',
+      body: needsRewardCredentials ? 'Votre réclamation est en cours de traitement.' : 'Votre bonus a été réclamé avec succès.',
+    });
+    // Compte Netflix ouvert par Qezaly : en arrière-plan, les accès arrivent par socket + push.
+    if (isAutomaticNetflix(bonus)) startNetflixBonus(saved, bonus);
 
     return {
       success: true,

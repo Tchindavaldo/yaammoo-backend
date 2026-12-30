@@ -46,6 +46,10 @@ Pour les bonus `requiresRewardCredentials` (Netflix, clé de jeu…), le claim n
 pas auto-approuvé : il reste `pending` jusqu'à ce qu'un **admin** (bonus plateforme)
 ou le **marchand propriétaire** (bonus de boutique) fournisse les identifiants.
 
+Bonus `netflix` de la plateforme : livré **automatiquement** par le même code
+(`deliverCredentials.service.js`), voir [bonus-netflix.md](./bonus-netflix.md). Cette route
+reste utilisable si l'automatique est bloqué.
+
 ⚠️ `:id` = id du **bonus_request**, pas du bonus.
 
 1. Charge la réclamation + le bonus → 404 si absents.

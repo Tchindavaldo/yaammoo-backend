@@ -25,6 +25,8 @@ startFastfoodPurgeJob();
 require('./utils/orderAutoCancelJob').startOrderAutoCancelJob();
 require('./utils/accountPurgeJob').startAccountPurgeJob();
 require('./utils/smsFeeJob').startSmsFeeJob();
+// Comptes Netflix des bonus : fin du bonus, remise à zéro, réessais (migration 123)
+require('./utils/netflixAccountsJob').startNetflixAccountsJob();
 // Rappel WhatsApp des nouvelles commandes sans réponse (boutique WhatsApp, migration 087)
 require('./utils/whatsappReminderJob').startWhatsappReminderJob();
 // Rétention des conversations de l'agent IA WhatsApp (migration 090)

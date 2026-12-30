@@ -8,6 +8,7 @@ les modules dédiés — y aller directement :
 | Sujet                                                             | Fichier                                              |
 | ----------------------------------------------------------------- | ---------------------------------------------------- |
 | Réclamation, livraison manuelle, `rewardCredentials`, solde, code | [bonus-lifecycle.md](./bonus-lifecycle.md)           |
+| Comptes Netflix livrés automatiquement (Qezaly)                   | [bonus-netflix.md](./bonus-netflix.md)               |
 | Livraison offerte : armement, consommation, `deliveryOffer`       | [bonus-delivery-offer.md](./bonus-delivery-offer.md) |
 | Validation de la définition, autorisation, performance            | [bonus-definition.md](./bonus-definition.md)         |
 | Arbitrage campagne / bonus, réglage `delivery_free_mode`          | [pricing.md](./pricing.md)                           |
