@@ -240,7 +240,7 @@ commande). Code : `services/relay/relayOrders.service.js`, job `utils/relayOrder
    quantité (emballage compris) ≤ marge de la commande, sans autres extras ni boissons. **Bascule** : reprise
    `merchant_debit` sur la première boutique et `merchant_credit` du même montant sur la
    seconde (même réseau, `reason: relay_switch`), commande rattachée à la nouvelle boutique
-   et à son plat (`relaySwitchedFrom`), nouvelle demande (tentative 2, `price_delta` = écart).
+   et à son plat (`relaySwitchedFrom`), nouvelle demande (tentative suivante, `price_delta` = écart).
 5. **Réponses du marchand** (outils de l'agent relais) :
    - `commande_disponible { commande, numeroPaiement }` : après la confirmation du numéro
      Mobile Money (un nouveau numéro est ajouté aux `payout_numbers` de la boutique), la
@@ -268,7 +268,8 @@ servis, actif), table privée saisie en base. Code : `services/relay/relayOutlet
   principal. Un message par créneau **et par point**. Le point d'une commande est le numéro de sa
   demande (`relay_order_requests.merchant_phone`).
 - **Sans réponse à +10 min, ou plat indisponible** : autre point de la même boutique d'abord (mêmes prix,
-  crédit inchangé), sinon autre boutique relais. Toujours une seule bascule par commande. Prix hors
+  crédit inchangé), +5 min, puis une autre boutique relais si une convient, +5 min, puis annulation et
+  remboursement (20 min en tout). Une commande ne change de **boutique** qu'une fois. Prix hors
   marge : directement une autre boutique, les points ont les mêmes prix.
 - **Réponses** : le numéro d'un point est reconnu par l'agent relais comme celui de la boutique
   (`relayOfPhone`). Il ne donne pas accès à son compte (`loginCodeTarget` : point principal seul).
