@@ -1,4 +1,4 @@
-// Menu DÉJÀ envoyé par un restaurant (photos de sa carte, ou texte avec des prix) relu dans le
+// Menu DÉJÀ envoyé par un restaurant (photos de sa carte, PDF, ou texte avec des prix) relu dans le
 // journal WhatsApp : chaque photo est lue à part par le modèle (une carte de 10 pages ne tient
 // pas dans un seul message), puis les plats sont réunis. Un modèle seul se trompe sur un prix de
 // temps en temps (5 lu 6, essai du 25/12/2026) : plusieurs modèles de familles différentes
@@ -9,6 +9,7 @@
 const repos = require('../../repositories');
 const { chat } = require('../ai/openrouter.client');
 const { imagesIn } = require('../whatsapp/ai/merchantImages');
+const { pdfsIn, pdfPart, pdfModels } = require('../whatsapp/ai/receivedPdf');
 const { sortLine } = require('./menuSorting');
 
 const DAYS = 14;
@@ -16,6 +17,7 @@ const MAX_PAGES = 20;
 const PARALLEL = 5;
 const TRIES = 2; // une page mal lue (réseau, réponse illisible) est relue une fois
 const PAGE_TIMEOUT_MS = 40000;
+const PDF_TIMEOUT_MS = 120000; // toutes les pages du PDF d'un coup
 const RETRY_UNTIL_MS = 20000; // un modèle déjà lent n'est pas relancé : les autres ont lu la page
 const PRICE = /\b\d{1,2}[ .]?\d{3}\b|\b\d{3}\b/g;
 
@@ -70,10 +72,10 @@ const parse = content => {
   }
 };
 
-const readWith = async (model, content) => {
+const readWith = async (model, content, timeoutMs) => {
   const start = Date.now();
   for (let i = 0; i < TRIES && Date.now() - start < RETRY_UNTIL_MS; i++) {
-    const r = await chat({ models: [model], messages: [{ role: 'user', content }], timeoutMs: PAGE_TIMEOUT_MS });
+    const r = await chat({ models: [model], messages: [{ role: 'user', content }], timeoutMs });
     const plats = r.ok ? parse(r.message.content) : null;
     if (plats) return plats;
     console.warn(`⚠️ [RELAY] page de menu non lue par ${model} (essai ${i + 1}) : ${r.ok ? 'réponse illisible' : r.error}`);
@@ -116,8 +118,8 @@ const vote = reads => {
 };
 
 /** Une page, lue par tous les modèles à la fois. null = non lue. */
-const readPage = async (content, models) => {
-  const reads = (await Promise.all(models.map(m => readWith(m, content)))).filter(Boolean);
+const readPage = async ({ content, models, timeoutMs = PAGE_TIMEOUT_MS }) => {
+  const reads = (await Promise.all(models.map(m => readWith(m, content, timeoutMs)))).filter(Boolean);
   return reads.length ? vote(reads) : null;
 };
 
@@ -129,13 +131,14 @@ const cleanName = (d, words) => {
   return base === base.toUpperCase() || kept.join(' ') === kept.join(' ').toUpperCase() ? base.charAt(0).toUpperCase() + base.slice(1).toLowerCase() : base;
 };
 
-/** Pages reçues de ce numéro : { images: [url], texts: [texte avec au moins deux prix] }. */
+/** Pages reçues de ce numéro : { images: [url], pdfs: [url], texts: [texte avec au moins deux prix] }. */
 const receivedPages = async phone => {
   const sinceIso = new Date(Date.now() - DAYS * 864e5).toISOString();
   const rows = (await repos.waConversations.listByPhone(phone, { sinceIso, limit: 200 })).filter(m => m.direction === 'in');
   return {
     images: [...new Set(rows.flatMap(m => imagesIn(m.body)))],
-    texts: rows.map(m => String(m.body)).filter(b => !imagesIn(b).length && (b.match(PRICE) || []).length >= 2),
+    pdfs: [...new Set(rows.flatMap(m => pdfsIn(m.body)))],
+    texts: rows.map(m => String(m.body)).filter(b => !imagesIn(b).length && !pdfsIn(b).length && (b.match(PRICE) || []).length >= 2),
   };
 };
 exports.receivedPages = receivedPages;
@@ -159,12 +162,13 @@ const merge = (pages, words) => {
  * @returns {Promise<{ plats: Array (`doute` = prix à vérifier), pages: number, nonLues: number, ignorees: number }>}
  */
 exports.readReceivedMenu = async (phone, { ai, realName }) => {
-  const { images, texts } = await receivedPages(phone);
+  const { images, pdfs, texts } = await receivedPages(phone);
   // Le premier modèle d'écoute lit aussi les images ; ceux des agents sont d'autres familles.
   const models = [...new Set([...(ai.audioModels || []).slice(0, 1), ...(ai.models || [])])];
   const all = [
-    ...images.map(url => [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url } }]),
-    ...(texts.length ? [[{ type: 'text', text: `${PROMPT}\n\nMessages du restaurant :\n${texts.join('\n---\n')}` }]] : []),
+    ...pdfs.map(url => ({ models: pdfModels(ai), timeoutMs: PDF_TIMEOUT_MS, content: [{ type: 'text', text: `${PROMPT}\nCe PDF peut avoir plusieurs pages : lis-les toutes.` }, pdfPart(url)] })),
+    ...images.map(url => ({ models, content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url } }] })),
+    ...(texts.length ? [{ models, content: [{ type: 'text', text: `${PROMPT}\n\nMessages du restaurant :\n${texts.join('\n---\n')}` }] }] : []),
   ];
   const pages = all.slice(0, MAX_PAGES);
   const out = new Array(pages.length);
@@ -172,7 +176,7 @@ exports.readReceivedMenu = async (phone, { ai, realName }) => {
   const worker = async () => {
     while (next < pages.length) {
       const i = next++;
-      out[i] = await readPage(pages[i], models);
+      out[i] = await readPage(pages[i]);
     }
   };
   await Promise.all(Array.from({ length: PARALLEL }, worker));

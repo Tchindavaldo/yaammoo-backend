@@ -6,8 +6,10 @@
 const repos = require('../../../repositories');
 const wa = require('../whatsappModule.client');
 const { newRows } = require('./seenMessages');
+const pdf = require('./receivedPdf');
 
 const MAX_BYTES = 8 * 1024 * 1024;
+const PDF_DOWNLOAD_MS = 60000;
 const MAX_TO_MODEL = 4; // photos montrées au modèle par réponse
 const IMAGE_RE = /\[image (https?:\/\/[^\s\]]+)\]/g;
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -18,10 +20,19 @@ const inflight = new Map();
 /** Adresses d'images contenues dans un texte du journal. */
 exports.imagesIn = body => [...String(body || '').matchAll(IMAGE_RE)].map(m => m[1]);
 
-/** Télécharge la photo, la range dans le storage et complète la ligne du journal. Ne lève jamais. */
+/** Fichier que l'agent sait lire : photo, ou document PDF. */
+exports.isReadable = event => (event.type === 'image' && !!event.media?.id) || pdf.isPdf(event);
+
+/** Télécharge la photo (ou le PDF, receivedPdf.js), la range dans le storage et complète la ligne du journal. Ne lève jamais. */
 const store = async event => {
   // Chargé ici : merchantChannel charge des fichiers qui chargent celui-ci.
   const { channel } = await require('../merchantChannel').outreachOf(event.from);
+  if (pdf.isPdf(event)) {
+    const file = await wa.downloadMedia(event.media.id, PDF_DOWNLOAD_MS, channel);
+    if (file.ok) return pdf.keep(event, file.buffer);
+    console.warn(`⚠️ [AI] PDF ${event.messageId} de ${event.from} : téléchargement impossible`);
+    return null;
+  }
   const dl = await wa.downloadMedia(event.media?.id, null, channel);
   if (!dl.ok || !String(dl.mimeType).startsWith('image/') || dl.buffer.length > MAX_BYTES) {
     console.warn(`⚠️ [AI] photo ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé`);
