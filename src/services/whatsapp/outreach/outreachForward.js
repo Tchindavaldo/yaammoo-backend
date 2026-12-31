@@ -5,6 +5,8 @@
 const wa = require('../whatsappModule.client');
 const { send, sendText, outreachOf } = require('../merchantChannel');
 const { isAdminPhone, windowOpen } = require('../admin/adminAlerts.service');
+const { isReadable, storeImage } = require('../ai/merchantImages');
+const repos = require('../../../repositories');
 
 const DOWNLOAD_MS = 60000; // vidéo ou document lourd
 const WHAT = { image: 'une photo', audio: 'une note vocale', voice: 'une note vocale', video: 'une vidéo', document: 'un document', sticker: 'un autocollant' };
@@ -74,8 +76,12 @@ exports.resend = async (contact, to, wanted = null) => {
   const echecs = [];
   for (const m of found.slice(-RESEND_MAX)) {
     const { filename, caption } = m.content?.[m.type] || {};
-    const ok = await exports.forward({ type: m.type, from: contact.phone, messageId: m.id, media: { id: m.mediaId, filename, caption } }, { ...contact, sentBy: to });
+    const event = { type: m.type, from: contact.phone, messageId: m.id, media: { id: m.mediaId, mimeType: m.content?.[m.type]?.mime_type, filename, caption } };
+    const ok = await exports.forward(event, { ...contact, sentBy: to });
     (ok ? envoyes : echecs).push(filename || WHAT[m.type]);
+    // Menu PDF reçu avant que les PDF soient gardés : rangé et lu maintenant, en arrière-plan.
+    const row = m.type === 'document' ? await repos.waConversations.getByMessageId(m.id).catch(() => null) : null;
+    if (isReadable(event) && row?.body.includes('[document]')) storeImage(event);
   }
   return { envoyes, echecs, plusAnciens: Math.max(0, found.length - RESEND_MAX) };
 };

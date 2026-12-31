@@ -17,7 +17,7 @@ const tools = require('./agentTools');
 const { converse, enqueue } = require('./agentLoop');
 const seen = require('./seenMessages');
 const { registerAiButtons } = require('./pendingActions.service');
-const { storeImage, waitImages, attachRecentImages } = require('./merchantImages');
+const { isReadable, storeImage, waitImages, attachRecentImages } = require('./merchantImages');
 const { isAdminPhone } = require('../admin/adminAlerts.service');
 const handoff = require('./handoffTool');
 const { isGreeting } = require('../greeting');
@@ -90,7 +90,7 @@ const onMerchantText = async event => {
  * storage (merchantImages.js) puis montrée à l'agent, comme un texte libre.
  */
 const onMerchantImage = async event => {
-  if (event.type !== 'image' || !event.media?.id) return false;
+  if (!isReadable(event)) return false;
   const ai = await getAiSettings();
   if (!ai.enabled) return false;
   const shops = await shopsOfPhone(event.from);

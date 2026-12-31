@@ -3,6 +3,7 @@
 // commerciale). Le modèle IA ne rédige jamais ces textes : ils portent l'accord du restaurant.
 // Doc : architecture/whatsapp-outreach.md.
 const relayMenu = require('../../relay/relayMenu.service');
+const { withoutPdfText } = require('../ai/receivedPdf');
 
 /** Modèles Meta du premier message, par ouverture (scripts/submit-outreach-template.js). */
 exports.OPENINGS = {
@@ -44,7 +45,7 @@ exports.defaultReply = c => {
 const READABLE = { image: '[photo]', video: '[vidéo]', document: '[document]', audio: '[note vocale]', voice: '[note vocale]', sticker: '[autocollant]', location: '[position]', contacts: '[contact]', reaction: '[réaction]' };
 /** Ligne du journal lisible par une personne : sans message cité, sans adresse d'image ni identifiant. */
 exports.readable = body =>
-  String(body || '')
+  withoutPdfText(body)
     .replace(/^\(en réponse à : [^)]*\)\s*/, '')
     .replace(/\[(image|video|document|audio|voice|sticker|location|contacts|reaction)( https?:[^\]]*)?\]/g, (m, kind) => READABLE[kind])
     .replace(/ \(\+\d+:ot_\w+\)$/, '')

@@ -149,11 +149,12 @@ commande ; boutons Oui / Non. Refusé sans plat créé, hors fenêtre de 24 h, o
 Le super-administrateur décide ; l'agent de démarchage ne fait que rapporter
 (`whatsapp/admin/relayAdmin.js`).
 
-- `relay_create` : si le restaurant a envoyé des photos (ou un texte avec des prix) dans les 14
+- `relay_create` : si le restaurant a envoyé des photos, un PDF (ou un texte avec des prix) dans les 14
   derniers jours, aucun message ne lui est envoyé (pas de « quel est le menu du jour ? »).
 - `relay_menu { boutique, seulement?, plats? }` : chaque photo est lue à part par plusieurs
   modèles de familles différentes (`relay/receivedMenu.service.js`) : prix majoritaire, et tout
-  désaccord est signalé « à vérifier ». Les plats sont contrôlés (`relayMenu.checkPlats`), la liste
+  désaccord est signalé « à vérifier ». Un menu PDF est lu en entier par les Gemini de
+  `ai_audio_models` (`receivedPdf.pdfModels`), avec le même vote. Les plats sont contrôlés (`relayMenu.checkPlats`), la liste
   complète est montrée, puis Confirmer / Annuler. La liste montrée est exactement celle créée. Pages
   non lues et plats écartés sont dits. Boutique sous un autre nom et sans accord : le nom du
   restaurant est retiré des plats.

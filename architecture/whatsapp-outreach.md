@@ -86,7 +86,8 @@ WhatsApp refuse les fichiers, seule l'alerte part. Échec : il en est prévenu.
 `outreach_files` (`outreachForward.resend`) : à sa demande (« renvoie-moi le vocal et le menu de … »),
 les fichiers des 7 derniers jours (10 au plus, délai de conservation chez Meta) lui sont renvoyés, à lui
 seul. Ils sont retrouvés dans l'historique du module (`GET /whatsapp/messages`) : le journal
-`wa_conversation_messages` ne garde pas l'identifiant du fichier.
+`wa_conversation_messages` ne garde pas l'identifiant du fichier. Un menu PDF pas encore gardé est
+rangé et lu à cette occasion (whatsapp-ai.md, « PDF »).
 
 ## Aiguillage
 

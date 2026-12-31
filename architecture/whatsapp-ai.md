@@ -149,6 +149,12 @@ au plus 100 messages relus.
    (4 au plus) sont jointes au dernier message `user` (`image_url`). Carte du menu : l'agent
    lit plats et prix et propose `menu_create` (n'invente aucun prix illisible).
    Réponse à un message précis (`replyTo`) : le journal garde « (en réponse à : …) ».
+   **PDF** (`ai/receivedPdf.js`) : gardé dans le storage (Meta efface un fichier reçu après 7 jours),
+   puis lu une fois par les modèles Gemini de `ai_audio_models`, qui lisent les PDF directement
+   (ceux de `ai_models` non : OpenRouter passerait par une lecture payée à la page). Le texte lu
+   s'ajoute au journal (`[document https://….pdf] nom` + `[contenu du PDF] … [fin du PDF]`,
+   12 000 caractères au plus) : tous les agents le voient. 20 Mo au plus. Le compte rendu de
+   l'administrateur ne montre pas ce contenu, le fichier original lui est transmis.
 
 ## Push d'une boutique WhatsApp (migration 098)
 

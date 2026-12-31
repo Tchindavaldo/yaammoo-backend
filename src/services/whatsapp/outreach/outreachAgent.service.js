@@ -21,7 +21,7 @@ const wa = require('../whatsappModule.client');
 const { shopsOfPhone, sendText } = require('../merchantChannel');
 const { historyMessages, VOICE_RULE } = require('../ai/agentPrompt');
 const { converse, enqueue } = require('../ai/agentLoop');
-const { storeImage, waitImages, attachRecentImages } = require('../ai/merchantImages');
+const { isReadable, storeImage, waitImages, attachRecentImages } = require('../ai/merchantImages');
 const { isAdminPhone } = require('../admin/adminAlerts.service');
 const tools = require('./outreachTools');
 const outreach = require('./outreach.service');
@@ -130,7 +130,7 @@ const onOutreachMedia = async event => {
     return true;
   }
   if (!(await contactOf(event.from))) return false;
-  if (event.type === 'image' && event.media?.id) storeImage(event);
+  if (isReadable(event)) storeImage(event);
   const ai = await getAiSettings();
   enqueue(event.from, event.messageId, () => runAgent(event, ai));
   return true;
