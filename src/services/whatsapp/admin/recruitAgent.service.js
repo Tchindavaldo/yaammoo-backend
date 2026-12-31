@@ -18,7 +18,7 @@ const tools = require('./recruitTools');
 const { registerFailedFlow } = require('./recruit.service');
 const { report } = require('./recruitDraft.service');
 const { forward } = require('../outreach/outreachForward');
-const { storeImage } = require('../ai/merchantImages');
+const { isReadable, storeImage } = require('../ai/merchantImages');
 const { settle } = require('../ai/seenMessages');
 
 const FALLBACK = "Je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.";
@@ -84,7 +84,7 @@ const onForward = async event => {
 const onRecruitMedia = async event => {
   const found = await recruitOf(event.from);
   if (!found || found.auto) return false;
-  if (event.type === 'image' && event.media?.id) storeImage(event);
+  if (isReadable(event)) storeImage(event);
   const ai = await getAiSettings();
   enqueue(event.from, event.messageId, async () => {
     await settle(event); // photos d'affilée : un seul compte rendu

@@ -22,7 +22,7 @@ const { shopsOfPhone, sendText } = require('../merchantChannel');
 const handoff = require('../ai/handoffTool');
 const { isGreeting } = require('../greeting');
 const { sendHome } = require('./adminHome.service');
-const { storeImage, waitImages, attachRecentImages } = require('../ai/merchantImages');
+const { isReadable, storeImage, waitImages, attachRecentImages } = require('../ai/merchantImages');
 
 const FALLBACK = "Je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.";
 
@@ -175,7 +175,7 @@ const onAdminVideo = async event => {
  * photos envoyées d'affilée : seule la dernière déclenche la réponse, qui les voit toutes.
  */
 const onAdminImage = async event => {
-  if (event.type !== 'image' || !event.media?.id) return false;
+  if (!isReadable(event)) return false;
   const ai = await getAiSettings();
   if (!ai.enabled || !(await isAdminPhone(event.from))) return false;
   if ((await repos.waAgentModes.get(event.from)) === 'merchant' && (await shopsOfPhone(event.from)).length) return false;

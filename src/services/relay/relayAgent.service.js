@@ -20,7 +20,7 @@ const wa = require('../whatsapp/whatsappModule.client');
 const { shopsOfPhone, outreachOf } = require('../whatsapp/merchantChannel');
 const { historyMessages } = require('../whatsapp/ai/agentPrompt');
 const { converse, enqueue } = require('../whatsapp/ai/agentLoop');
-const { storeImage, waitImages, attachRecentImages } = require('../whatsapp/ai/merchantImages');
+const { isReadable, storeImage, waitImages, attachRecentImages } = require('../whatsapp/ai/merchantImages');
 const { isAdminPhone } = require('../whatsapp/admin/adminAlerts.service');
 const tools = require('./relayAgentTools');
 const { registerRelayMenuFlows } = require('./relayMenu.service');
@@ -111,7 +111,7 @@ const onRelayText = async event => {
 
 /** Photo (carte du menu) : rangée dans le storage puis montrée à l'agent, comme un texte. */
 const onRelayImage = async event => {
-  if (event.type !== 'image' || !event.media?.id) return false;
+  if (!isReadable(event)) return false;
   const ai = await getAiSettings();
   if (!ai.enabled) return false;
   const relay = await relayOf(event.from);

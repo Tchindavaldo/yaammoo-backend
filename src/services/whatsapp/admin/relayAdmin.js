@@ -28,8 +28,8 @@ const consentNote = (c, alias) => {
 };
 
 const pageCount = async phone => {
-  const { images, texts } = await receivedPages(phone);
-  return images.length + texts.length;
+  const { images, pdfs, texts } = await receivedPages(phone);
+  return images.length + pdfs.length + texts.length;
 };
 
 /** Boutique relais (alias actif) par numéro du marchand ou par alias. */

@@ -116,6 +116,7 @@ son heure limite : une commande arrivée après ne serait jamais transmise.
 | `relay_packaging_price` | `200` | emballage ajouté aux plats d'une boutique qui n'en propose pas, gardé par la plateforme (migration 122, 0 = aucun) |
 | `relay_driver_share_percent` | `60` | part de la course du livreur relais (migration 110) |
 | `relay_reminder_minutes` / `relay_switch_minutes` / `relay_cancel_minutes` / `relay_followup_minutes` | `5` / `10` / `15` / `10` | délais de l'agent relais (migration 110) |
+| `relay_client_choice_minutes` | `20` | temps laissé au client pour choisir un plat de remplacement, puis annulation et remboursement (migration 126). ⚠️ Réglage posé d'avance : la proposition de plats au client n'est pas encore codée |
 | `relay_default_lead_minutes` | `20` | délai de commande en avance d'une boutique relais sans délai propre |
 | `home_min_available_menus` | passé à `0` | une boutique paraît au home dès son premier plat disponible ; sans plat, elle reste absente ([fastfood-pagination.md](./fastfood-pagination.md)) |
 
@@ -149,11 +150,12 @@ commande ; boutons Oui / Non. Refusé sans plat créé, hors fenêtre de 24 h, o
 Le super-administrateur décide ; l'agent de démarchage ne fait que rapporter
 (`whatsapp/admin/relayAdmin.js`).
 
-- `relay_create` : si le restaurant a envoyé des photos (ou un texte avec des prix) dans les 14
+- `relay_create` : si le restaurant a envoyé des photos, un PDF (ou un texte avec des prix) dans les 14
   derniers jours, aucun message ne lui est envoyé (pas de « quel est le menu du jour ? »).
 - `relay_menu { boutique, seulement?, plats? }` : chaque photo est lue à part par plusieurs
   modèles de familles différentes (`relay/receivedMenu.service.js`) : prix majoritaire, et tout
-  désaccord est signalé « à vérifier ». Les plats sont contrôlés (`relayMenu.checkPlats`), la liste
+  désaccord est signalé « à vérifier ». Un menu PDF est lu en entier par les Gemini de
+  `ai_audio_models` (`receivedPdf.pdfModels`), avec le même vote. Les plats sont contrôlés (`relayMenu.checkPlats`), la liste
   complète est montrée, puis Confirmer / Annuler. La liste montrée est exactement celle créée. Pages
   non lues et plats écartés sont dits. Boutique sous un autre nom et sans accord : le nom du
   restaurant est retiré des plats.
