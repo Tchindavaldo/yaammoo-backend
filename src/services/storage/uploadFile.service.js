@@ -6,6 +6,7 @@
 // sont des VIDÉOS, pas des images).
 // ============================================================================
 const { v4: uuidv4 } = require('uuid');
+const diskTransfer = require('./diskTransfer');
 
 const publicUrl = path => `${process.env.SUPABASE_URL}/storage/v1/object/public/${process.env.SUPABASE_BUCKET || 'public'}/${path}`;
 
@@ -45,6 +46,16 @@ exports.uploadFileToSupabase = async (file, folder) => {
     throw new Error(`Échec de l'upload Supabase: ${response.statusText}`);
   }
 
+  return publicUrl(fileName);
+};
+
+/** Même chose depuis un fichier du disque ({ path, mimetype, originalname }), sans le charger en mémoire. */
+exports.uploadDiskFileToSupabase = async (file, folder) => {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_KEY;
+  if (!supabaseUrl || !supabaseKey) throw new Error("Variables d'environnement Supabase manquantes (SUPABASE_URL, SUPABASE_KEY)");
+  const fileName = `${folder}/${uuidv4()}_${String(file.originalname).replace(/[^a-zA-Z0-9.\-_]/g, '')}`;
+  await diskTransfer.upload(`${supabaseUrl}/storage/v1/object/${process.env.SUPABASE_BUCKET || 'public'}/${fileName}`, { Authorization: `Bearer ${supabaseKey}`, 'Content-Type': file.mimetype }, file.path, 120000);
   return publicUrl(fileName);
 };
 

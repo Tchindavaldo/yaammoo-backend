@@ -6,8 +6,12 @@
 const repos = require('../../../repositories');
 const { chat } = require('../../ai/openrouter.client');
 const { getAiSettings } = require('../../settings/settings.service');
+const { uploadDiskFileToSupabase } = require('../../storage/uploadFile.service');
+const { removeTemp } = require('../../storage/diskTransfer');
+const wa = require('../whatsappModule.client');
 
-const MAX_BYTES = 20 * 1024 * 1024;
+const DOWNLOAD_MS = 90000;
+const FOLDER = 'whatsappPdfs';
 const READ_TIMEOUT_MS = 90000;
 const MAX_TEXT = 12000;
 const PDF_RE = /\[document (https?:\/\/[^\s\]]+\.pdf)\]/g;
@@ -26,6 +30,9 @@ exports.withoutPdfText = body => {
   return i < 0 ? s : s.slice(0, i).trim();
 };
 
+/** Texte du PDF déjà lu dans cette ligne du journal ? */
+exports.isRead = body => String(body || '').includes(OPEN);
+
 /** Cet événement est-il un document PDF ? */
 exports.isPdf = event => event.type === 'document' && !!event.media?.id && (/^application\/pdf/i.test(event.media.mimeType || '') || /\.pdf$/i.test(event.media.filename || ''));
 
@@ -38,24 +45,52 @@ exports.pdfModels = ai => (ai.audioModels || []).filter(m => m.startsWith('googl
 /** Morceau de message « fichier » d'OpenRouter. */
 exports.pdfPart = url => ({ type: 'file', file: { filename: 'document.pdf', file_data: url } });
 
-/** Range le PDF téléchargé, complète la ligne du journal, puis y ajoute le texte lu. Renvoie son adresse, ou null. */
-exports.keep = async (event, buffer) => {
-  if (buffer.length > MAX_BYTES) {
-    console.warn(`⚠️ [AI] PDF ${event.messageId} de ${event.from} : trop lourd`);
-    return null;
-  }
-  const { uploadImageToSupabase } = require('../../images/uploadImage.service');
-  const url = await uploadImageToSupabase({ buffer, mimetype: 'application/pdf', originalname: `wa_${event.messageId}.pdf` });
-  const row = await repos.waConversations.getByMessageId(event.messageId);
-  if (!row) return url;
-  const body = row.body.replace('[document]', () => `[document ${url}]`);
-  await repos.waConversations.setBodyByMessageId(event.messageId, body);
+// Rangements en cours, par message : la transmission à l'administrateur et la lecture du menu
+// demandent le même PDF au même moment, il n'est téléchargé qu'une fois.
+const storing = new Map();
 
+const store = async event => {
+  const row = await repos.waConversations.getByMessageId(event.messageId);
+  const known = exports.pdfsIn(row?.body)[0];
+  if (known) return known;
+  // Chargés ici : merchantChannel charge des fichiers qui chargent celui-ci.
+  const { channel } = await require('../merchantChannel').outreachOf(event.from);
+  const file = await wa.downloadToDisk(event.media.id, DOWNLOAD_MS, channel);
+  if (!file.ok) return null;
+  try {
+    const url = await uploadDiskFileToSupabase({ path: file.path, mimetype: 'application/pdf', originalname: `wa_${event.messageId}.pdf` }, FOLDER);
+    if (row) await repos.waConversations.setBodyByMessageId(event.messageId, row.body.replace('[document]', () => `[document ${url}]`));
+    return url;
+  } finally {
+    await removeTemp(file.path);
+  }
+};
+
+/** Range un PDF reçu dans le storage (une seule fois) et complète la ligne du journal. Son adresse, ou null. */
+exports.storePdf = event => {
+  const running = storing.get(event.messageId);
+  if (running) return running;
+  const p = store(event)
+    .catch(e => {
+      console.error(`❌ [AI] PDF ${event.messageId} de ${event.from} : ${e.message}`);
+      return null;
+    })
+    .finally(() => storing.delete(event.messageId));
+  storing.set(event.messageId, p);
+  return p;
+};
+
+/** Range le PDF, puis ajoute au journal le texte lu par le modèle. Renvoie son adresse, ou null. */
+exports.keep = async event => {
+  const url = await exports.storePdf(event);
+  if (!url) return null;
+  const row = await repos.waConversations.getByMessageId(event.messageId);
+  if (!row || row.body.includes(OPEN)) return url;
   const models = exports.pdfModels(await getAiSettings());
   if (!models.length) return url;
   const r = await chat({ models, messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, exports.pdfPart(url)] }], timeoutMs: READ_TIMEOUT_MS });
   const text = r.ok ? String(r.message.content || '').trim() : '';
   if (!text) console.warn(`⚠️ [AI] PDF ${event.messageId} de ${event.from} gardé mais non lu : ${r.error || 'réponse vide'}`);
-  else await repos.waConversations.setBodyByMessageId(event.messageId, `${body}\n${OPEN}\n${text.slice(0, MAX_TEXT)}${text.length > MAX_TEXT ? '\n(suite non recopiée)' : ''}\n${CLOSE}`);
+  else await repos.waConversations.setBodyByMessageId(event.messageId, `${row.body}\n${OPEN}\n${text.slice(0, MAX_TEXT)}${text.length > MAX_TEXT ? '\n(suite non recopiée)' : ''}\n${CLOSE}`);
   return url;
 };

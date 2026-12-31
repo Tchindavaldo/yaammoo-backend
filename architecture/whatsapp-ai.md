@@ -150,6 +150,8 @@ au plus 100 messages relus.
    lit plats et prix et propose `menu_create` (n'invente aucun prix illisible).
    Réponse à un message précis (`replyTo`) : le journal garde « (en réponse à : …) ».
    **PDF** (`ai/receivedPdf.js`) : gardé dans le storage (Meta efface un fichier reçu après 7 jours),
+   par le disque et sans jamais le charger en mémoire (`storage/diskTransfer.js`, vécu le 31/12/2026 :
+   un menu « prêt à imprimer » a bloqué la prod 17 minutes ; les autres fichiers sont refusés au-delà de 20 Mo),
    puis lu une fois par les modèles Gemini de `ai_audio_models`, qui lisent les PDF directement
    (ceux de `ai_models` non : OpenRouter passerait par une lecture payée à la page). Le texte lu
    s'ajoute au journal (`[document https://….pdf] nom` + `[contenu du PDF] … [fin du PDF]`,

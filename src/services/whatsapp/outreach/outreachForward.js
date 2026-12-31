@@ -6,7 +6,7 @@ const wa = require('../whatsappModule.client');
 const { send, sendText, outreachOf } = require('../merchantChannel');
 const { isAdminPhone, windowOpen } = require('../admin/adminAlerts.service');
 const { isReadable, storeImage, imagesIn } = require('../ai/merchantImages');
-const { pdfsIn, withoutPdfText } = require('../ai/receivedPdf');
+const { pdfsIn, withoutPdfText, isPdf, isRead, storePdf } = require('../ai/receivedPdf');
 const keptMedia = require('../ai/keptMedia');
 const repos = require('../../../repositories');
 
@@ -40,8 +40,16 @@ exports.forward = async (event, contact) => {
       console.error(`❌ [DEMARCHAGE] ${event.type} ${event.messageId} de ${event.from} non transmis : ${why}`);
       return sendText(to, `${contact.name} a envoyé ${WHAT[event.type]}, mais je n'ai pas pu vous transmettre le fichier.`).then(() => false);
     };
+    const caption = `${contact.name}${event.media.caption ? ` : ${event.media.caption}` : ''}`.slice(0, 1024);
+    // PDF : rangé dans le storage puis envoyé par son adresse, jamais chargé en mémoire (menu à imprimer).
+    if (isPdf(event)) {
+      const link = await storePdf(event);
+      if (!link) return failed('rangement impossible');
+      const r = await send({ to, type: 'document', reference, document: { link, caption, filename: event.media.filename || 'document.pdf' } }, 'Fichier transmis');
+      return r.ok || failed(r.data?.message || `HTTP ${r.status}`);
+    }
     const dl = await wa.downloadMedia(event.media.id, DOWNLOAD_MS, channel);
-    if (!dl.ok) return failed('téléchargement impossible');
+    if (!dl.ok) return failed(dl.tooLarge ? 'fichier trop lourd' : 'téléchargement impossible');
     if (['audio', 'voice', 'video'].includes(event.type)) keptMedia.keep(event, dl.buffer, dl.mimeType); // en arrière-plan
     // L'administrateur est sur le numéro principal, même si le démarchage part d'un autre.
     const mime = String(dl.mimeType).split(';')[0].trim();
@@ -51,7 +59,7 @@ exports.forward = async (event, contact) => {
     const type = event.type === 'voice' ? 'audio' : event.type;
     const media = { id: up.mediaId };
     if (NO_CAPTION.includes(type)) await sendText(to, `${contact.name} a envoyé ${WHAT[type]} :`);
-    else media.caption = `${contact.name}${event.media.caption ? ` : ${event.media.caption}` : ''}`.slice(0, 1024);
+    else media.caption = caption;
     if (type === 'document' && event.media.filename) media.filename = event.media.filename;
     const r = await send({ to, type, reference, [type]: media }, 'Fichier transmis');
     return r.ok || failed(r.data?.message || `HTTP ${r.status}`);
@@ -117,9 +125,9 @@ exports.resend = async (contact, to, types = [], already = new Set()) => {
     const ok = await exports.forward(event, { ...contact, sentBy: to });
     if (ok) already.add(m.id);
     (ok ? envoyes : echecs).push(nameOf(m));
-    // Menu PDF reçu avant que les PDF soient gardés : rangé et lu maintenant, en arrière-plan.
+    // Menu PDF reçu avant que les PDF soient gardés : lu maintenant, en arrière-plan.
     const row = m.type === 'document' ? await repos.waConversations.getByMessageId(m.id).catch(() => null) : null;
-    if (isReadable(event) && row?.body.includes('[document]')) storeImage(event);
+    if (row && isReadable(event) && !isRead(row.body)) storeImage(event);
   }
   const room = Math.max(0, RESEND_MAX - found.length);
   for (const f of room ? kept.slice(-room) : []) {

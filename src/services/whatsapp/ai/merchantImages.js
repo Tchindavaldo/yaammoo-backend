@@ -9,7 +9,6 @@ const { newRows } = require('./seenMessages');
 const pdf = require('./receivedPdf');
 
 const MAX_BYTES = 8 * 1024 * 1024;
-const PDF_DOWNLOAD_MS = 60000;
 const MAX_TO_MODEL = 4; // photos montrées au modèle par réponse
 const IMAGE_RE = /\[image (https?:\/\/[^\s\]]+)\]/g;
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -25,14 +24,9 @@ exports.isReadable = event => (event.type === 'image' && !!event.media?.id) || p
 
 /** Télécharge la photo (ou le PDF, receivedPdf.js), la range dans le storage et complète la ligne du journal. Ne lève jamais. */
 const store = async event => {
+  if (pdf.isPdf(event)) return pdf.keep(event);
   // Chargé ici : merchantChannel charge des fichiers qui chargent celui-ci.
   const { channel } = await require('../merchantChannel').outreachOf(event.from);
-  if (pdf.isPdf(event)) {
-    const file = await wa.downloadMedia(event.media.id, PDF_DOWNLOAD_MS, channel);
-    if (file.ok) return pdf.keep(event, file.buffer);
-    console.warn(`⚠️ [AI] PDF ${event.messageId} de ${event.from} : téléchargement impossible`);
-    return null;
-  }
   const dl = await wa.downloadMedia(event.media?.id, null, channel);
   if (!dl.ok || !String(dl.mimeType).startsWith('image/') || dl.buffer.length > MAX_BYTES) {
     console.warn(`⚠️ [AI] photo ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé`);
