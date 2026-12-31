@@ -43,7 +43,7 @@ exports.getEarnedMarginByNetwork = async fastFoodId => {
   // Commande annulée = remboursée : la plateforme n'en garde rien, sa marge
   // n'est pas disponible (même règle que platformShare.repo).
   for (const ids of chunks([...marginByOrder.keys()])) {
-    const { data: cancelled, error: e1 } = await supabase.from('orders').select('id').in('id', ids).in('status', ['cancelByUser', 'cancelByFastFood']);
+    const { data: cancelled, error: e1 } = await supabase.from('orders').select('id').in('id', ids).in('status', ['cancelByUser', 'cancelByFastFood', 'awaitingChoice']);
     if (e1) throw e1;
     for (const o of cancelled || []) marginByOrder.delete(o.id);
   }

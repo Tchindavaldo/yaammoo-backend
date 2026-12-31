@@ -369,6 +369,7 @@ async function getRelaySettings() {
       switchMinutes: int(KEYS.RELAY_SWITCH_MINUTES, 10),
       cancelMinutes: int(KEYS.RELAY_CANCEL_MINUTES, 15),
       followupMinutes: int(KEYS.RELAY_FOLLOWUP_MINUTES, 10),
+      choiceMinutes: int(KEYS.RELAY_CLIENT_CHOICE_MINUTES, 20), // dishChoice : réponse du client
     };
   } catch {
     return { loginCodePhone: '', defaultLeadMinutes: 20, defaultStock: 20, driverSharePercent: 60, reminderMinutes: 5, switchMinutes: 10, cancelMinutes: 15, followupMinutes: 10 };

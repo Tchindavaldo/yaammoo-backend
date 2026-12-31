@@ -181,7 +181,7 @@ const ACTIONS = {
       const fastFood = await repos.fastfoods.getById(order.fastFoodId);
       // Même chemin que le refus de la boutique (orderCancel.service : remboursement, frais).
       const { updateOrders } = require('../../order/updateOrders.service');
-      const r = await updateOrders([{ id: order.id, fastFoodId: order.fastFoodId, status: 'cancelByFastFood' }], fastFood.userId);
+      const r = await updateOrders([{ id: order.id, fastFoodId: order.fastFoodId, status: 'cancelByFastFood' }], fastFood.userId, null, { noChoice: true });
       return r?.success ? `Commande n°${msg.ref(order)} annulée. Le client sera remboursé.` : `Échec : ${r?.message || 'annulation impossible'}`;
     },
   },

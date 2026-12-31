@@ -167,6 +167,8 @@ exports.registerMerchantOrderButtons = () => {
   registerMerchantTemplateFlows();
   // Demande d'annulation du client (boutons Accepter / Refuser l'annulation, template hors fenêtre).
   require('./merchantCancelRequests.service').registerCancelRequestFlows();
+  // Commande annulée ailleurs : « avez-vous ce plat ? » (boutons Oui / Non).
+  require('../order/dishChoice/dishAsks.service').registerDishAskButtons();
   // Livreurs : bouton Je pars en livraison, templates hors fenêtre (bienvenue, course).
   require('./driver/driverAccounts.service').registerDriverAccountFlows();
   require('./driver/driverDeliveries.service').registerDriverDeliveryFlows();

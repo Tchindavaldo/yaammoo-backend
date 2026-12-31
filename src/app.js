@@ -68,6 +68,7 @@ app.use('/wallet/payout-number', require('./routes/payoutNumberRoutes'));
 app.use('/whatsapp-number', require('./routes/whatsappNumberRoutes'));app.use('/shop-restore', require('./routes/shopRestoreRoutes'));
 app.use('/wallet', walletRoutes);
 app.use('/legal', legalRoutes);
+app.use('/dish-choice', require('./routes/dishChoiceRoutes'));
 app.use('/cities', citiesRoutes);
 app.use('/driver', driverRoutes);
 app.use('/call', require('./routes/callRoutes'));

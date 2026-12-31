@@ -331,7 +331,7 @@ exports.tick = async () => {
     const last = new Date(r.lastFollowupAt || r.confirmedAt).getTime();
     if (now - last < s.followupMinutes * MIN) continue;
     const order = await repos.orders.getById(r.orderId).catch(() => null);
-    if (!order || ['cancelByUser', 'cancelByFastFood', 'delivered'].includes(order.status)) {
+    if (!order || ['cancelByUser', 'cancelByFastFood', 'awaitingChoice', 'delivered'].includes(order.status)) {
       await repos.relayOrders.update(r.id, { state: order?.status === 'delivered' ? 'ready' : 'cancelled', note: 'commande close' }, ['confirmed']);
       continue;
     }

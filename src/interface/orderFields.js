@@ -79,7 +79,7 @@ exports.OrderFields = {
       },
     },
   },
-  status: { type: 'string', required: false, allowedValues: ['cancelByUser', 'cancelByFastFood', 'pending', 'pendingToBuy', 'processing', 'finished', 'delivering', 'delivered'] },
+  status: { type: 'string', required: false, allowedValues: ['cancelByUser', 'cancelByFastFood', 'awaitingChoice', 'pending', 'pendingToBuy', 'processing', 'finished', 'delivering', 'delivered'] },
   delivery: {
     type: 'object',
     required: true,

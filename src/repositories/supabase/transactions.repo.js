@@ -53,7 +53,7 @@ exports.getByUser = async userId => {
  */
 exports.findMerchantCreditByOrder = async orderId => {
   if (!orderId) return null;
-  const { data, error } = await supabase.from(TABLE).select('aggregator, network, mw_transaction_id, amount, extra_data').eq('type', 'merchant_credit').contains('extra_data', { relatedOrderId: orderId }).limit(1).maybeSingle();
+  const { data, error } = await supabase.from(TABLE).select('aggregator, network, mw_transaction_id, amount, extra_data').eq('type', 'merchant_credit').contains('extra_data', { relatedOrderId: orderId }).order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   // amount / kioskFee : crédit du marchand pour la commande (versement automatique, orderPayout.service).
   return data ? { aggregator: data.aggregator ?? null, network: data.network ?? null, mwTransactionId: data.mw_transaction_id ?? null, amount: Number(data.amount) || 0, kioskFee: Number(data.extra_data?.kioskFee) || 0 } : null;

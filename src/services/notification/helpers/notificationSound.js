@@ -14,6 +14,8 @@ const SOUND_BY_TYPE = {
   driver_application: 'order',
   order_cancel_by_user: 'alert',
   order_cancel_by_merchant: 'alert',
+  dish_choice: 'alert',
+  dish_ask: 'order',
   pricing_alert: 'alert',
   driver_removed: 'alert',
   missed_call: 'message',

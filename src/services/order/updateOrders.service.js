@@ -28,41 +28,13 @@ const { settleDeliveryService } = require('./settleDelivery.service');
 const { enrichMenuForClient } = require('../menu/enrichMenuForClient');
 const { generateId } = require('../../repositories/idGen');
 const { cancelRefusal, cancelPaidOrder } = require('./orderCancel.service');
+const { prepareChoice, openChoice } = require('./dishChoice/openChoice');
 const { assignNumbers } = require('./orderNumber.service');
 const { notifyNewOrders } = require('../whatsapp/merchantOrders.service');
 const { requiresCancelRequest, requestCancel, cancelRequestOnTransition } = require('./cancelRequest.service');
 const { closeRelayBeforeCancel } = require('../relay/relayCancel');
 const { emitBonusStats } = require('../bonus/emitBonusStats');
-
-const buildTransitionNotif = ({ prevStatus, newStatus, order, merchantUserId }) => {
-  const menuName = order.menu?.name || order.menu?.titre || 'Menu';
-  const qty = order.quantity || 1;
-  const total = order.total || 0;
-  const bodyBase = `${menuName} x${qty} — ${total} FCFA`;
-
-  if (prevStatus === 'pendingToBuy' && newStatus === 'pending' && merchantUserId) {
-    return { targetUserId: merchantUserId, type: 'order_new', title: 'Nouvelle commande', body: bodyBase, orderId: order.id, route: '/(tabs)/boutique' };
-  }
-  if (prevStatus === 'pending' && newStatus === 'processing') {
-    return { targetUserId: order.userId, type: 'order_status', title: 'Commande acceptée', body: bodyBase, orderId: order.id, route: '/(tabs)/cart?section=active' };
-  }
-  if (prevStatus === 'processing' && newStatus === 'finished') {
-    return { targetUserId: order.userId, type: 'order_status', title: 'Commande prête', body: bodyBase, orderId: order.id, route: '/(tabs)/cart?section=finished' };
-  }
-  if (prevStatus === 'finished' && newStatus === 'delivering') {
-    return { targetUserId: order.userId, type: 'order_delivering', title: 'En livraison', body: bodyBase, orderId: order.id, route: '/(tabs)/cart?section=finished' };
-  }
-  if (prevStatus === 'delivering' && newStatus === 'delivered') {
-    return { targetUserId: order.userId, type: 'order_status', title: 'Livrée', body: bodyBase, orderId: order.id, route: '/(tabs)/cart?section=finished' };
-  }
-  if (newStatus === 'cancelByUser' && merchantUserId) {
-    return { targetUserId: merchantUserId, type: 'order_cancel_by_user', title: 'Commande annulée par le client', body: bodyBase, orderId: order.id, route: '/(tabs)/notifications' };
-  }
-  if (newStatus === 'cancelByFastFood') {
-    return { targetUserId: order.userId, type: 'order_cancel_by_merchant', title: 'Commande annulée par le resto', body: bodyBase, orderId: order.id, route: '/(tabs)/notifications' };
-  }
-  return null;
-};
+const { buildTransitionNotif } = require('./orderTransitionNotif');
 
 const isRankedStatus = s => s === 'pending' || s === 'processing';
 const isCancelStatus = s => s === 'cancelByUser' || s === 'cancelByFastFood';
@@ -74,6 +46,9 @@ const isCancelStatus = s => s === 'cancelByUser' || s === 'cancelByFastFood';
  *   qui règle le panier — fixe le barème de frais extrait au règlement.
  * @param {Object} [opts] `{ fromCancelRequest }` : annulation acceptée par le marchand
  *   WhatsApp (cancelRequest.service) — pas de nouvelle demande, demande `accepted`.
+ *   `{ noChoice }` : `cancelByFastFood` rembourse tout de suite, sans proposer d'autre plat
+ *   (dishChoice.service, annulation d'office ou par l'administrateur).
+ *   `{ quiet }` : pas de notification au client (l'appelant envoie la sienne).
  *   `{ expectedStatus }` : avance seulement depuis ce statut (sinon conflit, rien écrit).
  *   `{ viaDeliveryCode }` : posé par confirmDelivery seul ; boutique WhatsApp, delivering ->
  *   delivered refusé sans lui.
@@ -98,6 +73,8 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
     const conflicts = [];
     const transitions = [];
     const reindexOps = [];
+    // Annulées par le restaurant, mais un autre plat est possible : proposé au client (dishChoice).
+    const dishChoices = new Map();
 
     for (const updateData of updates) {
       const errors = validateOrder(updateData, false, false);
@@ -172,6 +149,13 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
           return { success: false, message: refusal, data: null };
         }
         newStatus = status;
+        if (status === 'cancelByFastFood' && prevStatus !== 'pendingToBuy' && !opts.noChoice) {
+          const prepared = await prepareChoice(prevData);
+          if (prepared) {
+            newStatus = 'awaitingChoice';
+            dishChoices.set(String(id), prepared);
+          }
+        }
       } else {
         switch (prevStatus) {
           case 'pendingToBuy':
@@ -323,6 +307,8 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
       if (!isCancelStatus(t.newStatus) || t.prevStatus === 'pendingToBuy') continue;
       await cancelPaidOrder(t.order, t.newStatus);
     }
+    // Un autre plat est possible : proposition ouverte (échec : annulée et remboursée comme d'habitude).
+    for (const t of transitions.filter(x => x.newStatus === 'awaitingChoice')) await openChoice(t.order, dishChoices.get(String(t.order.id)));
 
     // ── Règlement livraison : le panier vient d'être payé ────────────────────
     // `updates` est le panier ENTIER, reçu en un seul appel. C'est le seul
@@ -364,7 +350,7 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
 
     // Groupage : un départ vient d'être payé, de partir ou d'être annulé →
     // les paniers de la boutique sont recalculés (course offerte ou remise).
-    const regroupShops = [...new Set(transitions.filter(t => t.newStatus === 'pending' || t.newStatus === 'delivering' || isCancelStatus(t.newStatus)).map(t => t.fastFoodId))];
+    const regroupShops = [...new Set(transitions.filter(t => t.newStatus === 'pending' || t.newStatus === 'delivering' || t.newStatus === 'awaitingChoice' || isCancelStatus(t.newStatus)).map(t => t.fastFoodId))];
     if (regroupShops.length) require('./repriceCart.service').repriceCartsForShops(regroupShops);
 
     let message = updates.some(o => o.status === 'cancelByFastFood') ? 'Commande annulée avec succès' : updates.some(o => o.status === 'cancelByUser') ? 'Commande retirée du panier avec succès' : 'Commande(s) mise(s) à jour avec succès';
@@ -446,6 +432,7 @@ exports.updateOrders = async (orders, userId, payment = null, opts = {}) => {
           });
           if (notif) {
             const toClient = notif.targetUserId !== fastfood.userId;
+            if (toClient && opts.quiet) continue;
             notifyOrderEvent({ ...notif, sender: toClient ? sender : null, audience: toClient ? 'client' : 'merchant' }).catch(e => console.warn('[updateOrders] notify error:', e.message));
           }
         }

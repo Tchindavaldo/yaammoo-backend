@@ -26,6 +26,7 @@ const tools = require('./relayAgentTools');
 const { registerRelayMenuFlows } = require('./relayMenu.service');
 const relayOrders = require('./relayOrders.service');
 const { relayAgentShop } = require('./relayOwner');
+const { openForRelayPhone } = require('../order/dishChoice/dishAsks.service');
 const msg = require('../whatsapp/merchantMessages');
 
 const FALLBACK = "Désolé, je n'ai pas bien reçu votre message. Pouvez-vous le renvoyer ?";
@@ -47,6 +48,10 @@ Commandes (état ci-dessous, « commandesEnCours ») : Yaammoo lui envoie lui-m�
 - Il dit que c'est prêt : commande_prete ; notre livreur passe récupérer avec le numéro de commande.
 - Réponse sur une commande de « commandesCloses » (annulée ou passée ailleurs) : dis-lui poliment qu'elle est annulée, rien d'autre.
 - Plusieurs commandes : traite chaque numéro, un outil par commande.
+
+Demandes de disponibilité (« demandesDisponibilite ») : tu lui as demandé s'il a un plat, ce n'est PAS encore une commande.
+- Il l'a : plat_disponible avec disponible true, puis dis-lui de ne rien préparer, que tu lui confirmes la commande dans quelques minutes. Ne demande pas de numéro de paiement.
+- Il ne l'a pas, ou il manque une partie : plat_disponible avec disponible false, puis remercie.
 
 Si « connaitSaBoutique » est vrai : nous lui avons envoyé le lien de sa boutique dans l'application Yaammoo. Il connaît donc Yaammoo : tu peux en parler. Il demande une correction ou le retrait de sa boutique : alert_admin, et dis-lui que l'équipe s'en occupe.
 
@@ -78,6 +83,7 @@ const runAgent = async (event, ai, relay) => {
   const sinceIso = new Date(Date.now() - ai.retentionDays * 864e5).toISOString();
   const history = await repos.waConversations.listByPhone(event.from, { sinceIso, limit: ai.historyMax });
   const [open, closed, numbers] = await Promise.all([relayOrders.openForPhone(event.from), relayOrders.recentClosedForPhone(event.from), relayOrders.payoutNumbersOf(relay.fastFoodId)]);
+  const asks = await openForRelayPhone(event.from).catch(() => []);
   const view = ({ r, order }) => ({ commande: msg.ref(order), plats: msg.plats(forShop(order)), etat: ORDER_STATE[r.state] || r.state });
   const outreach = await repos.waOutreach.get(event.from).catch(() => null);
   const state = {
@@ -87,6 +93,7 @@ const runAgent = async (event, ai, relay) => {
     commandesEnCours: open.map(view),
     commandesCloses: closed.map(view),
     numerosPaiement: numbers,
+    demandesDisponibilite: asks.map(a => ({ demande: a.id, question: a.question, etat: a.state === 'confirmed' ? 'il a confirmé, le client choisit encore' : 'attend sa réponse' })),
   };
   const system = `${RULES}\n\nÉtat actuel (JSON) :\n${JSON.stringify(state)}`;
   const messages = attachRecentImages([{ role: 'system', content: system }, ...historyMessages(history)], history);

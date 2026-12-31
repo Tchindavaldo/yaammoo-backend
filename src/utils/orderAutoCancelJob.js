@@ -65,7 +65,7 @@ async function runOnce() {
     const credit = await repos.transactions.findMerchantCreditByOrder(o.id).catch(() => null);
     if (credit?.aggregator !== AGGREGATORS.PAWAPAY) continue;
     if (!(await refundable(o, credit, days))) continue;
-    const r = await updateOrders({ id: o.id, status: 'cancelByFastFood', fastFoodId: o.fastFoodId }, o.userId).catch(e => ({ success: false, message: e.message }));
+    const r = await updateOrders({ id: o.id, status: 'cancelByFastFood', fastFoodId: o.fastFoodId }, o.userId, null, { noChoice: true }).catch(e => ({ success: false, message: e.message }));
     if (r?.success === false) console.warn(`[orderAutoCancel] ${o.id} non annulée : ${r.message}`);
     else console.log(`[orderAutoCancel] ${o.id} annulée d'office (${days} j sans livraison).`);
   }

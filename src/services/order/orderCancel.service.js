@@ -30,7 +30,7 @@ const { getPricingSettings } = require('../settings/settings.service');
 const mobilewallet = require('../transaction/mobilewalletService');
 const { OPEN_STATUSES } = require('./paidDeliveryGroups.service');
 
-const CANCELLABLE = { cancelByUser: ['pending'], cancelByFastFood: ['pending', 'processing', 'finished'] };
+const CANCELLABLE = { cancelByUser: ['pending'], cancelByFastFood: ['pending', 'processing', 'finished', 'awaitingChoice'] };
 const byOf = status => (status === 'cancelByFastFood' ? 'fastfood' : 'user');
 
 /** Refus d'une annulation, ou null si autorisée. */
@@ -239,4 +239,5 @@ async function quoteCancel(order, status) {
   return { refund: plan.amount, feesKept: plan.feesKept, fees: plan.fees, paid: plan.base, courseKept: plan.courseKept, manual: plan.manual, phone: pp?.phone ?? null };
 }
 
-module.exports = { cancelRefusal, cancelPaidOrder, quoteCancel };
+// planCancel et executeRefund : aussi utilisés par dishChoice (plat de remplacement moins cher).
+module.exports = { cancelRefusal, cancelPaidOrder, quoteCancel, planCancel, executeRefund };

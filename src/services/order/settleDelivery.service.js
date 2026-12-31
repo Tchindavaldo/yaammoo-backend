@@ -92,7 +92,7 @@ function rawItemsOf(order) {
  * @returns {Promise<{offer: Object|null, settlements: Array, deliveries: Array}>}
  *   `settlements` : une entrée par commande. `deliveries` : seulement les livrées.
  */
-exports.settleDeliveryService = async ({ orders, bonusCode, payment = null, dryRun = false, fastfoodOverrides = null }) => {
+exports.settleDeliveryService = async ({ orders, bonusCode, payment = null, dryRun = false, fastfoodOverrides = null, noOffer = false }) => {
   const settled = { offer: null, settlements: [], deliveries: [], error: null };
   // `dryRun` : AVANT le paiement (cf. settlementPrecheck). Même calcul, aucune
   // écriture (ni règlement, ni course, ni bonus consommé). Les commandes d'un
@@ -109,7 +109,9 @@ exports.settleDeliveryService = async ({ orders, bonusCode, payment = null, dryR
     // Un bonus vaut pour une commande, pas pour chaque plat du panier. On le
     // résout sur la boutique de la première commande qui peut y prétendre.
     let bonusResolution = null;
-    for (const order of list) {
+    // `noOffer` : plat de remplacement (dishChoice) — la course est comprise dans l'argent
+    // déjà payé, aucun bonus armé ne doit être consommé.
+    for (const order of noOffer ? [] : list) {
       const attempt = await resolveDeliveryBonus({ userId, fastFoodId: order.fastFoodId, bonusCode });
       // Un code explicitement fourni et invalide ne doit pas faire échouer un
       // paiement déjà encaissé : on journalise et on continue sans gratuité.
@@ -125,7 +127,7 @@ exports.settleDeliveryService = async ({ orders, bonusCode, payment = null, dryR
 
     // Une campagne globale PRIME et laisse le bonus intact : le brûler pendant
     // une gratuité générale serait une perte sèche pour le user.
-    const { offer, consumeBonus } = resolveOffer(pricing.deliveryFreeMode, bonusResolution?.offer || null);
+    const { offer, consumeBonus } = resolveOffer(noOffer ? null : pricing.deliveryFreeMode, bonusResolution?.offer || null);
     settled.offer = offer;
 
     if (consumeBonus && bonusResolution?.bonus && !dryRun) {

@@ -161,6 +161,8 @@ exports.toMerchantView = async orders => {
 
     return {
       ...order,
+      // Le client choisit un autre plat (dishChoice) : pour ce restaurant, elle est annulée.
+      ...(order.status === 'awaitingChoice' ? { status: 'cancelByFastFood' } : {}),
       menu: menuToRaw(order.menu),
       extra: Array.isArray(order.extra) ? order.extra.map(e => (e?.rawPrice == null ? e : { ...e, prix: toNumber(e.rawPrice) })) : order.extra,
       drink: Array.isArray(order.drink) ? order.drink.map(d => (d?.rawPrice == null ? d : { ...d, prix: toNumber(d.rawPrice) })) : order.drink,

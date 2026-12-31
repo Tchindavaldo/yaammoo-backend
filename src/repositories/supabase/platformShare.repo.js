@@ -34,7 +34,8 @@ const { toBalanceKey } = require('../../utils/mobileNetwork');
 
 const PAGE = 1000; // plafond de lignes d'une réponse PostgREST
 const CHUNK = 150; // taille des listes `in(...)`
-const CANCELLED = ['cancelByUser', 'cancelByFastFood'];
+// awaitingChoice : annulée par le restaurant, le client choisit un autre plat (dishChoice).
+const CANCELLED = ['cancelByUser', 'cancelByFastFood', 'awaitingChoice'];
 const CREDIT_TYPES = ['merchant_credit', 'driver_credit', 'platform_transfer'];
 const WALLET_TYPES = [...CREDIT_TYPES, 'withdrawal', 'merchant_debit', 'sms_fee'];
 

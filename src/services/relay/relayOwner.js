@@ -16,7 +16,10 @@ exports.relayAgentShop = async phone => {
   const c = await repos.waOutreach.get(phone).catch(() => null);
   if (!c || c.mode !== 'manual' || !c.firstSentAt || c.menuConsentAt) return relay;
   const open = await repos.relayOrders.listByPhone(phone, ['sent', 'confirmed'], 1);
-  return open.length ? relay : null;
+  if (open.length) return relay;
+  // Demande de disponibilité posée par l'agent relais (dishChoice) : c'est lui qui lit la réponse.
+  const { openForRelayPhone } = require('../order/dishChoice/dishAsks.service');
+  return (await openForRelayPhone(phone).catch(() => [])).length ? relay : null;
 };
 
 /**

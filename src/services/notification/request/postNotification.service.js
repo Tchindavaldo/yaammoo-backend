@@ -14,7 +14,7 @@ const { validateNotificationData } = require('../../../utils/validator/validateN
 const sendPushNotification = require('../FCM/sendPushNotification.service');
 
 /** Où mène la notification, gardé avec elle : la page Notifications l'ouvre aussi après un rechargement. */
-const LINK_FIELDS = ['orderId', 'route', 'driverId', 'clientId'];
+const LINK_FIELDS = ['orderId', 'route', 'driverId', 'clientId', 'choiceId', 'askId', 'imageUrl'];
 const linkOf = data => Object.fromEntries(LINK_FIELDS.filter(field => data[field]).map(field => [field, data[field]]));
 
 exports.postNotificationService = async dataGet => {
@@ -44,6 +44,7 @@ exports.postNotificationService = async dataGet => {
         title,
         body,
         data: pushData,
+        imageUrl: data.imageUrl,
         sender,
       });
       const tokensToDelete = result?.tokensToDelete || [];
