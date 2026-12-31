@@ -90,6 +90,10 @@ chez Meta), puis les plus anciens (photos, PDF, notes vocales, vidéos) depuis n
 `wa_conversation_messages` ne garde pas l'identifiant du fichier. Un menu PDF pas encore gardé est
 rangé et lu à cette occasion (whatsapp-ai.md, « PDF »).
 
+`types` prend plusieurs types à la fois (vocal ET PDF). Le compte rendu final est écrit par le code
+(`admin/resentFiles.js` : fichiers partis, échecs, autres fichiers reçus de lui) et remplace ce que le
+modèle en dit : le 31/12/2026, il annonçait « plus disponible » un vocal qui venait de partir.
+
 ## Aiguillage
 
 STOP et numéros arrêtés avant tous les agents de marchands ; conversation après l'agent relais, avant

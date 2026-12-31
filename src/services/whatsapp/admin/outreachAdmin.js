@@ -8,6 +8,7 @@ const { fn } = require('../ai/agentLoop');
 const { sendText } = require('../merchantChannel');
 const { windowOpen } = require('./adminAlerts.service');
 const outreach = require('../outreach/outreach.service');
+const resentFiles = require('./resentFiles');
 const { RULES: RELAY_RULES, pageCount } = require('./relayAdmin');
 const { isPitch, norm, nextStep, readable, QUESTIONS, PREP_QUESTION } = require('../outreach/outreachTexts');
 
@@ -75,8 +76,8 @@ exports.definitions = [
   fn('outreach_conversation', "Conversation de l'agent de démarchage avec un restaurant (40 derniers messages) et preuves de ses accords.", { restaurant: phoneParam }, ['restaurant']),
   fn(
     'outreach_files',
-    "Renvoie ICI, à l'administrateur, les fichiers originaux reçus d'un restaurant démarché (note vocale, photo, menu PDF, vidéo). Gardés 60 jours par défaut. À appeler dès qu'il demande à recevoir ou revoir un fichier (« renvoie-moi le vocal et le menu de Loumia »). Rien n'est envoyé au restaurant.",
-    { restaurant: phoneParam, type: { type: 'string', enum: ['audio', 'image', 'document', 'video'], description: 'Un seul type ; absent = tous' } },
+    "Renvoie ICI, à l'administrateur, les fichiers originaux reçus d'un restaurant démarché (note vocale, photo, menu PDF, vidéo). À appeler dès qu'il demande à recevoir ou revoir un fichier (« renvoie-moi le vocal et le menu de Loumia » = types audio et document). Le résultat dit seul ce qui est parti : ne le contredis jamais. Rien n'est envoyé au restaurant.",
+    { restaurant: phoneParam, types: { type: 'array', items: { type: 'string', enum: resentFiles.TYPES }, description: 'TOUS les types demandés : audio = vocal, document = PDF ou menu en fichier, image = photo, video ; absent = tous' } },
     ['restaurant']
   ),
   fn('outreach_templates', "Numéro WhatsApp d'envoi du démarchage et état des modèles du premier message chez Meta (APPROVED = utilisable, ABSENT = jamais soumis sur ce numéro)."),
@@ -140,10 +141,10 @@ exports.handlers = {
     };
   },
 
-  outreach_files: async (ctx, { restaurant, type }) => {
+  outreach_files: async (ctx, { restaurant, types }) => {
     const { contact: c, error } = await find(restaurant);
     if (error) return { error };
-    return require('../outreach/outreachForward').resend(c, ctx.phone, text(type, 20));
+    return resentFiles.resend(ctx, c, types);
   },
 
   outreach_templates: async () => outreach.senderState(),

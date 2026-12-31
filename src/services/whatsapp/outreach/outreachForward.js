@@ -62,7 +62,7 @@ exports.forward = async (event, contact) => {
 };
 
 /** Photos, PDF, notes vocales et vidéos reçus avant `beforeIso`, effacés chez WhatsApp mais gardés chez nous (ai_conversation_retention_days). */
-const keptBefore = async (phone, beforeIso, wanted) => {
+const keptBefore = async (phone, beforeIso) => {
   const sinceIso = new Date(Date.now() - 90 * 864e5).toISOString();
   const rows = (await repos.waConversations.listByPhone(phone, { sinceIso, limit: 200 })).filter(m => m.direction === 'in' && new Date(m.createdAt) < new Date(beforeIso));
   const media = await repos.waVoiceFiles.listByPhone(phone, beforeIso);
@@ -71,7 +71,7 @@ const keptBefore = async (phone, beforeIso, wanted) => {
     ...pdfsIn(m.body).map(link => ({ type: 'document', link, at: m.createdAt, filename: withoutPdfText(m.body).split('] ').pop().slice(0, 200) || 'document.pdf' })),
   ]);
   files.push(...media.map(k => ({ type: keptMedia.typeOf(k), media: k, at: k.createdAt })));
-  return files.filter(f => !wanted || f.type === wanted).sort((a, b) => new Date(a.at) - new Date(b.at));
+  return files.sort((a, b) => new Date(a.at) - new Date(b.at));
 };
 
 /** Envoie à l'administrateur un fichier gardé chez nous. */
@@ -88,32 +88,44 @@ const sendKept = async (to, f, name) => {
  * Renvoie à l'administrateur `to` les fichiers déjà reçus d'un restaurant démarché (outil
  * outreach_files) : ceux des 7 derniers jours depuis l'historique du module, les plus anciens
  * (photos, PDF, notes vocales, vidéos) depuis notre copie.
- * Renvoie { envoyes, echecs, plusAnciens } ou { error }.
+ * `types` : audio, image, document, video ; vide = tous. `already` : ids déjà renvoyés pendant ce
+ * tour (jamais deux fois le même). Renvoie { envoyes, echecs, plusAnciens, autres } ou { error } ;
+ * `autres` = fichiers reçus de lui, d'un type non demandé.
  */
-exports.resend = async (contact, to, wanted = null) => {
+exports.resend = async (contact, to, types = [], already = new Set()) => {
   if (!(await isAdminPhone(to))) return { error: 'Réservé à un administrateur.' };
   const { channel } = await outreachOf(contact.phone);
   const since = new Date(Date.now() - RESEND_DAYS * 864e5).toISOString();
   const r = await wa.listMessages({ direction: 'in', contact: contact.phone, since, limit: 200 }, channel);
   if (!r.ok) return { error: "L'historique WhatsApp ne répond pas : réessayez dans un instant." };
   // Le filtre par numéro est redit ici : jamais le fichier d'un autre contact.
-  const found = (r.data.messages || []).filter(m => m.contact === contact.phone && m.direction === 'in' && WHAT[m.type] && m.mediaId && (!wanted || m.type === wanted)).reverse();
-  const kept = await keptBefore(contact.phone, since, wanted);
-  if (!found.length && !kept.length) return { error: `Aucun fichier de ${contact.name} à renvoyer.` };
+  const all = (r.data.messages || []).filter(m => m.contact === contact.phone && m.direction === 'in' && WHAT[m.type] && m.mediaId).reverse();
+  const older = await keptBefore(contact.phone, since);
+  const typeOf = f => (f.type === 'voice' ? 'audio' : f.type);
+  const wanted = f => !types.length || types.includes(typeOf(f));
+  const idOf = f => f.id || f.link || f.media.messageId;
+  const nameOf = f => f.filename || f.content?.[f.type]?.filename || WHAT[f.type];
+  const others = [...older, ...all].filter(f => !wanted(f) && !already.has(idOf(f))).map(nameOf);
+  const found = all.filter(f => wanted(f) && !already.has(idOf(f)));
+  const kept = older.filter(f => wanted(f) && !already.has(idOf(f)));
+  if (!found.length && !kept.length) return { envoyes: [], echecs: [], plusAnciens: 0, autres: others };
   const envoyes = [];
   const echecs = [];
   for (const m of found.slice(-RESEND_MAX)) {
     const { filename, caption } = m.content?.[m.type] || {};
     const event = { type: m.type, from: contact.phone, messageId: m.id, media: { id: m.mediaId, mimeType: m.content?.[m.type]?.mime_type, filename, caption } };
     const ok = await exports.forward(event, { ...contact, sentBy: to });
-    (ok ? envoyes : echecs).push(filename || WHAT[m.type]);
+    if (ok) already.add(m.id);
+    (ok ? envoyes : echecs).push(nameOf(m));
     // Menu PDF reçu avant que les PDF soient gardés : rangé et lu maintenant, en arrière-plan.
     const row = m.type === 'document' ? await repos.waConversations.getByMessageId(m.id).catch(() => null) : null;
     if (isReadable(event) && row?.body.includes('[document]')) storeImage(event);
   }
   const room = Math.max(0, RESEND_MAX - found.length);
   for (const f of room ? kept.slice(-room) : []) {
-    (await sendKept(to, f, contact.name) ? envoyes : echecs).push(f.filename || WHAT[f.type]);
+    const ok = await sendKept(to, f, contact.name);
+    if (ok) already.add(idOf(f));
+    (ok ? envoyes : echecs).push(nameOf(f));
   }
-  return { envoyes, echecs, plusAnciens: Math.max(0, found.length + kept.length - RESEND_MAX) };
+  return { envoyes, echecs, plusAnciens: Math.max(0, found.length + kept.length - RESEND_MAX), autres: others };
 };
