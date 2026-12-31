@@ -13,7 +13,7 @@ const { getAiSettings } = require('../../settings/settings.service');
 const { transcribeAudio } = require('../../ai/transcribeAudio');
 const oggOpusSeconds = require('../../../utils/oggOpusSeconds');
 const wa = require('../whatsappModule.client');
-const voiceFiles = require('./voiceFiles');
+const keptMedia = require('./keptMedia');
 const { onMedia, onButton, dispatchText } = require('../webhookEvents.service');
 const { shopsOfPhone, outreachOf, send, sendText } = require('../merchantChannel');
 const dir = require('../driver/driverDirectory');
@@ -122,7 +122,7 @@ const listen = async (event, ai) => {
     console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé (${dl.mimeType})`);
     return fail(dl.ok ? 'format non pris en charge' : 'téléchargement impossible');
   }
-  voiceFiles.keep(event, dl.buffer, dl.mimeType); // en arrière-plan, ne lève jamais
+  keptMedia.keep(event, dl.buffer, dl.mimeType); // en arrière-plan, ne lève jamais
   const exact = oggOpusSeconds(dl.buffer);
   const tooLong = dl.buffer.length > MAX_BYTES || (exact != null ? exact > ai.audioMaxSeconds : dl.buffer.length > ai.audioMaxSeconds * BYTES_PER_SECOND_MAX);
   if (tooLong) {
@@ -215,7 +215,15 @@ const onCorrect = async ({ ref, event }) => {
   return sendText(event.from, "D'accord. Renvoyez votre note vocale, ou écrivez votre message.");
 };
 
+/** Vidéo d'un numéro connu : copie gardée en arrière-plan ; les agents la traitent comme avant. */
+const onVideo = async event => {
+  if (event.type !== 'video' || !event.media?.id || (await isAdminPhone(event.from))) return false;
+  if (await known(event.from)) keptMedia.keepLater(event);
+  return false;
+};
+
 exports.registerVoiceNotes = () => {
+  onMedia(onVideo);
   onMedia(onVoiceNote);
   onButton('vo_yes', onConfirm);
   onButton('vo_no', onCorrect);

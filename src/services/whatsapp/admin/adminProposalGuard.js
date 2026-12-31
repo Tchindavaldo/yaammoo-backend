@@ -7,6 +7,7 @@
 const repos = require('../../../repositories');
 const actions = require('./adminActions.service');
 const { checkText } = require('./adminMenuPhotos');
+const resentFiles = require('./resentFiles');
 const { norm, QUESTIONS } = require('../outreach/outreachTexts');
 
 const FAKE_RE =
@@ -32,6 +33,8 @@ const readProposal = async text => {
 
 /** Contrôle de la réponse finale du modèle (converse `finalize`) : aucune proposition sans vrais boutons. */
 exports.finalize = async (ctx, text) => {
+  const files = resentFiles.checkText(ctx, text); // fichiers renvoyés : le code dit ce qui est parti
+  if (files) return files;
   if (ctx.flags.replied || !FAKE_RE.test(text)) return checkText(ctx, text); // photos annoncées = photos posées
   const proposal = await readProposal(text);
   if (proposal) {

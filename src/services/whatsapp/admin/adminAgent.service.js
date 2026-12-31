@@ -12,6 +12,7 @@ const { historyMessages, VOICE_RULE } = require('../ai/agentPrompt');
 const { converse, enqueue } = require('../ai/agentLoop');
 const seen = require('../ai/seenMessages');
 const menuPhotos = require('./adminMenuPhotos');
+const resentFiles = require('./resentFiles');
 const { isAdminPhone, registerAdminAlertFlows } = require('./adminAlerts.service');
 const { registerAdminActionButtons, execute } = require('./adminActions.service');
 const guard = require('./adminProposalGuard');
@@ -78,7 +79,7 @@ ${OUTREACH_RULES}
 
 /** Modèle en échec : ce qui a déjà été posé est dit exactement, sinon le message de repli. */
 const fallbackText = ctx => {
-  const report = menuPhotos.report(ctx);
+  const report = menuPhotos.report(ctx) || resentFiles.report(ctx);
   return report ? `${report}\n\nJe n'ai pas pu terminer ma réponse : redites-moi s'il reste autre chose à faire.` : FALLBACK;
 };
 

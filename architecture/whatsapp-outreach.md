@@ -85,10 +85,14 @@ WhatsApp refuse les fichiers, seule l'alerte part. Échec : il en est prévenu.
 
 `outreach_files` (`outreachForward.resend`) : à sa demande (« renvoie-moi le vocal et le menu de … »),
 les fichiers (10 au plus) lui sont renvoyés, à lui seul : tous ceux des 7 derniers jours (conservation
-chez Meta), puis les photos, PDF et notes vocales plus anciens depuis notre copie
-(`ai_conversation_retention_days`, 30). Une vidéo de plus de 7 jours est perdue. Ils sont retrouvés dans l'historique du module (`GET /whatsapp/messages`) : le journal
+chez Meta), puis les plus anciens (photos, PDF, notes vocales, vidéos) depuis notre copie
+(`ai_conversation_retention_days`, 60). Ils sont retrouvés dans l'historique du module (`GET /whatsapp/messages`) : le journal
 `wa_conversation_messages` ne garde pas l'identifiant du fichier. Un menu PDF pas encore gardé est
 rangé et lu à cette occasion (whatsapp-ai.md, « PDF »).
+
+`types` prend plusieurs types à la fois (vocal ET PDF). Le compte rendu final est écrit par le code
+(`admin/resentFiles.js` : fichiers partis, échecs, autres fichiers reçus de lui) et remplace ce que le
+modèle en dit : le 31/12/2026, il annonçait « plus disponible » un vocal qui venait de partir.
 
 ## Aiguillage
 
