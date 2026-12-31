@@ -22,6 +22,7 @@ const { isReservedPhone, MESSAGE: RESERVED_MESSAGE } = require('../whatsapp/rese
 const { createFastfoodService } = require('../fastfood/createFastFood');
 const { broadcastFastfoodViews } = require('../fastfood/fastfoodsChanged');
 const { buildDeliveryPatch } = require('../../controllers/fastfood/deliveryConfig.controller');
+const { relayOfPhone } = require('./relayOutlets.service');
 const { getRelayGrid, gridCity, zonesOf } = require('./relayGrid');
 const { createPhoneAccount } = require('../whatsapp/driver/driverAccounts.service');
 
@@ -52,7 +53,7 @@ const checkRelayShop = async p => {
   );
   if (zoneError) return fail(400, zoneError);
 
-  if (await repos.relayShops.getByPhone(phone)) return fail(409, 'Ce numéro a déjà une boutique relais.');
+  if (await relayOfPhone(phone)) return fail(409, 'Ce numéro a déjà une boutique relais.');
   // Un compte existant (client ou marchand) serait détourné : son code de connexion
   // partirait à l'administrateur. On refuse, l'admin décide au cas par cas.
   const existing = await repos.users.getUserByAnyPhone(phoneVariants(phone, defaultCountryCode));
@@ -112,13 +113,14 @@ exports.createRelayShop = async p => {
   return { success: true, httpStatus: 201, message: 'Boutique relais créée', fastFood, relay };
 };
 
-/** Boutiques relais (admin), avec le nom affiché. */
+/** Boutiques relais (admin), avec le nom affiché et les autres points de vente. */
 exports.listRelayShops = async () => {
   const rows = await repos.relayShops.list(100);
   return Promise.all(
     rows.map(async r => {
       const shop = await repos.fastfoods.getById(r.fastFoodId).catch(() => null);
-      return { ...r, alias: shop?.name ?? null };
+      const outlets = await repos.relayOutlets.listByFastFood(r.fastFoodId);
+      return { ...r, alias: shop?.name ?? null, outlets };
     })
   );
 };

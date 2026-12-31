@@ -70,11 +70,11 @@ const handlers = {
   },
   relay_list: async () => {
     const { listRelayShops } = require('../../relay/relayShop.service');
-    return { boutiquesRelais: (await listRelayShops()).map(r => ({ fastFoodId: r.fastFoodId, alias: r.alias, marchand: r.merchantPhone, nom: r.realName, statut: r.status, menu: r.menuState, depuis: when(r.createdAt) })) };
+    return { boutiquesRelais: (await listRelayShops()).map(r => ({ fastFoodId: r.fastFoodId, alias: r.alias, marchand: r.merchantPhone, nom: r.realName, statut: r.status, menu: r.menuState, depuis: when(r.createdAt), ...(r.outlets.length ? { autresPointsDeVente: r.outlets.map(o => ({ nom: o.name, adresse: o.address, numero: o.merchantPhone, quartiers: o.zones, actif: o.active })) } : {}) })) };
   },
   relay_conversation: async (ctx, { phone }) => {
     const e164 = await recruit.toE164(phone);
-    if (!e164 || !(await repos.relayShops.getByPhone(e164))) return { error: "Ce numéro n'est pas le marchand d'une boutique relais (relay_list)." };
+    if (!e164 || !(await require('../../relay/relayOutlets.service').relayOfPhone(e164))) return { error: "Ce numéro n'est pas le marchand d'une boutique relais (relay_list)." };
     const rows = await repos.waConversations.listByPhone(e164, { sinceIso: new Date(Date.now() - 90 * 864e5).toISOString(), limit: 30 });
     return { messages: rows.map(m => ({ de: m.direction === 'in' ? 'marchand' : 'yaammoo', texte: cut(m.body, 400), le: when(m.createdAt) })) };
   },

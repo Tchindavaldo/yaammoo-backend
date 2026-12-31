@@ -37,6 +37,14 @@ exports.getByUser = async userId => {
   return (data || []).map(m.bonusRequest.fromSupabase);
 };
 
+/** Réclamations de ces bonus depuis `sinceIso`, tous clients et tous statuts. */
+exports.countSince = async (bonusIds, sinceIso) => {
+  if (!bonusIds.length) return 0;
+  const { count, error } = await supabase.from(TABLE).select('id', { count: 'exact', head: true }).in('bonus_id', bonusIds).gte('created_at', sinceIso);
+  if (error) throw error;
+  return count || 0;
+};
+
 /**
  * Compte, par bonus, le nombre total de réclamations accordées (tous users).
  * Une "réclamation" = une entrée du tableau `status` avec un statut accordé.

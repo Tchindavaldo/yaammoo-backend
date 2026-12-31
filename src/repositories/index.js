@@ -59,6 +59,7 @@ const sb = {
   waOutreach: require('./supabase/waOutreach.repo'),
   waInstallVideos: require('./supabase/waInstallVideos.repo'),
   relayShops: require('./supabase/relayShops.repo'),
+  relayOutlets: require('./supabase/relayOutlets.repo'),
   relayOrders: require('./supabase/relayOrders.repo'),
   supportThreads: require('./supabase/supportThreads.repo'),
   banners: require('./supabase/banners.repo'),

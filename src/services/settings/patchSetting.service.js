@@ -21,7 +21,7 @@ const EDITABLE_KEYS = new Set(Object.values(KEYS));
 // 'text'    : chaîne libre, vide autorisée (une version en review qu'on efface)
 // 'digits'  : chaîne de chiffres non vide (indicatif téléphonique)
 // 'hour'    : entier de -1 (coupé) à 23
-// 'cap'     : entier de 0 à 1000 (premiers messages de démarchage par jour)
+// 'cap'     : entier de 0 à 1000 (démarchage par jour, bonus Netflix par mois)
 // 'sender'  : 'main' ou 'dedicated'
 // 'grid'    : grille de livraison des boutiques relais (services/relay/relayGrid.js)
 //
@@ -73,6 +73,7 @@ const VALUE_TYPES = {
   [KEYS.RELAY_DELIVERY_GRID]: 'grid',
   // Migration 115 : démarchage WhatsApp.
   [KEYS.OUTREACH_DAILY_CAP]: 'cap',
+  [KEYS.NETFLIX_BONUS_MONTHLY_CAP]: 'cap',
   [KEYS.OUTREACH_SENDER]: 'sender',
   [KEYS.CALLS_ENABLED]: 'boolean',
 };
