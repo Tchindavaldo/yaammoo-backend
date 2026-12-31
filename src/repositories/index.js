@@ -143,6 +143,7 @@ module.exports = {
   waInstallVideos: sb.waInstallVideos,
   waVoiceFiles: sb.waVoiceFiles,
   relayShops: sb.relayShops,
+  relayOutlets: sb.relayOutlets,
   relayOrders: sb.relayOrders,
   supportThreads: sb.supportThreads,
   banners: sb.banners,
