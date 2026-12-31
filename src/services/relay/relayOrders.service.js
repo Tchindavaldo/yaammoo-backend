@@ -27,6 +27,7 @@ const { onSendFailed } = require('../whatsapp/webhookEvents.service');
 const { getRelaySettings, getOtpSettings } = require('../settings/settings.service');
 const { normalizePhoneNumber } = require('../../utils/validator/validatePhoneNumber');
 const msg = require('../whatsapp/merchantMessages');
+const { phoneForZone, otherPhone } = require('./relayOutlets.service');
 
 const MIN = 60000;
 const OUT_OF_WINDOW = 131047;
@@ -85,8 +86,10 @@ exports.enqueue = async (fastFood, orders) => {
     const slot = d.type === 'express' ? null : slotMs(d);
     const due = slot ? Math.max(Date.now(), slot - lead * MIN) : Date.now();
     if (!slot) express = true;
-    const batchKey = slot ? `${fastFood.id}|${d.date}|${d.time}` : `${fastFood.id}|x|${order.id}`;
-    await repos.relayOrders.create({ orderId: order.id, fastFoodId: fastFood.id, merchantPhone: relay.merchantPhone, batchKey, dueAt: iso(due) });
+    // Un message par créneau ET par point de vente (relayOutlets.service).
+    const merchantPhone = await phoneForZone(relay, d.zone);
+    const batchKey = slot ? `${fastFood.id}|${d.date}|${d.time}|${merchantPhone}` : `${fastFood.id}|x|${order.id}`;
+    await repos.relayOrders.create({ orderId: order.id, fastFoodId: fastFood.id, merchantPhone, batchKey, dueAt: iso(due) });
   }
   // Express (ou heure limite déjà passée) : pas d'attente du prochain passage.
   if (express) setImmediate(() => exports.tick().catch(e => console.error(`❌ [RELAIS] tick : ${e.message}`)));
@@ -240,16 +243,36 @@ const switchTo = async (order, alt, attempt) => {
   return true;
 };
 
+/** Autre point de vente de la même boutique : mêmes plats, mêmes prix, le crédit ne bouge pas. */
+const switchOutlet = async (order, request, phone) => {
+  await repos.relayOrders.create({ orderId: order.id, fastFoodId: order.fastFoodId, merchantPhone: phone, batchKey: `${order.fastFoodId}|p|${order.id}`, dueAt: iso(Date.now()), attempt: request.attempt + 1, priceDelta: request.priceDelta });
+  console.log(`[RELAIS] Commande ${order.id} : autre point de vente`);
+  setImmediate(() => exports.tick().catch(e => console.error(`❌ [RELAIS] tick : ${e.message}`)));
+  return true;
+};
+
 /**
- * Le marchand actuel ne peut pas (silence, plat indisponible, prix hors marge) : autre
- * boutique relais si possible (une seule bascule par commande), sinon annulation.
+ * Suite possible pour une commande : autre point de vente (`outlets`), sinon autre boutique
+ * relais. Renvoie la fonction qui fait la bascule, ou null.
  */
-const switchOrCancel = async (order, request, reason) => {
+const findNext = async (order, request, { outlets }) => {
+  const rows = await repos.relayOrders.listByOrder(order.id);
+  const phone = outlets && (await otherPhone(order.fastFoodId, rows.map(r => r.merchantPhone)));
+  if (phone) return () => switchOutlet(order, request, phone);
+  const alt = await findAlternative(order, rows.map(r => r.fastFoodId));
+  return alt && (() => switchTo(order, alt, request.attempt + 1));
+};
+
+/**
+ * Le marchand actuel ne peut pas (plat indisponible, prix hors marge) : autre point de vente
+ * (`outlets`, inutile pour un prix) ou autre boutique relais (une seule bascule par commande),
+ * sinon annulation.
+ */
+const switchOrCancel = async (order, request, reason, { outlets = false } = {}) => {
   await repos.relayOrders.update(request.id, { state: 'switched', note: reason }, ['sent', 'waiting']);
   if (request.attempt < 2) {
-    const tried = (await repos.relayOrders.listByOrder(order.id)).map(r => r.fastFoodId);
-    const alt = await findAlternative(order, tried);
-    if (alt && (await switchTo(order, alt, request.attempt + 1))) return 'switched';
+    const next = await findNext(order, request, { outlets });
+    if (next && (await next())) return 'switched';
   }
   await cancelAndRefund(order, `${reason} ; aucune autre boutique`);
   return 'cancelled';
@@ -284,14 +307,13 @@ exports.tick = async () => {
         await sayIfOpen(r.merchantPhone, `Désolé, j'annule la commande n°${msg.ref(order)}. Merci.`);
         await cancelAndRefund(order, 'aucune confirmation du marchand');
       } else if (r.attempt < 2 && elapsed >= s.switchMinutes * MIN) {
-        const tried = (await repos.relayOrders.listByOrder(order.id)).map(x => x.fastFoodId);
-        const alt = await findAlternative(order, tried);
-        // Sans autre boutique : on attend ce marchand jusqu'à l'annulation.
-        if (alt) {
-          const closed = await repos.relayOrders.update(r.id, { state: 'switched', note: 'sans réponse : autre boutique' }, ['sent']);
+        const next = await findNext(order, r, { outlets: true });
+        // Rien d'autre : on attend ce marchand jusqu'à l'annulation.
+        if (next) {
+          const closed = await repos.relayOrders.update(r.id, { state: 'switched', note: 'sans réponse : bascule' }, ['sent']);
           if (closed) {
             await sayIfOpen(r.merchantPhone, `Désolé, j'annule la commande n°${msg.ref(order)}. Merci.`);
-            await switchTo(order, alt, 2);
+            await next();
           }
         }
       } else if (!r.remindedAt && elapsed >= s.reminderMinutes * MIN) {
@@ -425,11 +447,11 @@ const updateMenuPrice = async (order, unit) => {
   }
 };
 
-/** Plat indisponible : autre boutique ou annulation. */
+/** Plat indisponible : autre point de vente, autre boutique ou annulation. */
 exports.reportUnavailable = async (phone, ref) => {
   const x = await findOpen(phone, ref, ['sent']);
   if (!x) return { error: `Aucune commande n°${ref} en attente chez ce marchand.` };
-  const outcome = await switchOrCancel(x.order, x.r, 'plat indisponible');
+  const outcome = await switchOrCancel(x.order, x.r, 'plat indisponible', { outlets: true });
   return { ok: true, resultat: outcome, info: 'Remercie-le simplement.' };
 };
 

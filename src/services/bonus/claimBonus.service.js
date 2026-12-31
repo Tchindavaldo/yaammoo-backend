@@ -15,6 +15,7 @@ const { deriveRequestState, expiresAtOf, pickCurrentRequest } = require('./enric
 const { generateUniqueBonusCode } = require('./bonusCode.util');
 const { notifyBonusUser } = require('./notifyBonusUser');
 const { isAutomaticNetflix, startNetflixBonus } = require('../netflix/assignAccount.service');
+const { netflixQuota, alertIfLast } = require('../netflix/monthlyCap.service');
 const { uploadFileToSupabase } = require('../storage/uploadFile.service');
 const { targetlessCriteriaKinds } = require('../../interface/bonusFields');
 const { computeClaimableAt } = require('./statusViewSchedule.util');
@@ -139,6 +140,10 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
       };
     }
 
+    // Chaque bonus Netflix peut débiter notre carte : plafond du mois, avant d'écrire quoi que ce soit.
+    const quota = isAutomaticNetflix(bonus) ? await netflixQuota() : null;
+    if (quota?.full) return { success: false, status: 409, message: quota.message };
+
     // Bonus à livraison manuelle (identifiants Netflix, clé…) : la réclamation
     // reste `pending` jusqu'à ce qu'un admin/marchand fournisse les identifiants.
     // Les autres sont auto-approuvés et le code est délivré immédiatement.
@@ -242,7 +247,10 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
       body: needsRewardCredentials ? 'Votre réclamation est en cours de traitement.' : 'Votre bonus a été réclamé avec succès.',
     });
     // Compte Netflix ouvert par Qezaly : en arrière-plan, les accès arrivent par socket + push.
-    if (isAutomaticNetflix(bonus)) startNetflixBonus(saved, bonus);
+    if (quota) {
+      startNetflixBonus(saved, bonus);
+      alertIfLast(quota);
+    }
 
     return {
       success: true,

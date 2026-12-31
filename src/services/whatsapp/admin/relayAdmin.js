@@ -36,7 +36,7 @@ const pageCount = async phone => {
 const relayOf = async ref => {
   const { toE164 } = require('./recruit.service');
   const phone = await toE164(ref);
-  const byPhone = phone && (await repos.relayShops.getByPhone(phone));
+  const byPhone = phone && (await require('../../relay/relayOutlets.service').relayOfPhone(phone));
   if (byPhone) return byPhone;
   const { listRelayShops } = require('../../relay/relayShop.service');
   const found = (await listRelayShops()).filter(r => norm(ref) && [r.alias, r.realName].some(n => norm(n) === norm(ref)));

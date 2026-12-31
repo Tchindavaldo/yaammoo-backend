@@ -16,6 +16,7 @@
 // ============================================================================
 const repos = require('../../repositories');
 const { getIO } = require('../../socket');
+const { outletOfOrder } = require('../relay/relayOutlets.service');
 const { resolveCapturedAt } = require('../user/userLocation.service');
 
 const DELIVERING = 'delivering';
@@ -55,15 +56,18 @@ exports.recordDriverPosition = async (driverId, location) => {
   return { status: 200, data: { activeDeliveries: orders.length } };
 };
 
-/** Point de récupération : la boutique, avec sa position si elle est renseignée. */
-const pickupOf = shop =>
-  shop && {
+/** Point de récupération : la boutique, ou le point de vente qui prépare la commande (boutique relais). */
+const pickupOf = async (shop, order) => {
+  if (!shop) return null;
+  const place = (shop.relayShop === true && (await outletOfOrder(order))) || shop;
+  return {
     name: shop.name || null,
-    address: shop.address || null,
+    address: place.address || null,
     city: shop.cities?.[0] || null,
-    latitude: shop.latitude ?? null,
-    longitude: shop.longitude ?? null,
+    latitude: place.latitude ?? null,
+    longitude: place.longitude ?? null,
   };
+};
 
 /**
  * État de suivi d'une commande, pour son client, son livreur ou le
@@ -100,7 +104,7 @@ exports.getOrderTracking = async (orderId, viewerUid) => {
       driver: driver || null,
       destination: destination || null,
       // Réservé au livreur.
-      ...(isDriver ? { pickup: pickupOf(shop) || null } : {}),
+      ...(isDriver ? { pickup: await pickupOf(shop, order) } : {}),
     },
   };
 };

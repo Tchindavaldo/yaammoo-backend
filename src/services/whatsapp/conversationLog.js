@@ -105,7 +105,12 @@ exports.logInbound = async event => {
     else if (await driverOfPhone(event.from)) author = 'driver';
     else if (await repos.waRecruits.get(event.from)) author = 'recruit';
     // Marchand d'une boutique relais (agent relais, migration 109).
-    else if (await repos.relayShops.getByPhone(event.from).catch(() => null)) author = 'relay';
+    else if (
+      await require('../relay/relayOutlets.service')
+        .relayOfPhone(event.from)
+        .catch(() => null)
+    )
+      author = 'relay';
     // Restaurant démarché (migration 115), même arrêté : l'administrateur voit ce qu'il écrit.
     else if (await repos.waOutreach.get(event.from).catch(() => null)) author = 'outreach';
   } catch (e) {

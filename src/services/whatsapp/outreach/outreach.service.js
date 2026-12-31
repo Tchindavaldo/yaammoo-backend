@@ -82,7 +82,12 @@ const blocker = async c => {
   if (await isReservedPhone(c.phone)) return 'numéro réservé';
   if (await isAdminPhone(c.phone)) return "numéro d'administrateur";
   if ((await shopsOfPhone(c.phone)).length) return 'a déjà une boutique WhatsApp';
-  if (await repos.relayShops.getByPhone(c.phone).catch(() => null)) return 'a déjà une boutique relais';
+  if (
+    await require('../../relay/relayOutlets.service')
+      .relayOfPhone(c.phone)
+      .catch(() => null)
+  )
+    return 'a déjà une boutique relais';
   return null;
 };
 

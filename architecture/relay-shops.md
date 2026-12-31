@@ -16,6 +16,7 @@ Ce fichier couvre le **socle serveur** (chantier 1). Agent relais, commandes et 
 | Alias (nom affiché) | `fastfoods.name` | oui |
 | Marqueur « restaurant partenaire » | `fastfoods.extra_data.relayShop = true` (champ `relayShop` de la boutique) | oui |
 | Vrai nom, numéro WhatsApp du marchand | table `relay_shops` | **jamais** |
+| Autres points de vente (numéro, adresse, quartiers) | table `relay_outlets` | adresse et position, au livreur de la commande seulement |
 
 ## Livraison : une seule grille par ville (décision du 25/12/2026)
 
@@ -257,6 +258,23 @@ Les relances, annulations et suivis partent en message libre seulement si la fen
 24 h est ouverte. ⚠️ Le job tourne tant que la machine tourne (auto-stop du serveur de
 test : rien ne part pendant qu'elle dort).
 
+## Plusieurs points de vente (décision du 31/12/2026, migration 125)
+
+Une seule boutique dans l'app. Le point **principal** reste dans `relay_shops` (numéro) et `fastfoods`
+(adresse, position) ; les autres sont dans `relay_outlets` (nom, adresse, position, numéro, quartiers
+servis, actif), table privée saisie en base. Code : `services/relay/relayOutlets.service.js`.
+
+- **Choix** : le point qui sert le quartier du client (`zones`, noms de `relay_delivery_grid`), sinon le
+  principal. Un message par créneau **et par point**. Le point d'une commande est le numéro de sa
+  demande (`relay_order_requests.merchant_phone`).
+- **Sans réponse à +10 min, ou plat indisponible** : autre point de la même boutique d'abord (mêmes prix,
+  crédit inchangé), sinon autre boutique relais. Toujours une seule bascule par commande. Prix hors
+  marge : directement une autre boutique, les points ont les mêmes prix.
+- **Réponses** : le numéro d'un point est reconnu par l'agent relais comme celui de la boutique
+  (`relayOfPhone`). Il ne donne pas accès à son compte (`loginCodeTarget` : point principal seul).
+- **Livreur** : `pickup` de `GET /driver/tracking/:orderId` = adresse et position du point choisi.
+- **STOP** d'un point secondaire : ce point est désactivé, la boutique reste visible.
+
 ## Argent d'une boutique relais (money-rules.md §3)
 
 - **Marchand payé à la confirmation** (`relayPayout.service.payRelayMerchant`), pas au
@@ -348,6 +366,9 @@ src/services/whatsapp/ai/voiceNotes.js          notes vocales (marchand relais i
 src/services/relay/relayAgentTools.js           propose_menu, confirm_menu, alert_admin
 src/services/relay/relayMenu.service.js         premier message, liste, création des plats
 src/services/whatsapp/admin/relayAdmin.js  actions relay_create, relay_grid, relay_menu et relay_confirm
+schema/migrations/125_relay_outlets.sql         autres points de vente
+src/repositories/supabase/relayOutlets.repo.js
+src/services/relay/relayOutlets.service.js      point d'une commande, d'un numéro
 src/services/relay/relayOwner.js            agent relais ou démarchage ; masquage après refus
 src/services/relay/receivedMenu.service.js  menu déjà reçu, lu photo par photo
 src/services/relay/menuSorting.js           tri plat / boisson / extra, catégorie

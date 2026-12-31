@@ -333,5 +333,5 @@
  *     security:
  *       - bearerAuth: []
  *     responses:
- *       200: { description: "{ success, data: [{ fastFoodId, alias, merchantPhone, realName, status, createdAt }] }" }
+ *       200: { description: "{ success, data: [{ fastFoodId, alias, merchantPhone, realName, status, createdAt, outlets: [{ name, address, latitude, longitude, merchantPhone, zones, active }] }] }" }
  */
