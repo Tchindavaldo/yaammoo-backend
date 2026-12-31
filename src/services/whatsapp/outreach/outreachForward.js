@@ -11,9 +11,12 @@ const WHAT = { image: 'une photo', audio: 'une note vocale', voice: 'une note vo
 // WhatsApp n'accepte pas de légende sur ces types : un texte dit d'abord de qui vient le fichier.
 const NO_CAPTION = ['audio', 'sticker'];
 
+const RESEND_DAYS = 7; // Meta n'efface pas un fichier reçu avant ce délai
+const RESEND_MAX = 10;
+
 /**
  * Un fichier reçu d'un restaurant, renvoyé tel quel à l'administrateur qui a lancé son
- * démarchage. Fenêtre de 24 h fermée : WhatsApp refuse tout fichier, seule l'alerte du compte
+ * démarchage (`contact.sentBy`). Fenêtre de 24 h fermée : WhatsApp refuse tout fichier, seule l'alerte du compte
  * rendu part. Ne lève jamais. Renvoie true si le fichier est parti.
  */
 exports.forward = async (event, contact) => {
@@ -51,4 +54,28 @@ exports.forward = async (event, contact) => {
     console.error(`❌ [DEMARCHAGE] ${event.type} ${event.messageId} de ${event.from} non transmis : ${e.message}`);
     return false;
   }
+};
+
+/**
+ * Renvoie à l'administrateur `to` les fichiers déjà reçus d'un restaurant démarché (outil
+ * outreach_files), retrouvés dans l'historique du module, du plus ancien au plus récent.
+ * Renvoie { envoyes, echecs, plusAnciens } ou { error }.
+ */
+exports.resend = async (contact, to, wanted = null) => {
+  if (!(await isAdminPhone(to))) return { error: 'Réservé à un administrateur.' };
+  const { channel } = await outreachOf(contact.phone);
+  const since = new Date(Date.now() - RESEND_DAYS * 864e5).toISOString();
+  const r = await wa.listMessages({ direction: 'in', contact: contact.phone, since, limit: 200 }, channel);
+  if (!r.ok) return { error: "L'historique WhatsApp ne répond pas : réessayez dans un instant." };
+  // Le filtre par numéro est redit ici : jamais le fichier d'un autre contact.
+  const found = (r.data.messages || []).filter(m => m.contact === contact.phone && m.direction === 'in' && WHAT[m.type] && m.mediaId && (!wanted || m.type === wanted)).reverse();
+  if (!found.length) return { error: `Aucun fichier reçu de ${contact.name} depuis ${RESEND_DAYS} jours. Plus ancien : WhatsApp l'a effacé.` };
+  const envoyes = [];
+  const echecs = [];
+  for (const m of found.slice(-RESEND_MAX)) {
+    const { filename, caption } = m.content?.[m.type] || {};
+    const ok = await exports.forward({ type: m.type, from: contact.phone, messageId: m.id, media: { id: m.mediaId, filename, caption } }, { ...contact, sentBy: to });
+    (ok ? envoyes : echecs).push(filename || WHAT[m.type]);
+  }
+  return { envoyes, echecs, plusAnciens: Math.max(0, found.length - RESEND_MAX) };
 };

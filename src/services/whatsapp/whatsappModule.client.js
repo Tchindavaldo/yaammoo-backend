@@ -56,6 +56,9 @@ exports.createTemplate = (body, channel) => call('POST', '/templates', body, cha
 /** Une page des modèles du compte WhatsApp de l'appli : { templates, next }. `query` : name, status, limit, after (= `next`). */
 exports.listTemplates = (query = {}, channel) => call('GET', `/templates?${new URLSearchParams(query)}`, undefined, channel);
 
+/** Historique de l'appli (GET /messages du module) : { messages }, récents d'abord. `query` : direction, contact, since, before, limit. */
+exports.listMessages = (query = {}, channel) => call('GET', `/messages?${new URLSearchParams(query)}`, undefined, channel);
+
 /** Coches bleues sur un message reçu (id Rauval ou wamid), `typing` = indicateur de saisie. */
 exports.markRead = (messageId, typing = false, channel = 'main') => call('POST', `/messages/${encodeURIComponent(messageId)}/read`, { typing }, channel);
 

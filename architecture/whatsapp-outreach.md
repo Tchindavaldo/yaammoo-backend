@@ -68,7 +68,7 @@ Statuts : `to_contact`, `contacted`, `talking`, `app`, `relay_ok`, `failed`, `st
 
 ## Pilotage par l'administrateur (`admin/outreachAdmin.js`)
 
-Lecture et réglage : `outreach_list`, `outreach_conversation`, `outreach_templates`, `outreach_add`,
+Lecture et réglage : `outreach_list`, `outreach_conversation`, `outreach_files`, `outreach_templates`, `outreach_add`,
 `outreach_guide` (retour en mode manuel, consigne). Confirmées : `outreach_send`, `outreach_reply`
 (réponse choisie ou dictée, ou message fixe), `outreach_consent`, `outreach_reopen` (seulement si le
 restaurant a réécrit après son arrêt), `outreach_auto` (l'agent répond seul à UN restaurant :
@@ -82,6 +82,11 @@ Fichiers (`outreachForward.forward`, avant tous les agents) : photo, note vocale
 autocollant et position d'un restaurant sont renvoyés tels quels à cet administrateur, avec le nom du
 restaurant ; la transcription d'une note vocale suit dans le compte rendu. Fenêtre de 24 h fermée :
 WhatsApp refuse les fichiers, seule l'alerte part. Échec : il en est prévenu.
+
+`outreach_files` (`outreachForward.resend`) : à sa demande (« renvoie-moi le vocal et le menu de … »),
+les fichiers des 7 derniers jours (10 au plus, délai de conservation chez Meta) lui sont renvoyés, à lui
+seul. Ils sont retrouvés dans l'historique du module (`GET /whatsapp/messages`) : le journal
+`wa_conversation_messages` ne garde pas l'identifiant du fichier.
 
 ## Aiguillage
 

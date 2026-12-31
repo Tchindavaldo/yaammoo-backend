@@ -73,6 +73,12 @@ exports.definitions = [
     quartier: { type: 'string' },
   }),
   fn('outreach_conversation', "Conversation de l'agent de démarchage avec un restaurant (40 derniers messages) et preuves de ses accords.", { restaurant: phoneParam }, ['restaurant']),
+  fn(
+    'outreach_files',
+    "Renvoie ICI, à l'administrateur, les fichiers originaux reçus d'un restaurant démarché (note vocale, photo, menu PDF, vidéo) des 7 derniers jours. À appeler dès qu'il demande à recevoir ou revoir un fichier (« renvoie-moi le vocal et le menu de Loumia »). Rien n'est envoyé au restaurant.",
+    { restaurant: phoneParam, type: { type: 'string', enum: ['audio', 'image', 'document', 'video'], description: 'Un seul type ; absent = tous' } },
+    ['restaurant']
+  ),
   fn('outreach_templates', "Numéro WhatsApp d'envoi du démarchage et état des modèles du premier message chez Meta (APPROVED = utilisable, ABSENT = jamais soumis sur ce numéro)."),
   fn(
     'outreach_add',
@@ -132,6 +138,12 @@ exports.handlers = {
       accords: { application: c.appConsentProof, menuLe: when(c.menuConsentAt), logoLe: when(c.logoConsentAt), menuEtLogo: c.mediaConsentProof },
       messages: rows.map(m => ({ de: m.direction === 'in' ? c.name : 'agent', texte: String(m.body).slice(0, 600), le: when(m.createdAt) })),
     };
+  },
+
+  outreach_files: async (ctx, { restaurant, type }) => {
+    const { contact: c, error } = await find(restaurant);
+    if (error) return { error };
+    return require('../outreach/outreachForward').resend(c, ctx.phone, text(type, 20));
   },
 
   outreach_templates: async () => outreach.senderState(),
