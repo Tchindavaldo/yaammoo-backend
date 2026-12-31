@@ -84,8 +84,8 @@ restaurant ; la transcription d'une note vocale suit dans le compte rendu. Fenê
 WhatsApp refuse les fichiers, seule l'alerte part. Échec : il en est prévenu.
 
 `outreach_files` (`outreachForward.resend`) : à sa demande (« renvoie-moi le vocal et le menu de … »),
-les fichiers des 7 derniers jours (10 au plus, délai de conservation chez Meta) lui sont renvoyés, à lui
-seul. Ils sont retrouvés dans l'historique du module (`GET /whatsapp/messages`) : le journal
+les fichiers (10 au plus) lui sont renvoyés, à lui seul : tous ceux des 7 derniers jours (conservation
+chez Meta), puis les photos et PDF plus anciens depuis notre copie, tant que le journal les garde. Ils sont retrouvés dans l'historique du module (`GET /whatsapp/messages`) : le journal
 `wa_conversation_messages` ne garde pas l'identifiant du fichier. Un menu PDF pas encore gardé est
 rangé et lu à cette occasion (whatsapp-ai.md, « PDF »).
 
