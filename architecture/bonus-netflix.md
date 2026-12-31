@@ -18,6 +18,15 @@ livraison à la main, inchangée. Le client a tout le compte : `requiresProfile 
 Les anciennes réclamations en attente ne partent jamais toutes seules : seule une **nouvelle**
 réclamation peut débiter la carte.
 
+## Plafond mensuel (décision du 31/12/2026, migration 124)
+
+`settings_app.netflix_bonus_monthly_cap` (20, modifiable à chaud, 0 = aucun) : réclamations de
+bonus Netflix automatiques par mois, au calendrier du Cameroun (`monthlyCap.service`). Contrôlé dans
+`claimBonus`, avant toute écriture : au-delà, 409 « réclamez-le à partir du 1er … », rien n'est
+consommé et le client réclame le mois suivant. Les prolongations d'un client déjà servi ne comptent
+pas ; la livraison à la main non plus. L'administrateur est prévenu quand la dernière place est prise.
+Deux réclamations à la même seconde peuvent dépasser le plafond d'une unité.
+
 ## Vie d'un compte (`netflix_accounts`, migration 123)
 
 | État | Sens | Suite |
@@ -59,6 +68,7 @@ client reçoit le nouveau. Les jours restants après le bonus servent au client 
 | Fichier | Rôle |
 |---|---|
 | `services/netflix/assignAccount.service.js` | Réclamation → réserve un compte |
+| `services/netflix/monthlyCap.service.js` | Plafond du mois |
 | `services/netflix/accountLifecycle.service.js` | `advanceAccount` : fait l'étape suivante, rejouable |
 | `services/netflix/extendAccount.service.js` | Abonnement plus court que le bonus : un mois de plus |
 | `services/netflix/accountEvents.service.js` | Événements reçus → notification au client |
@@ -89,3 +99,4 @@ Compte chez personne (`free`, `securing`…) : rien n'est envoyé. Un code n'est
 - Qezaly ne répond pas après 3 essais pour un client qui attend ou à prolonger, ou 24 h après la fin d'un bonus.
 - Remise à zéro impossible après 3 essais.
 - Aucun compte n'a pu être préparé : livrer à la main.
+- Plafond du mois atteint.

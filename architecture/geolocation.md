@@ -69,7 +69,8 @@ App client (onglet « Suivi »)
   Le **livreur** reçoit en plus `pickup` = `{ name, address, city, latitude,
   longitude }` de la boutique, quel que soit le statut (onglet « Itinéraire » de
   sa fiche commande). `address` vient de `fastfoods.extra_data.address` ; `null`
-  si elle n'est pas renseignée. Jamais envoyé au client ni à la boutique.
+  si elle n'est pas renseignée. Boutique relais à plusieurs points de vente : adresse et
+  position du point qui prépare la commande ([relay-shops.md](./relay-shops.md)). Jamais envoyé au client ni à la boutique.
 
 ### Socket `driverLocationUpdated`
 

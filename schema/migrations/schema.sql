@@ -1725,7 +1725,7 @@ ALTER TABLE wa_daily_menu_sends ENABLE ROW LEVEL SECURITY;
 -- (settings_app.ai_admin_phones) et super-actions confirmées par boutons.
 CREATE TABLE IF NOT EXISTS wa_admin_alerts (
   id            TEXT PRIMARY KEY,
-  source        TEXT NOT NULL CHECK (source IN ('merchant', 'driver', 'support')),
+  source        TEXT NOT NULL CHECK (source IN ('merchant', 'driver', 'support', 'netflix')),
   source_phone  TEXT,
   fastfood_id   TEXT,
   thread_id     TEXT,
@@ -1777,3 +1777,5 @@ ALTER TABLE wa_agent_modes ENABLE ROW LEVEL SECURITY;
 -- ============================================================================
 
 -- Migration 107 (prod le 20/12/2026) : cities.code, orders.order_number / group_number, order_number_counters + next_order_counter(), cf. 107_order_numbers.sql et architecture/orders.md.
+
+-- Migration 123 (prod le 31/12/2026) : netflix_accounts, netflix_account_uses, cf. 123_netflix_accounts.sql et architecture/bonus-netflix.md.
