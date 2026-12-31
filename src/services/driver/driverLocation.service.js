@@ -8,7 +8,8 @@
 //    Aucune course en cours : rien n'est stocké ni diffusé, et la réponse
 //    `activeDeliveries: 0` dit à l'app de quitter le mode livraison.
 // 2. `getOrderTracking` (GET /driver/tracking/:orderId) : état initial de
-//    l'onglet « Suivi » (dernière position du livreur + destination).
+//    l'onglet « Suivi » (dernière position du livreur + destination). Le
+//    livreur reçoit aussi `pickup` : la boutique où récupérer la commande.
 //
 // Event fire-and-forget (non rejoué) : une position périmée n'a aucune valeur,
 // l'ouverture de l'onglet relit l'état par HTTP.
@@ -54,6 +55,16 @@ exports.recordDriverPosition = async (driverId, location) => {
   return { status: 200, data: { activeDeliveries: orders.length } };
 };
 
+/** Point de récupération : la boutique, avec sa position si elle est renseignée. */
+const pickupOf = shop =>
+  shop && {
+    name: shop.name || null,
+    address: shop.address || null,
+    city: shop.cities?.[0] || null,
+    latitude: shop.latitude ?? null,
+    longitude: shop.longitude ?? null,
+  };
+
 /**
  * État de suivi d'une commande, pour son client, son livreur ou le
  * propriétaire de la boutique.
@@ -63,11 +74,13 @@ exports.getOrderTracking = async (orderId, viewerUid) => {
   const order = await repos.orders.getById(orderId);
   if (!order) return { status: 404, message: 'Commande introuvable.' };
 
-  let allowed = viewerUid === order.userId || (!!order.driverId && viewerUid === order.driverId);
-  if (!allowed && order.fastFoodId) {
-    const shop = await repos.fastfoods.getById(order.fastFoodId);
-    allowed = !!shop && shop.userId === viewerUid;
-  }
+  const isDriver = !!order.driverId && viewerUid === order.driverId;
+  const isClient = viewerUid === order.userId;
+  const shop =
+    order.fastFoodId && (isDriver || !isClient)
+      ? await repos.fastfoods.getById(order.fastFoodId)
+      : null;
+  const allowed = isDriver || isClient || (!!shop && shop.userId === viewerUid);
   if (!allowed) return { status: 403, message: 'Accès refusé.' };
 
   const tracking = order.status === DELIVERING && !!order.driverId;
@@ -86,6 +99,8 @@ exports.getOrderTracking = async (orderId, viewerUid) => {
       driverId: order.driverId || null,
       driver: driver || null,
       destination: destination || null,
+      // Réservé au livreur.
+      ...(isDriver ? { pickup: pickupOf(shop) || null } : {}),
     },
   };
 };
