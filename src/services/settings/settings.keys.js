@@ -123,6 +123,8 @@ const KEYS = {
   RELAY_SWITCH_MINUTES: 'relay_switch_minutes',
   RELAY_CANCEL_MINUTES: 'relay_cancel_minutes',
   RELAY_FOLLOWUP_MINUTES: 'relay_followup_minutes',
+  // Migration 126 : temps laissé au client pour choisir un plat de remplacement.
+  RELAY_CLIENT_CHOICE_MINUTES: 'relay_client_choice_minutes',
   // Grille de livraison commune à toutes les boutiques relais, par ville (services/relay/relayGrid.js).
   RELAY_DELIVERY_GRID: 'relay_delivery_grid',
   // Migration 124 : bonus Netflix livrés tout seuls par mois (0 = aucun).
@@ -269,6 +271,7 @@ const KEY_CATEGORY = {
   [KEYS.RELAY_SWITCH_MINUTES]: 'app',
   [KEYS.RELAY_CANCEL_MINUTES]: 'app',
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 'app',
+  [KEYS.RELAY_CLIENT_CHOICE_MINUTES]: 'app',
   [KEYS.RELAY_DELIVERY_GRID]: 'app',
   [KEYS.NETFLIX_BONUS_MONTHLY_CAP]: 'app',
   [KEYS.OUTREACH_DAILY_CAP]: 'app',
@@ -424,6 +427,7 @@ const FALLBACKS = {
   [KEYS.RELAY_SWITCH_MINUTES]: 10,
   [KEYS.RELAY_CANCEL_MINUTES]: 15,
   [KEYS.RELAY_FOLLOWUP_MINUTES]: 10,
+  [KEYS.RELAY_CLIENT_CHOICE_MINUTES]: 20,
   [KEYS.RELAY_DELIVERY_GRID]: require('../relay/relayGrid').DEFAULT_RELAY_GRID,
   // Décision du 31/12/2026.
   [KEYS.NETFLIX_BONUS_MONTHLY_CAP]: 20,

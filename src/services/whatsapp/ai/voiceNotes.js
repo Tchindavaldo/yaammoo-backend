@@ -13,6 +13,7 @@ const { getAiSettings } = require('../../settings/settings.service');
 const { transcribeAudio } = require('../../ai/transcribeAudio');
 const oggOpusSeconds = require('../../../utils/oggOpusSeconds');
 const wa = require('../whatsappModule.client');
+const voiceFiles = require('./voiceFiles');
 const { onMedia, onButton, dispatchText } = require('../webhookEvents.service');
 const { shopsOfPhone, outreachOf, send, sendText } = require('../merchantChannel');
 const dir = require('../driver/driverDirectory');
@@ -121,6 +122,7 @@ const listen = async (event, ai) => {
     console.warn(`⚠️ [AI] note vocale ${event.messageId} de ${event.from} : téléchargement impossible ou fichier refusé (${dl.mimeType})`);
     return fail(dl.ok ? 'format non pris en charge' : 'téléchargement impossible');
   }
+  voiceFiles.keep(event, dl.buffer, dl.mimeType); // en arrière-plan, ne lève jamais
   const exact = oggOpusSeconds(dl.buffer);
   const tooLong = dl.buffer.length > MAX_BYTES || (exact != null ? exact > ai.audioMaxSeconds : dl.buffer.length > ai.audioMaxSeconds * BYTES_PER_SECOND_MAX);
   if (tooLong) {

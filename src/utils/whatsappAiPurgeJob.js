@@ -3,13 +3,15 @@
 // ============================================================================
 // Toutes les heures :
 //   - efface la conversation (wa_conversation_messages) plus vieille que
-//     `ai_conversation_retention_days` (settings_app, 30 par défaut) ;
+//     `ai_conversation_retention_days` (settings_app, 30 par défaut), et la copie des notes
+//     vocales reçues (wa_voice_files + fichier) ;
 //   - expire les propositions de l'agent (et de l'agent admin) non confirmées depuis
 //     24 h et efface les propositions et alertes admin plus vieilles que la rétention.
 // Démarré par src/server.js. Doc : architecture/whatsapp-ai.md.
 // ============================================================================
 const repos = require('../repositories');
 const { getAiSettings } = require('../services/settings/settings.service');
+const voiceFiles = require('../services/whatsapp/ai/voiceFiles');
 
 const EVERY_MS = 3600e3;
 const PENDING_MAX_AGE_MS = 24 * 3600e3;
@@ -23,6 +25,7 @@ async function runOnce() {
   // Agent admin (migration 098) : mêmes règles pour ses actions, alertes gardées la rétention.
   await repos.waAdminActions.expireAndPurge(new Date(Date.now() - PENDING_MAX_AGE_MS).toISOString(), before);
   await repos.waAdminAlerts.purgeBefore(before);
+  await voiceFiles.purgeBefore(before);
   if (removed) console.log(`[whatsappAiPurge] ${removed} message(s) de conversation effacé(s) (> ${retentionDays} j)`);
 }
 

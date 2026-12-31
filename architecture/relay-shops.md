@@ -116,6 +116,7 @@ son heure limite : une commande arrivée après ne serait jamais transmise.
 | `relay_packaging_price` | `200` | emballage ajouté aux plats d'une boutique qui n'en propose pas, gardé par la plateforme (migration 122, 0 = aucun) |
 | `relay_driver_share_percent` | `60` | part de la course du livreur relais (migration 110) |
 | `relay_reminder_minutes` / `relay_switch_minutes` / `relay_cancel_minutes` / `relay_followup_minutes` | `5` / `10` / `15` / `10` | délais de l'agent relais (migration 110) |
+| `relay_client_choice_minutes` | `20` | temps laissé au client pour choisir un plat de remplacement, puis annulation et remboursement (migration 126). ⚠️ Réglage posé d'avance : la proposition de plats au client n'est pas encore codée |
 | `relay_default_lead_minutes` | `20` | délai de commande en avance d'une boutique relais sans délai propre |
 | `home_min_available_menus` | passé à `0` | une boutique paraît au home dès son premier plat disponible ; sans plat, elle reste absente ([fastfood-pagination.md](./fastfood-pagination.md)) |
 

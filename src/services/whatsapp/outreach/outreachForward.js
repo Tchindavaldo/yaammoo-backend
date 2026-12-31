@@ -7,6 +7,7 @@ const { send, sendText, outreachOf } = require('../merchantChannel');
 const { isAdminPhone, windowOpen } = require('../admin/adminAlerts.service');
 const { isReadable, storeImage, imagesIn } = require('../ai/merchantImages');
 const { pdfsIn, withoutPdfText } = require('../ai/receivedPdf');
+const voiceFiles = require('../ai/voiceFiles');
 const repos = require('../../../repositories');
 
 const DOWNLOAD_MS = 60000; // vidéo ou document lourd
@@ -41,6 +42,7 @@ exports.forward = async (event, contact) => {
     };
     const dl = await wa.downloadMedia(event.media.id, DOWNLOAD_MS, channel);
     if (!dl.ok) return failed('téléchargement impossible');
+    if (['audio', 'voice'].includes(event.type)) voiceFiles.keep(event, dl.buffer, dl.mimeType); // en arrière-plan
     // L'administrateur est sur le numéro principal, même si le démarchage part d'un autre.
     const mime = String(dl.mimeType).split(';')[0].trim();
     const up = await wa.uploadMedia(dl.buffer, mime, event.media.filename || `${event.type}_${event.messageId}`);
@@ -59,21 +61,33 @@ exports.forward = async (event, contact) => {
   }
 };
 
-/** Photos et PDF reçus avant `beforeIso`, effacés chez WhatsApp mais gardés chez nous (adresse au journal, 30 jours). */
+/** Photos, PDF et notes vocales reçus avant `beforeIso`, effacés chez WhatsApp mais gardés chez nous (ai_conversation_retention_days). */
 const keptBefore = async (phone, beforeIso, wanted) => {
   const sinceIso = new Date(Date.now() - 90 * 864e5).toISOString();
   const rows = (await repos.waConversations.listByPhone(phone, { sinceIso, limit: 200 })).filter(m => m.direction === 'in' && new Date(m.createdAt) < new Date(beforeIso));
+  const voices = await repos.waVoiceFiles.listByPhone(phone, beforeIso);
   const files = rows.flatMap(m => [
-    ...imagesIn(m.body).map(link => ({ type: 'image', link })),
-    ...pdfsIn(m.body).map(link => ({ type: 'document', link, filename: withoutPdfText(m.body).split('] ').pop().slice(0, 200) || 'document.pdf' })),
+    ...imagesIn(m.body).map(link => ({ type: 'image', link, at: m.createdAt })),
+    ...pdfsIn(m.body).map(link => ({ type: 'document', link, at: m.createdAt, filename: withoutPdfText(m.body).split('] ').pop().slice(0, 200) || 'document.pdf' })),
   ]);
-  return files.filter(f => !wanted || f.type === wanted);
+  files.push(...voices.map(v => ({ type: 'audio', voice: v, at: v.createdAt })));
+  return files.filter(f => !wanted || f.type === wanted).sort((a, b) => new Date(a.at) - new Date(b.at));
+};
+
+/** Envoie à l'administrateur un fichier gardé chez nous. */
+const sendKept = async (to, f, name) => {
+  if (!f.voice) return (await send({ to, type: f.type, [f.type]: { link: f.link, caption: name, ...(f.filename ? { filename: f.filename } : {}) } }, 'Fichier gardé transmis')).ok;
+  const buffer = await voiceFiles.read(f.voice);
+  const up = buffer ? await wa.uploadMedia(buffer, f.voice.mimeType, `voice_${f.voice.messageId}`) : { ok: false };
+  if (!up.ok || !up.mediaId) return false;
+  await sendText(to, `${name} a envoyé ${WHAT.audio} :`);
+  return (await send({ to, type: 'audio', audio: { id: up.mediaId } }, 'Note vocale gardée transmise')).ok;
 };
 
 /**
  * Renvoie à l'administrateur `to` les fichiers déjà reçus d'un restaurant démarché (outil
- * outreach_files) : ceux des 7 derniers jours depuis l'historique du module, les photos et PDF
- * plus anciens depuis notre copie. Un vocal ou une vidéo de plus de 7 jours est perdu.
+ * outreach_files) : ceux des 7 derniers jours depuis l'historique du module, les photos, PDF et
+ * notes vocales plus anciens depuis notre copie. Une vidéo de plus de 7 jours est perdue.
  * Renvoie { envoyes, echecs, plusAnciens } ou { error }.
  */
 exports.resend = async (contact, to, wanted = null) => {
@@ -85,7 +99,7 @@ exports.resend = async (contact, to, wanted = null) => {
   // Le filtre par numéro est redit ici : jamais le fichier d'un autre contact.
   const found = (r.data.messages || []).filter(m => m.contact === contact.phone && m.direction === 'in' && WHAT[m.type] && m.mediaId && (!wanted || m.type === wanted)).reverse();
   const kept = await keptBefore(contact.phone, since, wanted);
-  if (!found.length && !kept.length) return { error: `Aucun fichier de ${contact.name} à renvoyer. Un vocal ou une vidéo de plus de ${RESEND_DAYS} jours est effacé par WhatsApp.` };
+  if (!found.length && !kept.length) return { error: `Aucun fichier de ${contact.name} à renvoyer. Une vidéo de plus de ${RESEND_DAYS} jours est effacée par WhatsApp.` };
   const envoyes = [];
   const echecs = [];
   for (const m of found.slice(-RESEND_MAX)) {
@@ -99,9 +113,7 @@ exports.resend = async (contact, to, wanted = null) => {
   }
   const room = Math.max(0, RESEND_MAX - found.length);
   for (const f of room ? kept.slice(-room) : []) {
-    const media = { link: f.link, caption: contact.name, ...(f.filename ? { filename: f.filename } : {}) };
-    const sent = await send({ to, type: f.type, [f.type]: media }, 'Fichier gardé transmis');
-    (sent.ok ? envoyes : echecs).push(f.filename || WHAT[f.type]);
+    (await sendKept(to, f, contact.name) ? envoyes : echecs).push(f.filename || WHAT[f.type]);
   }
   return { envoyes, echecs, plusAnciens: Math.max(0, found.length + kept.length - RESEND_MAX) };
 };
