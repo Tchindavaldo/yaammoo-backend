@@ -9,6 +9,8 @@
 //  - Sans réponse : relance à +5 min ; à +10 min, annulation chez lui et envoi à une autre
 //    boutique relais (même zone, même créneau, même plat dans notre marge) ; à +15 min
 //    (depuis le premier envoi) sans confirmation : annulation et remboursement du client.
+//    Boutique à plusieurs points de vente : l'autre point à +10 min, une autre boutique à
+//    +15 min, annulation à +20 min (décision du 31/12/2026).
 //    Jamais deux marchands en attente pour une commande ; le premier qui confirme gagne.
 //  - Confirmation de la disponibilité : numéro de paiement confirmé, marchand payé tout
 //    de suite (relayPayout.service), commande « en cours ».
@@ -222,7 +224,7 @@ const findAlternative = async (order, excludeIds) => {
  * Bascule la commande vers une autre boutique relais : crédit marchand déplacé (reprise
  * `merchant_debit` sur la première boutique, `merchant_credit` du même montant sur la
  * seconde, même réseau), commande rattachée à la nouvelle boutique et à son plat, nouvelle
- * demande (tentative 2) envoyée tout de suite. Renvoie true si la bascule est faite.
+ * demande envoyée tout de suite. Renvoie true si la bascule est faite.
  */
 const switchTo = async (order, alt, attempt) => {
   const credit = await repos.transactions.findMerchantCreditByOrder(order.id);
@@ -252,11 +254,13 @@ const switchOutlet = async (order, request, phone) => {
 };
 
 /**
- * Suite possible pour une commande : autre point de vente (`outlets`), sinon autre boutique
- * relais. Renvoie la fonction qui fait la bascule, ou null.
+ * Suite possible pour une commande : les autres points de vente (`outlets`) un par un, puis
+ * une autre boutique relais (une seule fois). Renvoie la fonction qui fait la bascule, ou null.
  */
 const findNext = async (order, request, { outlets }) => {
   const rows = await repos.relayOrders.listByOrder(order.id);
+  // Déjà passée à une autre boutique : plus de bascule.
+  if (rows.some(r => r.fastFoodId !== request.fastFoodId)) return null;
   const phone = outlets && (await otherPhone(order.fastFoodId, rows.map(r => r.merchantPhone)));
   if (phone) return () => switchOutlet(order, request, phone);
   const alt = await findAlternative(order, rows.map(r => r.fastFoodId));
@@ -265,15 +269,12 @@ const findNext = async (order, request, { outlets }) => {
 
 /**
  * Le marchand actuel ne peut pas (plat indisponible, prix hors marge) : autre point de vente
- * (`outlets`, inutile pour un prix) ou autre boutique relais (une seule bascule par commande),
- * sinon annulation.
+ * (`outlets`, inutile pour un prix), puis autre boutique relais, sinon annulation.
  */
 const switchOrCancel = async (order, request, reason, { outlets = false } = {}) => {
   await repos.relayOrders.update(request.id, { state: 'switched', note: reason }, ['sent', 'waiting']);
-  if (request.attempt < 2) {
-    const next = await findNext(order, request, { outlets });
-    if (next && (await next())) return 'switched';
-  }
+  const next = await findNext(order, request, { outlets });
+  if (next && (await next())) return 'switched';
   await cancelAndRefund(order, `${reason} ; aucune autre boutique`);
   return 'cancelled';
 };
@@ -300,22 +301,22 @@ exports.tick = async () => {
         await repos.relayOrders.update(r.id, { state: 'cancelled', note: 'commande plus en attente' }, ['sent']);
         continue;
       }
-      // Tentative 2 : il reste (annulation - bascule) minutes depuis son propre envoi.
-      const cancelAfter = r.attempt >= 2 ? Math.max(1, s.cancelMinutes - s.switchMinutes) : s.cancelMinutes;
-      if (elapsed >= cancelAfter * MIN) {
+      // Après une bascule, chaque marchand a (annulation - bascule) minutes depuis son propre envoi.
+      const step = Math.max(1, s.cancelMinutes - s.switchMinutes);
+      const switchAfter = r.attempt >= 2 ? step : s.switchMinutes;
+      const cancelAfter = r.attempt >= 2 ? step : s.cancelMinutes;
+      const canSwitch = elapsed >= switchAfter * MIN && elapsed < (switchAfter + step) * MIN;
+      const next = canSwitch ? await findNext(order, r, { outlets: true }) : null;
+      if (next) {
+        const closed = await repos.relayOrders.update(r.id, { state: 'switched', note: 'sans réponse : bascule' }, ['sent']);
+        if (closed) {
+          await sayIfOpen(r.merchantPhone, `Désolé, j'annule la commande n°${msg.ref(order)}. Merci.`);
+          await next();
+        }
+      } else if (elapsed >= cancelAfter * MIN) {
         await repos.relayOrders.update(r.id, { state: 'cancelled', note: 'sans confirmation' }, ['sent']);
         await sayIfOpen(r.merchantPhone, `Désolé, j'annule la commande n°${msg.ref(order)}. Merci.`);
         await cancelAndRefund(order, 'aucune confirmation du marchand');
-      } else if (r.attempt < 2 && elapsed >= s.switchMinutes * MIN) {
-        const next = await findNext(order, r, { outlets: true });
-        // Rien d'autre : on attend ce marchand jusqu'à l'annulation.
-        if (next) {
-          const closed = await repos.relayOrders.update(r.id, { state: 'switched', note: 'sans réponse : bascule' }, ['sent']);
-          if (closed) {
-            await sayIfOpen(r.merchantPhone, `Désolé, j'annule la commande n°${msg.ref(order)}. Merci.`);
-            await next();
-          }
-        }
       } else if (!r.remindedAt && elapsed >= s.reminderMinutes * MIN) {
         await repos.relayOrders.update(r.id, { remindedAt: iso(now) }, ['sent']);
         await sayIfOpen(r.merchantPhone, `Bonjour, avez-vous vu ma commande n°${msg.ref(order)} (${msg.plats(forShop(order))}) ? C'est disponible ?`);
