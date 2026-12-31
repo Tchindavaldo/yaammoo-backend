@@ -11,7 +11,7 @@
 const repos = require('../../repositories');
 const { isBonusEligible, isFirstOrderBonus, hasClaimedBonus, measureConsumption, collectSpentOrderIds } = require('./bonusStats.util');
 const { emitBonusStats } = require('./emitBonusStats');
-const { deriveRequestState, computeExpiresAt, pickCurrentRequest } = require('./enrichBonusForUser');
+const { deriveRequestState, expiresAtOf, pickCurrentRequest } = require('./enrichBonusForUser');
 const { generateUniqueBonusCode } = require('./bonusCode.util');
 const { notifyBonusUser } = require('./notifyBonusUser');
 const { isAutomaticNetflix, startNetflixBonus } = require('../netflix/assignAccount.service');
@@ -100,7 +100,7 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
     // Anti-doublon : une réclamation reste active tant qu'elle n'est ni
     // entièrement consommée ni expirée.
     const state = deriveRequestState(existing);
-    const currentExpiresAt = computeExpiresAt(state.startsAt, bonus.claimDuration);
+    const currentExpiresAt = expiresAtOf(state, bonus.claimDuration);
     const stillValid = !currentExpiresAt || new Date(currentExpiresAt) >= new Date();
     if (state.requestStatus === 'pending' || (state.requestStatus === 'approved' && !state.redeemed && stillValid)) {
       return { success: false, status: 409, message: 'Vous avez déjà une réclamation active pour ce bonus.' };
@@ -206,7 +206,7 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
     }
 
     const finalState = deriveRequestState(saved);
-    const expiresAt = computeExpiresAt(finalState.startsAt, bonus.claimDuration);
+    const expiresAt = expiresAtOf(finalState, bonus.claimDuration);
 
     // POT COMMUN GLOBAL : le décrément touche le solde de TOUS les bonus, pas
     // seulement celui réclamé. On recalcule donc l'ensemble et on le pousse par

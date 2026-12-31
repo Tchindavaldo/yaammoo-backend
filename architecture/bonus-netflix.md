@@ -38,12 +38,17 @@ réclamation peut débiter la carte.
 | Aucun | | Nouveau compte |
 
 **Prolongation** (`extendAccount.service`) : même compte, même e-mail, un mois de plus, répétée tant
-que l'abonnement finit avant le bonus. Qezaly réactive un abonnement dont le renouvellement était
-coupé, puis le recoupe. 7 jours : Qezaly refuse de réabonner plus tôt. Si le mot de passe a changé, le
+que l'abonnement finit avant le bonus. Le renouvellement n'étant pas encore
+coupé, Netflix débite et prolonge tout seul ; s'il l'était, l'agent réabonne. 7 jours : Qezaly refuse de réabonner plus tôt. Si le mot de passe a changé, le
 client reçoit le nouveau. Les jours restants après le bonus servent au client suivant.
 
-- `ends_at` = fin du bonus. Seule exception : un mois payé exprès pour ce client et plus court que le
-  bonus de 3 jours au plus (février) vaut « 1 mois », il finit avec l'abonnement.
+- `ends_at` = fin du bonus, **au plus tard un jour avant la fin payée** (`bonusEnd`). Ce jour-là : mot
+  de passe changé et tous les appareils déconnectés, avant que le client puisse relancer l'abonnement
+  avec notre carte. Un mois payé exprès pour lui vaut « 1 mois » même s'il est plus court que le bonus
+  (3 jours au plus, février) : le client a environ 29 jours sur un mois de 31, 27 en février.
+- La fin payée (`paid_until`) est la date affichée par Netflix, lue par l'agent de Qezaly à l'activation.
+  `ends_at` est écrite dans la réclamation (`validityEndsAt`) : `expiresAt`, lu par l'app, la suit.
+- Renouvellement chez Netflix : coupé par Qezaly **2 jours avant la fin payée**, pas dès l'activation.
 - Débit unique : `order_reference` (tirée au hasard) est renvoyée telle quelle à chaque réessai.
 - `updateFrom(id, état attendu, …)` : deux traitements ne prennent jamais le même compte.
 - `netflix_account_uses` garde qui a utilisé quel compte, et quand. Le mot de passe n'est que dans

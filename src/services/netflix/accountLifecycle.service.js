@@ -49,9 +49,12 @@ async function handOver(account, view) {
   if (!bonus || other) return release(account, view);
 
   // Déjà `approved` avec ces accès : étape reprise après une coupure, on ne prévient pas le client deux fois.
-  const startsAt = entry?.status === 'approved' ? entry.validityStartsAt : (await deliverCredentials(request, bonus, { login: view.email, password: view.password }, 'qezaly')).payload.startsAt;
+  const delivered = entry?.status === 'approved';
+  const startsAt = delivered ? entry.validityStartsAt : new Date().toISOString();
   // Compte déjà entamé : le bonus garde toute sa durée, extendIfNeeded prolongera l'abonnement à temps.
   const ends = bonusEnd(computeExpiresAt(startsAt, bonus.claimDuration), view.paid_until, !!account.orderReference);
+  // Cette fin est celle que l'app affiche : elle suit la date annoncée par Netflix.
+  if (!delivered) await deliverCredentials(request, bonus, { login: view.email, password: view.password }, 'qezaly', ends);
   await db.recordUse({ requestId: request.id, accountId: account.id, userId: request.userId, bonusId: bonus.id, startsAt, endsAt: ends });
   await db.updateFrom(account.id, 'preparing', {
     status: 'in_use',

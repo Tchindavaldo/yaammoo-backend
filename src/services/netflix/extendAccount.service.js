@@ -10,6 +10,8 @@ const db = repos.netflixAccounts;
 const DAY_MS = 24 * 3600e3;
 /** Qezaly ne réabonne un compte qu'à 7 jours ou moins de la fin. */
 const RENEWABLE_MS = 7 * DAY_MS;
+/** Remise à zéro la veille de la fin payée : le client ne peut plus relancer l'abonnement avec notre carte. */
+const SECURE_BEFORE_MS = DAY_MS;
 /** Écart entre un mois d'abonnement (28 à 31 jours) et un bonus de 30 jours : ne vaut pas un mois de plus. */
 const SHORT_MONTH_MS = 3 * DAY_MS;
 const CHECK_MS = 15 * 60e3;
@@ -20,13 +22,16 @@ const iso = ms => new Date(ms).toISOString();
 exports.isRenewable = (account, now = Date.now()) => !account.paidUntil || time(account.paidUntil) - now <= RENEWABLE_MS;
 
 /**
- * Fin du bonus de ce client. Un mois payé pour lui seul (`freshMonth`) vaut « 1 mois » même s'il
- * compte 28 jours ; sinon le bonus garde toute sa durée et l'abonnement sera prolongé.
+ * Fin du bonus de ce client, au plus tard la veille de la fin payée. Un mois payé pour lui seul
+ * (`freshMonth`) vaut « 1 mois » même s'il compte 28 jours ; sinon le bonus garde toute sa durée et
+ * l'abonnement sera prolongé.
  */
 exports.bonusEnd = (bonusEndsAt, paidUntil, freshMonth) => {
-  if (!bonusEndsAt) return paidUntil;
-  const missing = time(bonusEndsAt) - time(paidUntil);
-  return freshMonth && missing > 0 && missing <= SHORT_MONTH_MS ? paidUntil : bonusEndsAt;
+  const lastEnd = iso(time(paidUntil) - SECURE_BEFORE_MS);
+  if (!bonusEndsAt) return lastEnd;
+  const missing = time(bonusEndsAt) - time(lastEnd);
+  if (missing <= 0) return bonusEndsAt;
+  return missing <= SECURE_BEFORE_MS + (freshMonth ? SHORT_MONTH_MS : 0) ? lastEnd : bonusEndsAt;
 };
 
 /** Prochain passage : le jour où l'abonnement devient prolongeable s'il finit trop tôt, sinon la fin du bonus. */
