@@ -78,6 +78,14 @@ WHATSAPP_MODULE_URL=https://rauval-backend.fly.dev/whatsapp
 WHATSAPP_API_KEY=rvk_...                 # clé x-api-key de l'appli Yaammoo
 WHATSAPP_WEBHOOK_SECRET=whsec_...        # vérifie X-Rauval-Signature des événements reçus
 
+# Qezaly (comptes Netflix des bonus) — architecture/bonus-netflix.md
+# Adresse et nom NON secrets : posés dans fly.toml et fly.dev.toml. Secret absent :
+# livraison à la main, comme avant. Un secret différent en prod et en test, identique
+# à PARTNER_YAAMMOO_SECRET / PARTNER_YAAMMOO_TEST_SECRET côté Qezaly.
+QEZALY_API_URL=https://qezaly-backend-dev.fly.dev/api
+QEZALY_PARTNER_NAME=yaammoo              # yaammoo-test sur le backend de test
+QEZALY_PARTNER_SECRET=...                # signe les demandes, vérifie les événements reçus
+
 # OpenRouter (agent IA des boutiques WhatsApp) — architecture/whatsapp-ai.md
 # Modèles, interrupteur, délai en base : settings_app.ai_*
 OPENROUTER_API_URL=https://openrouter.ai/api/v1

@@ -191,6 +191,7 @@ route.post('', firebaseAuth, postBonusController);
  *                         type: object
  *                         properties:
  *                           kind: { type: string, enum: [order_count, amount_spent, status_view] }
+ *                           firstOrder: { type: boolean, description: 'Bonus de bienvenue : première commande livrée, une fois par client (order_count, target 1)' }
  *                           target: { type: number }
  *                           period: { type: string, enum: [day, week, month] }
  *                           schedule:
@@ -441,6 +442,7 @@ route.get('/:id/flyer', firebaseAuth, downloadFlyerController);
  *                   `"schedule": null` supprime explicitement la campagne.
  *                 properties:
  *                   kind: { type: string, enum: [order_count, amount_spent, status_view] }
+ *                   firstOrder: { type: boolean, description: 'Bonus de bienvenue : première commande livrée, une fois par client (order_count, target 1)' }
  *                   target: { type: number }
  *                   period: { type: string, enum: [day, week, month] }
  *                   schedule: { type: object, nullable: true }

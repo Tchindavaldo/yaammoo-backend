@@ -8,7 +8,7 @@
 //   4. l'état de la demande de CE user (requestStatus, claimedAt, usageCount, redeemed)
 // ============================================================================
 
-const { computeBonusStats, applyConsumption, CLAIMED_STATUSES } = require('./bonusStats.util');
+const { statsForBonus, CLAIMED_STATUSES } = require('./bonusStats.util');
 const { evaluateDownload, resolveCampaign, canUploadProof } = require('./statusViewSchedule.util');
 
 // Statuts d'une entrée de demande considérés comme "réclamé/accordé".
@@ -51,6 +51,7 @@ function deriveRequestState(request) {
     requestStatus: 'none',
     claimedAt: null,
     startsAt: null,
+    endsAt: null,
     usageCount: 0,
     redeemed: false,
     userClaimedCount: 0,
@@ -91,6 +92,8 @@ function deriveRequestState(request) {
     // rewardCredentialsBonus.service) — une correction ultérieure des accès ne
     // doit pas prolonger la fenêtre.
     base.startsAt = last?.validityStartsAt || base.claimedAt;
+    // Fin réelle d'un compte Netflix, liée à la date affichée par Netflix (cf. bonus-netflix.md).
+    base.endsAt = last?.validityEndsAt || null;
   }
 
   // usageCount / redeemed / code : portés par extra_data de la demande
@@ -117,6 +120,9 @@ function computeExpiresAt(startsAt, claimDuration) {
   at.setUTCDate(at.getUTCDate() + Number(claimDuration));
   return at.toISOString();
 }
+
+/** Fin d'une réclamation : celle posée à la livraison si elle existe, sinon départ + durée. */
+const expiresAtOf = (state, claimDuration) => state.endsAt || computeExpiresAt(state.startsAt, claimDuration);
 
 /**
  * @param {Object} bonus                définition du bonus (mappée)
@@ -195,10 +201,9 @@ function enrichBonusForUser(bonus, ctx) {
 
   // Solde affiché = brut (commandes) − paliers consommés sur la fenêtre.
   // Pot commun : on déduit les réclamations de TOUS les bonus du user.
-  const rawStats = computeBonusStats(orders, { fastFoodId, now });
-  const bonusStats = applyConsumption(rawStats, bonus, userRequests, orders, now);
+  const bonusStats = statsForBonus(bonus, orders, userRequests, now);
 
-  const expiresAt = computeExpiresAt(requestState.startsAt, bonus.claimDuration);
+  const expiresAt = expiresAtOf(requestState, bonus.claimDuration);
   const expired = expiresAt ? new Date(expiresAt) < now : false;
 
   // Cycle terminé (code épuisé ou périmé) : la réclamation n'est plus active.
@@ -274,4 +279,4 @@ function enrichBonusForUser(bonus, ctx) {
   };
 }
 
-module.exports = { enrichBonusForUser, deriveRequestState, computeExpiresAt, pickCurrentRequest, indexCurrentRequestsByBonus, CLAIMED_ENTRY_STATUSES };
+module.exports = { enrichBonusForUser, deriveRequestState, computeExpiresAt, expiresAtOf, pickCurrentRequest, indexCurrentRequestsByBonus, CLAIMED_ENTRY_STATUSES };

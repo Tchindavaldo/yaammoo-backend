@@ -23,6 +23,10 @@ primary_region = 'ams'
   APP_LINK_URL = 'https://yaammoo.rauval.com'
   # Taux de change public (frais SMS des numeros de retrait, smsFee.service).
   FX_RATE_URL = 'https://open.er-api.com/v6/latest/USD'
+  # Comptes Netflix des bonus (architecture/bonus-netflix.md). Sans le secret QEZALY_PARTNER_SECRET : coupe.
+  # ATTENTION : Qezaly n'a pas d'environnement de test, un bonus reclame ici debite la vraie carte.
+  QEZALY_API_URL = 'https://qezaly-backend-dev.fly.dev/api'
+  QEZALY_PARTNER_NAME = 'yaammoo-test'
 
 [http_service]
   internal_port = 8080

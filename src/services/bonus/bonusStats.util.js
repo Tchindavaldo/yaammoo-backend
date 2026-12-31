@@ -1,7 +1,7 @@
 // ============================================================================
 // bonusStats.util — Calcul du solde accumulé d'un user (day/week/month)
 // ============================================================================
-// Le solde progresse à chaque commande NON annulée du user. On agrège, par
+// Le solde progresse à chaque commande PAYÉE et non annulée du user. On agrège, par
 // fenêtre glissante (jour/semaine/mois calendaires, UTC), le nombre de
 // commandes (`count`) et le montant cumulé (`amount`) pour un fastfood donné.
 //
@@ -12,9 +12,9 @@
 
 const { targetlessCriteriaKinds } = require('../../interface/bonusFields');
 
-// Statuts de commande EXCLUS du calcul (commande annulée = ne compte pas).
-// Cohérent avec les statuts utilisés dans le domaine `order`.
-const EXCLUDED_STATUSES = ['cancelByUser', 'cancelByFastFood'];
+// Statuts de commande EXCLUS du calcul : commande annulée, et panier non payé
+// (`pendingToBuy`), sinon un bonus s'obtiendrait sans rien acheter.
+const EXCLUDED_STATUSES = ['cancelByUser', 'cancelByFastFood', 'pendingToBuy'];
 
 // Statuts d'une entrée de réclamation considérés comme accordés (bonus obtenu).
 const CLAIMED_STATUSES = ['approved', 'completed'];
@@ -205,6 +205,8 @@ function consumedInWindow(requests, period, orders = [], now = new Date()) {
  */
 function measureConsumption(bonus, orders, { spentOrderIds = new Set(), now = new Date() } = {}) {
   const criteria = bonus.criteria || {};
+  // Bonus de bienvenue : hors pot commun, il ne dépense aucune commande.
+  if (isFirstOrderBonus(bonus)) return { consumedCount: 0, consumedAmount: 0, consumedOrderIds: [] };
   const target = Number(criteria.target) || 0;
   if (!criteria.kind || target <= 0) {
     return { consumedCount: 0, consumedAmount: 0, consumedOrderIds: [] };
@@ -273,6 +275,30 @@ function applyConsumption(stats, bonus, requests, orders = [], now = new Date())
   return { ...stats, ...out };
 }
 
+/** Bonus de bienvenue : première commande LIVRÉE, une seule fois par client. */
+const isFirstOrderBonus = bonus => bonus?.criteria?.firstOrder === true;
+
+/** Ce user a-t-il déjà réclamé ce bonus, même dans un cycle terminé ? */
+const hasClaimedBonus = (bonus, requests) =>
+  (requests || []).some(r => r?.bonusId === bonus.id && (r.status || []).some(e => e && CONSUMING_STATUSES.includes(e.status)));
+
+/**
+ * Solde d'un user pour UN bonus, tel que servi à l'app et contrôlé au claim.
+ * Cas général : brut de la fenêtre moins le pot commun. Bonus `firstOrder` :
+ * commandes livrées depuis toujours (mêmes chiffres dans les trois fenêtres, l'app
+ * lit celle de `criteria.period`), hors pot commun, et 0 une fois réclamé.
+ */
+function statsForBonus(bonus, orders, requests, now = new Date()) {
+  const fastFoodId = bonus.fastFoodId ?? null;
+  if (!isFirstOrderBonus(bonus)) {
+    return applyConsumption(computeBonusStats(orders, { fastFoodId, now }), bonus, requests, orders, now);
+  }
+  if (hasClaimedBonus(bonus, requests)) return emptyStats();
+  const delivered = (orders || []).filter(o => o?.status === 'delivered' && (!fastFoodId || o.fastFoodId === fastFoodId));
+  const total = { count: delivered.length, amount: delivered.reduce((sum, o) => sum + (Number(o.total) || 0), 0) };
+  return Object.fromEntries(PERIODS.map(p => [p, { ...total }]));
+}
+
 /**
  * Évalue si un user atteint le palier d'un bonus (source de vérité backend).
  * Le solde évalué est le solde DÉCRÉMENTÉ : un palier déjà consommé ne peut pas
@@ -298,8 +324,7 @@ function isBonusEligible(bonus, orders, requests = null, now = new Date()) {
     return { eligible: true, metric: 0, target: null, kind };
   }
 
-  const raw = computeBonusStats(orders, { fastFoodId: bonus.fastFoodId ?? null, now });
-  const stats = applyConsumption(raw, bonus, requests, orders, now);
+  const stats = statsForBonus(bonus, orders, requests, now);
   const window = stats[period] || { count: 0, amount: 0 };
 
   // order_count → nb de commandes ; amount_spent → montant cumulé
@@ -312,6 +337,9 @@ module.exports = {
   computeBonusStats,
   windowStart,
   isBonusEligible,
+  isFirstOrderBonus,
+  hasClaimedBonus,
+  statsForBonus,
   consumedInWindow,
   collectSpentOrderIds,
   measureConsumption,

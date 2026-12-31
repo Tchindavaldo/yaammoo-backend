@@ -36,6 +36,8 @@ const app = express();
 
 // Module WhatsApp (rauval-backend) : AVANT express.json, la signature porte sur le corps brut.
 app.use('/whatsapp/webhook', whatsappWebhookRoutes);
+// Comptes Netflix des bonus (Qezaly) : même raison.
+app.use('/qezaly/webhook', require('./routes/qezalyWebhookRoutes'));
 // Boutons des messages WhatsApp marchands (Accepter, Refuser, suivi des statuts).
 require('./services/whatsapp/merchantOrders.service').registerMerchantOrderButtons();
 require('./services/auth/whatsappLoginCode.service').registerLoginCodeFlow();

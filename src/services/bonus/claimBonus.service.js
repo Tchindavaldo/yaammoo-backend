@@ -3,17 +3,18 @@
 // ============================================================================
 // Flux (auto-approuvé + vérification d'éligibilité côté backend) :
 //   1. Charge la définition du bonus (404 si absent) ; refuse si inactif.
-//   2. Vérifie que le palier est atteint (welcome = toujours éligible).
+//   2. Vérifie que le palier est atteint (`firstOrder` : une commande livrée, une seule fois).
 //   3. Empêche une double réclamation active (déjà pending/approved non consommé).
 //   4. Ajoute une entrée `approved` dans le bonus_request du user → `claimedAt`.
 //   5. Notifie le user (best-effort).
 // ============================================================================
 const repos = require('../../repositories');
-const { isBonusEligible, measureConsumption, collectSpentOrderIds } = require('./bonusStats.util');
+const { isBonusEligible, isFirstOrderBonus, hasClaimedBonus, measureConsumption, collectSpentOrderIds } = require('./bonusStats.util');
 const { emitBonusStats } = require('./emitBonusStats');
-const { deriveRequestState, computeExpiresAt, pickCurrentRequest } = require('./enrichBonusForUser');
+const { deriveRequestState, expiresAtOf, pickCurrentRequest } = require('./enrichBonusForUser');
 const { generateUniqueBonusCode } = require('./bonusCode.util');
-const { postNotificationService } = require('../notification/request/postNotification.service');
+const { notifyBonusUser } = require('./notifyBonusUser');
+const { isAutomaticNetflix, startNetflixBonus } = require('../netflix/assignAccount.service');
 const { uploadFileToSupabase } = require('../storage/uploadFile.service');
 const { targetlessCriteriaKinds } = require('../../interface/bonusFields');
 const { computeClaimableAt } = require('./statusViewSchedule.util');
@@ -71,28 +72,6 @@ async function checkProofDelay(userId, bonus) {
   return { blocked: false };
 }
 
-// Le message diffère selon l'issue : un bonus à livraison manuelle n'est pas
-// encore utilisable, promettre le contraire serait trompeur.
-async function notifyUser(userId, pending) {
-  try {
-    const user = await repos.users.getUserByIdSafe(userId);
-    if (!user) return;
-    const { fcm, apns } = repos.users.collectUserTokens(user);
-    await postNotificationService({
-      data: {
-        title: 'Bonus',
-        body: pending ? 'Votre réclamation est en cours de traitement ⏳' : 'Votre bonus a été réclamé avec succès ',
-        type: 'Bonus',
-      },
-      tokens: fcm,
-      apnsTokens: apns,
-      userId,
-    });
-  } catch (err) {
-    console.error('claimBonus: notification échouée (non bloquant):', err.message);
-  }
-}
-
 /**
  * @param {string} userId   uid du user courant (token Firebase)
  * @param {string} bonusId  id du bonus à réclamer
@@ -121,10 +100,15 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
     // Anti-doublon : une réclamation reste active tant qu'elle n'est ni
     // entièrement consommée ni expirée.
     const state = deriveRequestState(existing);
-    const currentExpiresAt = computeExpiresAt(state.startsAt, bonus.claimDuration);
+    const currentExpiresAt = expiresAtOf(state, bonus.claimDuration);
     const stillValid = !currentExpiresAt || new Date(currentExpiresAt) >= new Date();
     if (state.requestStatus === 'pending' || (state.requestStatus === 'approved' && !state.redeemed && stillValid)) {
       return { success: false, status: 409, message: 'Vous avez déjà une réclamation active pour ce bonus.' };
+    }
+
+    const firstOrder = isFirstOrderBonus(bonus);
+    if (firstOrder && hasClaimedBonus(bonus, userRequests)) {
+      return { success: false, status: 409, message: 'Vous avez déjà profité de ce bonus. Il est offert une seule fois.' };
     }
 
     // Bonus à preuve (`status_view`) : pas de palier de commandes, mais une vidéo
@@ -151,7 +135,7 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
       return {
         success: false,
         status: 400,
-        message: `Palier non atteint (${metric}/${target}).`,
+        message: firstOrder ? 'Ce bonus se débloque quand votre première commande est livrée.' : `Palier non atteint (${metric}/${target}).`,
       };
     }
 
@@ -200,7 +184,10 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
 
     // TOUJOURS une nouvelle ligne : `createCurrent` démote le cycle précédent
     // (il devient de l'historique consultable) avant d'insérer celle-ci.
+    // `firstOrder` : id fixe par client. Deux appuis simultanés donnent le même id,
+    // la clé primaire refuse le second.
     const saved = await repos.bonusRequests.createCurrent({
+      ...(firstOrder ? { id: `${bonusId}_${userId}` } : {}),
       userId,
       bonusId,
       status: statusArray,
@@ -219,7 +206,7 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
     }
 
     const finalState = deriveRequestState(saved);
-    const expiresAt = computeExpiresAt(finalState.startsAt, bonus.claimDuration);
+    const expiresAt = expiresAtOf(finalState, bonus.claimDuration);
 
     // POT COMMUN GLOBAL : le décrément touche le solde de TOUS les bonus, pas
     // seulement celui réclamé. On recalcule donc l'ensemble et on le pousse par
@@ -248,7 +235,14 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
     } catch (err) {
       console.error('claimBonus: émission socket échouée (non bloquant):', err.message);
     }
-    await notifyUser(userId, needsRewardCredentials);
+    // Le message diffère selon l'issue : un bonus à livraison manuelle n'est pas
+    // encore utilisable, promettre le contraire serait trompeur.
+    await notifyBonusUser(userId, {
+      title: 'Bonus',
+      body: needsRewardCredentials ? 'Votre réclamation est en cours de traitement.' : 'Votre bonus a été réclamé avec succès.',
+    });
+    // Compte Netflix ouvert par Qezaly : en arrière-plan, les accès arrivent par socket + push.
+    if (isAutomaticNetflix(bonus)) startNetflixBonus(saved, bonus);
 
     return {
       success: true,
@@ -259,6 +253,7 @@ exports.claimBonusService = async (userId, bonusId, { proofVideo = null } = {}) 
       data: { ...claimState, bonusStats },
     };
   } catch (error) {
+    if (error?.code === '23505') return { success: false, status: 409, message: 'Vous avez déjà une réclamation active pour ce bonus.' };
     console.error('Erreur dans claimBonusService:', error);
     return { success: false, status: 500, message: error.message || 'Erreur serveur lors de la réclamation.' };
   }

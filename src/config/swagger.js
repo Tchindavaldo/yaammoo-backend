@@ -387,6 +387,7 @@ const options = {
               type: 'object',
               properties: {
                 kind: { type: 'string', enum: ['order_count', 'amount_spent', 'status_view'] },
+                firstOrder: { type: 'boolean', description: 'Première commande livrée, une fois par client' },
                 target: { type: 'number' },
                 period: { type: 'string', enum: ['day', 'week', 'month'] },
               },

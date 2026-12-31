@@ -11,13 +11,13 @@
 // l'ensemble et le pousse par socket. Le calcul reste côté serveur, le front
 // applique la map telle quelle.
 //
-// Émis à chaque événement qui bouge le solde : réclamation (décrément) et
-// nouvelle commande (incrément). PAS à la livraison des identifiants, qui ne
+// Émis à chaque événement qui bouge le solde : réclamation (décrément), nouvelle
+// commande (incrément) et commande livrée (bonus `firstOrder`). PAS à la livraison des identifiants, qui ne
 // touche pas au solde (le décrément a déjà eu lieu au claim).
 // ============================================================================
 const repos = require('../../repositories');
 const { getIO } = require('../../socket');
-const { computeBonusStats, applyConsumption } = require('./bonusStats.util');
+const { statsForBonus } = require('./bonusStats.util');
 
 /**
  * Recalcule le solde de chaque bonus pour un user et l'émet sur sa room.
@@ -41,8 +41,7 @@ async function emitBonusStats(userId, ctx = {}) {
     for (const bonus of bonuses) {
       // Le BRUT est cloisonné par fastFoodId (un bonus boutique ne compte que
       // ses commandes) ; le DÉCRÉMENT, lui, est global.
-      const raw = computeBonusStats(orders, { fastFoodId: bonus.fastFoodId ?? null, now });
-      statsByBonus[bonus.id] = applyConsumption(raw, bonus, userRequests, orders, now);
+      statsByBonus[bonus.id] = statsForBonus(bonus, orders, userRequests, now);
     }
 
     // Room nommée par l'uid, sans préfixe (cf. CLAUDE.md / socket.js).
