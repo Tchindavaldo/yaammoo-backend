@@ -66,6 +66,10 @@ App client (onglet « Suivi »)
   ne sont renseignés que pour une commande `delivering` avec un `driverId`.
   `destination` = dernière position connue du client (la commande ne porte
   qu'une adresse texte) ; l'app du client la remplace par sa position live.
+  Le **livreur** reçoit en plus `pickup` = `{ name, address, city, latitude,
+  longitude }` de la boutique, quel que soit le statut (onglet « Itinéraire » de
+  sa fiche commande). `address` vient de `fastfoods.extra_data.address` ; `null`
+  si elle n'est pas renseignée. Jamais envoyé au client ni à la boutique.
 
 ### Socket `driverLocationUpdated`
 

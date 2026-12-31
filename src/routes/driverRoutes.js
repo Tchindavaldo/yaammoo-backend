@@ -117,7 +117,9 @@ router.post('/location', firebaseAuth, recordDriverLocationController);
  *         description: |
  *           data = { orderId, status, driverId, driver: { driverId, latitude,
  *           longitude, accuracy, speed, heading, capturedAt } | null,
- *           destination: { latitude, longitude, capturedAt } | null }
+ *           destination: { latitude, longitude, capturedAt } | null }.
+ *           Pour le livreur seulement, quel que soit le statut : pickup =
+ *           { name, address, city, latitude, longitude } | null (la boutique).
  *       403:
  *         description: Ni client, ni livreur, ni boutique de la commande
  *       404:
