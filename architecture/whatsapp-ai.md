@@ -19,7 +19,7 @@ boutique part sur le numéro Orange Money / MTN MoMo du livreur au scan du QR du
 | `settings_app` | `ai_enabled` | `true` = l'agent traite les textes libres (migration : `true`) |
 | `settings_app` | `ai_models` | modèles OpenRouter **essayés dans l'ordre** (paramètre `models`, repli automatique). `[]` = IA coupée. `qwen/qwen3.7-flash` puis `z-ai/glm-5.3-flash` (décision du 16/11/2026 : les moins chers qui lisent les images et appellent des outils, le moins cher d'abord ; l'agent envoie surtout des tokens d'entrée) |
 | `settings_app` | `ai_timeout_ms` | délai max d'un appel (30000) |
-| `settings_app` | `ai_conversation_retention_days` | rétention de la conversation et de la copie des notes vocales reçues (30) |
+| `settings_app` | `ai_conversation_retention_days` | rétention de la conversation et de la copie des notes vocales et vidéos reçues (60, migration 127) |
 | `settings_app` | `ai_history_max_messages` | messages relus à chaque réponse (100) |
 | `settings_app` | `ai_orders_page_size` | commandes en cours montrées d'office au modèle, et commandes par page de `list_orders` / `list_my_orders` (20, migration 094) |
 | `settings_app` | `ai_daily_menu_hour` | heure (Cameroun) du menu du jour envoyé aux boutiques, `-1` = coupé (8, migration 097) |
@@ -112,7 +112,7 @@ passées non traitées (jour dépassé, toujours en cours) ; les autres par
 demande aussi : une commande par son numéro, même ancienne (`get_order`, litige), et le
 bilan d'un jour (`day_summary` : quelques lignes au lieu de la liste). Liste des commandes
 livrées ou annulées, historique, export : **pas sur WhatsApp**, l'agent renvoie vers
-l'application Yaammoo. La conversation garde 30 jours (`ai_conversation_retention_days`),
+l'application Yaammoo. La conversation garde 60 jours (`ai_conversation_retention_days`),
 au plus 100 messages relus.
 
 ## Menu du jour et plats (décisions du 18/11/2026, migration 097)
@@ -396,8 +396,9 @@ propriétaire de la première est contrôlé.
 ## Rétention (`utils/whatsappAiPurgeJob.js`, 1×/h)
 
 Conversation et alertes admin effacées au-delà de `ai_conversation_retention_days`.
-Notes vocales reçues (`ai/voiceFiles.js`, table `wa_voice_files`, dossier `whatsappVoices` du storage,
-migration 126) : copiées à la réception, ligne et fichier effacés au même délai.
+Notes vocales et vidéos reçues d'un numéro connu (`ai/keptMedia.js`, table `wa_voice_files`, dossiers
+`whatsappVoices` et `whatsappVideos` du storage, migrations 126, 127) : copiées à la réception (vidéo : dans
+la minute), ligne et fichier effacés au même délai.
 Actions admin : mêmes règles que les propositions (expirées à 24 h).
 Propositions ouvertes depuis plus de 24 h → `expired`. Propositions plus vieilles que la
 rétention → effacées.

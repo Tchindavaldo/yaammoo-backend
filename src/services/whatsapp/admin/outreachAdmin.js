@@ -75,7 +75,7 @@ exports.definitions = [
   fn('outreach_conversation', "Conversation de l'agent de démarchage avec un restaurant (40 derniers messages) et preuves de ses accords.", { restaurant: phoneParam }, ['restaurant']),
   fn(
     'outreach_files',
-    "Renvoie ICI, à l'administrateur, les fichiers originaux reçus d'un restaurant démarché (note vocale, photo, menu PDF, vidéo). Vocaux, photos et PDF : 30 jours ; vidéos : 7 jours. À appeler dès qu'il demande à recevoir ou revoir un fichier (« renvoie-moi le vocal et le menu de Loumia »). Rien n'est envoyé au restaurant.",
+    "Renvoie ICI, à l'administrateur, les fichiers originaux reçus d'un restaurant démarché (note vocale, photo, menu PDF, vidéo). Gardés 60 jours par défaut. À appeler dès qu'il demande à recevoir ou revoir un fichier (« renvoie-moi le vocal et le menu de Loumia »). Rien n'est envoyé au restaurant.",
     { restaurant: phoneParam, type: { type: 'string', enum: ['audio', 'image', 'document', 'video'], description: 'Un seul type ; absent = tous' } },
     ['restaurant']
   ),

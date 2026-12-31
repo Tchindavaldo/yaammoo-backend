@@ -442,7 +442,7 @@ const FALLBACKS = {
   [KEYS.AI_MODELS]: [],
   [KEYS.AI_ENABLED]: false,
   [KEYS.AI_TIMEOUT_MS]: 30000,
-  [KEYS.AI_CONVERSATION_RETENTION_DAYS]: 30,
+  [KEYS.AI_CONVERSATION_RETENTION_DAYS]: 60,
   [KEYS.AI_HISTORY_MAX_MESSAGES]: 100,
   [KEYS.AI_ORDERS_PAGE_SIZE]: 20,
   // Clé absente : pas d'envoi quotidien (jamais de message non réglé).

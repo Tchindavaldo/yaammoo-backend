@@ -428,7 +428,7 @@ async function getAiSettings() {
       enabled: s[KEYS.AI_ENABLED] === true && models.length > 0,
       models,
       timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 30000,
-      retentionDays: Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : 30,
+      retentionDays: Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : 60,
       historyMax: Number.isFinite(historyMax) && historyMax > 0 ? Math.floor(historyMax) : 100,
       // Commandes par page de recherche et en cours montrées d'office (migration 094).
       ordersPageSize: Number.isFinite(ordersPageSize) && ordersPageSize > 0 ? Math.floor(ordersPageSize) : 20,
@@ -449,7 +449,7 @@ async function getAiSettings() {
       reservedPhones: Array.isArray(s[KEYS.WA_RESERVED_PHONES]) ? s[KEYS.WA_RESERVED_PHONES].filter(p => typeof p === 'string' && p.trim()) : [],
     };
   } catch {
-    return { enabled: false, models: [], timeoutMs: 30000, retentionDays: 30, historyMax: 100, ordersPageSize: 20, dailyMenuHour: -1, defaultMenuImageUrl: '', adminPhones: [], audioModels: [], audioMaxSeconds: 0, reservedPhones: [], pinAdminPhones: true, envName: '', siblingKeyName: '' };
+    return { enabled: false, models: [], timeoutMs: 30000, retentionDays: 60, historyMax: 100, ordersPageSize: 20, dailyMenuHour: -1, defaultMenuImageUrl: '', adminPhones: [], audioModels: [], audioMaxSeconds: 0, reservedPhones: [], pinAdminPhones: true, envName: '', siblingKeyName: '' };
   }
 }
 

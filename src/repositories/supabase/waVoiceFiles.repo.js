@@ -1,6 +1,6 @@
 // ============================================================================
-// WA voice files Repository — Supabase (migration 126)
-// Copie des notes vocales reçues sur WhatsApp. Utilisé par services/whatsapp/ai/voiceFiles.js.
+// WA voice files Repository — Supabase (migrations 126, 127)
+// Copie des notes vocales et vidéos reçues sur WhatsApp. Utilisé par services/whatsapp/ai/keptMedia.js.
 // ============================================================================
 const { supabase } = require('../../config/supabase');
 
@@ -21,14 +21,14 @@ exports.add = async ({ messageId, phone, url, mimeType, createdAt }) => {
   return (data || []).length > 0;
 };
 
-/** Notes d'un numéro reçues avant `beforeIso`, de la plus ancienne à la plus récente (50 dernières). */
+/** Fichiers d'un numéro reçus avant `beforeIso`, du plus ancien au plus récent (50 derniers). */
 exports.listByPhone = async (phone, beforeIso) => {
   const { data, error } = await supabase.from(TABLE).select('*').eq('phone', phone).lt('created_at', beforeIso).order('created_at', { ascending: false }).limit(50);
   if (error) throw error;
   return (data || []).reverse().map(row);
 };
 
-/** Notes à effacer (100 au plus par passage). */
+/** Fichiers à effacer (100 au plus par passage). */
 exports.listBefore = async beforeIso => {
   const { data, error } = await supabase.from(TABLE).select('*').lt('created_at', beforeIso).order('created_at').limit(100);
   if (error) throw error;
